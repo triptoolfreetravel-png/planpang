@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-24';
+window.__RP_BUILD='2026-12-14-25';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -295,7 +295,7 @@ window.__RP_BUILD='2026-12-14-24';
       </section>
       <div class="search" id="placeSearch"><input id="searchInput" placeholder="장소, 맛집, 관광지 검색" disabled><button class="primary" id="searchBtn" type="button">추가</button></div>
       <div class="chips"><button class="chip active">전체</button><button class="chip">맛집</button><button class="chip">카페</button><button class="chip">관광지</button><button class="chip">쇼핑</button></div>
-      <div class="planner-tools"><button class="soft" type="button" onclick="openAddCityModal()">+ 도시 추가</button><span class="tools-hint">구간 경계를 끌면 날짜 배정이 바뀌어요</span><span class="save-status" aria-live="polite"></span></div><div class="city-bar" id="cityBar"></div><div class="days" id="days"></div>
+      <div class="planner-tools"><button class="soft" type="button" onclick="openAddCityModal()">+ 도시 추가</button><span class="save-status" aria-live="polite"></span></div><div class="city-bar" id="cityBar"></div><div class="days" id="days"></div>
       <div class="section-head"><h2 id="dayTitle">1일차 동선</h2><span id="routeMeta">4곳 · 약 5.2km</span></div>
       <div class="travel-tools" id="travelTools" hidden><span id="travelBasis">현지 오전 8시 출발 기준 예상</span><span class="travel-tools-actions"><button class="travel-hide-toggle" id="travelHideToggleBtn" type="button" onclick="toggleDayTravelHidden()">이동칸 숨기기</button><button class="travel-refresh" id="travelRefreshBtn" type="button" onclick="refreshTravelTimes()">실시간으로 다시 계산</button></span></div>
       <div class="timeline" id="timeline"></div>
