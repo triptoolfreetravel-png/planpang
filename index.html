@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-43';
+window.__RP_BUILD='2026-12-14-44';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -481,6 +481,18 @@ function rpHistClose(layer){
  if(rpHistPopping)return; // popstate가 이미 항목을 소비했다
  rpHistSuppress++;
  try{history.back();}catch(e){rpHistSuppress--;}
+}
+function rpHistReplace(oldLayer,newLayer){
+ // 모달을 다른 모달로 교체할 때 history.back() 후 pushState가 겹쳐
+ // 새 모달까지 popstate로 닫히는 일을 막고, 기존 항목을 그대로 재사용한다.
+ const i=rpHistStack.indexOf(oldLayer);
+ if(i>=0)rpHistStack.splice(i,1);
+ delete rpHistOpenedAt[oldLayer];
+ rpHistOpenedAt[newLayer]=Date.now();
+ const j=rpHistStack.indexOf(newLayer);
+ if(j>=0)rpHistStack.splice(j,1);
+ rpHistStack.push(newLayer);
+ if(i<0){try{history.pushState({rp:rpHistStack.length},'');}catch(e){}}
 }
 function rpCloseLayer(layer){
  if(layer==='poi'){closePoiCard();return;}
@@ -2886,7 +2898,7 @@ function openAiModal(){
  document.querySelector('#aiModal').classList.add('active');rpHistPush('modal:aiModal');
 }
 function closeAiModal(){if(aiFillRunning)return;document.querySelector('#aiModal').classList.remove('active');rpHistClose('modal:aiModal')}
-function showAiResult(html){document.querySelector('#aiResultBody').innerHTML=html;document.querySelector('#aiResultModal').classList.add('active');rpHistPush('modal:aiResultModal')}
+function showAiResult(html,replaceLayer){document.querySelector('#aiResultBody').innerHTML=html;const m=document.querySelector('#aiResultModal');m.style.zIndex='3000';m.classList.add('active');if(replaceLayer)rpHistReplace(replaceLayer,'modal:aiResultModal');else rpHistPush('modal:aiResultModal')}
 function closeAiResult(){document.querySelector('#aiResultModal').classList.remove('active');rpHistClose('modal:aiResultModal')}
 function aiFillAllComingSoon(){
  const st=document.querySelector('#aiStatus');if(st)st.dataset.keep='1';
@@ -3051,7 +3063,7 @@ async function runAiFillDay(){
   setAiStatus('AI가 고른 장소를 실제 장소인지 확인하고 있어요…');
   const existingIds=new Set(day.places.map(p=>p.placeId).filter(Boolean));
   const existingNames=new Set(day.places.map(p=>p.name));
-  let added=0,skipped=0;const mustExcluded=[];const addedThisRun=[];
+  let added=0,skipped=0;const mustExcluded=[];const mustRemoved=[];const addedThisRun=[];
   for(const candidate of payload.places){
    const verified=await verifyAiPlace(candidate,city);
    if(!verified||(verified.placeId&&existingIds.has(verified.placeId))||existingNames.has(verified.name)){skipped++;continue;}
@@ -3075,6 +3087,7 @@ async function runAiFillDay(){
     const idx=addedThisRun.map((a,i)=>a.must?-1:i).filter(i=>i>=0).pop();
     if(idx===undefined)break;
     const removed=addedThisRun.splice(idx,1)[0].place;
+    mustItems.forEach(item=>{if(mustItemRepresented(item,[removed]))mustRemoved.push(item);});
     day.places=day.places.filter(pl=>pl!==removed);
     if(removed.placeId)existingIds.delete(removed.placeId);
     existingNames.delete(removed.name);added--;
@@ -3097,18 +3110,26 @@ async function runAiFillDay(){
   }
   const mustReflected=mustItems.filter(item=>mustItemRepresented(item,day.places));
   const mustDone=mustReflected.length;
+  // 입력한 꼭 가고 싶은 곳은 반영/제외/못 찾음 중 하나로 반드시 안내에 나온다.
+  // 서버 제외 목록, 안전망 제외분, 자리 만들기로 빠진 곳을 모두 합친다.
+  const excludedPool=[...mustExcluded,...mustRemoved,...serverExcluded];
+  const mustExcludedFinal=mustItems.filter(item=>!mustReflected.includes(item)
+   &&excludedPool.some(v=>mustItemRepresented(item,[{name:v}])||mustItemRepresented(v,[{name:item}])));
+  const mustMissedFinal=mustItems.filter(item=>!mustReflected.includes(item)&&!mustExcludedFinal.includes(item));
   markAiFreeUsed();
   mapOverview=false;mapFitPending=true;
   render();renderTripList(); // render가 자동 저장 흐름을 탄다
   const resultHtml='<p><b>'+added+'곳</b>을 '+esc(day.label)+' 일정에 넣었어요.</p>'
    +(mustItems.length?'<p>꼭 가고 싶은 곳 '+mustDone+'/'+mustItems.length+'곳 반영했어요.'
      +(mustReflected.length?'<br>반영: '+esc(mustReflected.join(', ')):'')+'</p>':'')
-   +(mustExcluded.length?'<p>하루에 다 넣기 어려워 <b>'+esc(mustExcluded.join(', '))+'</b>은(는) 제외했어요. 다른 날짜에 넣어보세요.</p>':'')
-   +(mustMissed.length?'<p>찾지 못한 곳: <b>'+esc(mustMissed.join(', '))+'</b></p>':'')
+   +(mustExcludedFinal.length?'<p>제외: <b>'+esc(mustExcludedFinal.join(', '))+'</b><br>하루에 다 넣기 어려워 제외했어요. 다른 날짜에 넣어보세요.</p>':'')
+   +(mustMissedFinal.length?'<p>찾지 못한 곳: <b>'+esc(mustMissedFinal.join(', '))+'</b></p>':'')
    +(skipped?'<p>확인되지 않은 '+skipped+'곳은 제외했어요.</p>':'');
   setAiStatus(resultHtml);
   if(added||mustItems.length){
-   aiFillRunning=false;closeAiModal();showAiResult(resultHtml);
+   aiFillRunning=false;
+   document.querySelector('#aiModal').classList.remove('active');
+   showAiResult(resultHtml,'modal:aiModal');
   }
  }catch(e){
   console.warn('[routepang] AI 채우기 실패',e);
