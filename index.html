@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-25';
+window.__RP_BUILD='2026-12-14-26';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -44,6 +44,10 @@ window.__RP_BUILD='2026-12-14-25';
   .place{position:relative;display:grid;grid-template-columns:36px 1fr auto;gap:11px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:13px}
   .num{width:34px;height:34px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:900;z-index:1;border:3px solid #fff;box-shadow:0 4px 14px rgba(37,99,235,.28)}
   .place h3{margin:1px 0 4px;font-size:16px;letter-spacing:-.02em}.meta{font-size:13px;color:var(--muted);line-height:1.45}.tag{display:inline-block;margin-top:7px;background:#f1f5f9;border-radius:999px;padding:4px 8px;font-size:12px;font-weight:800;color:#526174}.tag.food{background:#fff7ed;color:#c2410c}.tag.view{background:#ecfdf5;color:#047857}
+  .place-main{display:block;min-width:0;color:inherit;text-decoration:none;cursor:pointer;border-radius:10px}
+  .place-main:active{opacity:.72}
+  .place-main:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+  .place-map-hint{display:inline-block;margin:7px 0 0 7px;color:var(--blue);font-size:12px;font-weight:900;white-space:nowrap}
   .actions{display:grid;gap:5px}.icon{width:30px;height:30px;border:1px solid var(--line);background:#fff;border-radius:9px;color:#667085;font-weight:900}
   .ai{margin-top:18px;border:1px solid #bfdbfe;background:linear-gradient(145deg,#eff6ff,#fff);border-radius:22px;padding:16px}
   .ai h2{margin:0 0 7px;font-size:18px}.ai p{margin:0 0 13px;color:#526174;line-height:1.55}.ai-row{display:flex;gap:8px}.ai input{flex:1;min-width:0;border:1px solid #dbeafe;border-radius:12px;padding:11px 12px;background:#fff}
@@ -1498,6 +1502,17 @@ function googleDirectionsUrl(a,b,mode){
  if(b.placeId)params.set('destination_place_id',b.placeId);
  return 'https://www.google.com/maps/dir/?'+params.toString();
 }
+function googlePlaceUrl(p){
+ // 일정 카드 본문 클릭 시 구글지도 장소 페이지를 새 탭으로 연다.
+ // place_id가 있으면 정확히 그 장소를, 없으면 이름+도시(없으면 주소/좌표)로 검색한다.
+ const hasPlaceCoords=Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng));
+ const query=p.placeId
+  ?(p.name||(hasPlaceCoords?Number(p.lat)+','+Number(p.lng):p.meta||''))
+  :([p.name,p.cityName].filter(Boolean).join(' ')||p.address||p.meta||(hasPlaceCoords?Number(p.lat)+','+Number(p.lng):''));
+ const params=new URLSearchParams({api:'1',query});
+ if(p.placeId)params.set('query_place_id',p.placeId);
+ return 'https://www.google.com/maps/search/?'+params.toString();
+}
 const TRAVEL_MANUAL_MODES={
  walk:{label:'도보',icon:'🚶',directions:'walking'},
  transit:{label:'대중교통',icon:'🚇',directions:'transit'},
@@ -1775,7 +1790,7 @@ function render(options={}){
  updatePlannerHeader();
  document.querySelector('#dayTitle').textContent=d.label+' · '+city.name+' 동선';
  document.querySelector('#routeMeta').textContent=d.places.length?d.places.length+'곳 · 지도에서 확인 중':'아직 장소가 없어요';
- const placeCardHtml=(p,i)=>`<article class="place"><div class="num">${i+1}</div><div><h3>${esc(p.name)}</h3><div class="meta">${esc(p.meta)}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}<span class="tag ${p.cls}">${esc(p.tag)}</span></div><div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="icon" type="button" title="위로" aria-label="${esc(p.name)} 위로" onclick="movePlace(${i},-1)">↑</button><button class="icon" type="button" title="아래로" aria-label="${esc(p.name)} 아래로" onclick="movePlace(${i},1)">↓</button><button class="icon" type="button" title="삭제" aria-label="${esc(p.name)} 삭제" onclick="removePlace(${i})">×</button></div></article>`;
+ const placeCardHtml=(p,i)=>`<article class="place"><div class="num">${i+1}</div><a class="place-main" href="${esc(googlePlaceUrl(p))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기"><h3>${esc(p.name)}</h3><div class="meta">${esc(p.meta)}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}<span class="tag ${p.cls}">${esc(p.tag)}</span><span class="place-map-hint">구글지도에서 보기 ↗</span></a><div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="icon" type="button" title="위로" aria-label="${esc(p.name)} 위로" onclick="movePlace(${i},-1)">↑</button><button class="icon" type="button" title="아래로" aria-label="${esc(p.name)} 아래로" onclick="movePlace(${i},1)">↓</button><button class="icon" type="button" title="삭제" aria-label="${esc(p.name)} 삭제" onclick="removePlace(${i})">×</button></div></article>`;
  const placesHtml=d.places.length?d.places.map((p,i)=>`<div class="place-drag-wrap" data-drag-item>${placeCardHtml(p,i)}${i<d.places.length-1?travelLineHtml(d,p,d.places[i+1],i):''}</div>`).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색해서 추가해보세요.<br>추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
  document.querySelector('#timeline').innerHTML=transferCardHtml()+placesHtml;
  // 이동 카드(도시 간)는 드래그 대상이 아니고 항상 맨 위에 고정된다.
