@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-16';
+window.__RP_BUILD='2026-12-14-17';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -182,7 +182,11 @@ window.__RP_BUILD='2026-12-14-16';
   .drag-handle:active{cursor:grabbing;color:var(--blue);background:rgba(37,99,235,.08)}
   [data-drag-item]{transition:transform .18s ease;will-change:transform}
   [data-drag-item].dragging{position:relative;z-index:20;transition:none;box-shadow:0 16px 34px rgba(23,32,42,.22);opacity:.98}
-  body.city-dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
+  body.city-dragging,body.list-dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
+  .place-drag-wrap{position:relative;display:grid;gap:10px;min-width:0}
+  .place-drag-wrap.dragging{box-shadow:none;opacity:1}
+  .place-drag-wrap.dragging .place{box-shadow:0 16px 34px rgba(23,32,42,.22)}
+  .place .drag-handle{width:30px;height:30px;border:1px solid var(--line);background:#fff;border-radius:9px;color:#667085;font-size:16px}
   .city-option-wrap .icon{width:30px;height:36px;flex-shrink:0;align-self:center}
 
   /* 컴팩트 플래너 상단: 도시 구간 바 + 날짜 칩 한 줄 */
@@ -361,11 +365,11 @@ function allocateDays(total,cityCount){
 }
 // ── 도시 순서 드래그 (Pointer Events: 마우스·터치 공통) ──
 // 핸들(≡)에서만 드래그가 시작되고 touch-action:none이라 스크롤과 충돌하지 않는다.
-function attachCityDrag(container,onReorder){
+function attachDragList(container,onReorder){
  if(!container)return;
  const items=[...container.querySelectorAll('[data-drag-item]')];
  if(items.length<2)return;
- items.forEach((item,startIndex)=>{
+ items.forEach(item=>{
   const handle=item.querySelector('[data-drag-handle]');
   if(!handle)return;
   handle.addEventListener('pointerdown',e=>{
@@ -375,34 +379,41 @@ function attachCityDrag(container,onReorder){
    const from=list.indexOf(item);
    if(from<0)return;
    const rects=list.map(el=>el.getBoundingClientRect());
+   // 카드 높이가 서로 달라도(장소 카드+이동 줄) 동작하도록 실제 위치 기준으로 계산한다.
    const gap=list.length>1?Math.max(0,rects[1].top-rects[0].bottom):8;
-   const step=rects[from].height+gap;
+   const shiftAmount=rects[from].height+gap;
    const centers=rects.map(r=>r.top+r.height/2);
-   const scrollEl=container.closest('.create,.modal');
+   const minDy=rects[0].top-rects[from].top;
+   const maxDy=rects[rects.length-1].bottom-rects[from].bottom;
+   const scrollEl=container.closest('.create,.modal,aside');
    const startY=e.clientY;
    const startScroll=scrollEl?scrollEl.scrollTop:0;
    let target=from;
    try{handle.setPointerCapture(e.pointerId);}catch(err){}
    item.classList.add('dragging');
-   document.body.classList.add('city-dragging');
+   document.body.classList.add('list-dragging');
    const onMove=ev=>{
     ev.preventDefault();
-    // 목록이 길면 가장자리에서 자동 스크롤
+    // 목록이 길면 가장자리에서 자동 스크롤 (시트 스크롤과 충돌 없이 핸들에서만 시작)
     if(scrollEl){
      const sr=scrollEl.getBoundingClientRect();
      if(ev.clientY<sr.top+56)scrollEl.scrollTop-=10;
      else if(ev.clientY>sr.bottom-56)scrollEl.scrollTop+=10;
     }
     const dy=(ev.clientY-startY)+((scrollEl?scrollEl.scrollTop:0)-startScroll);
-    const maxDy=(list.length-1-from)*step,minDy=-from*step;
     const clamped=Math.max(minDy,Math.min(maxDy,dy));
     item.style.transform='translateY('+clamped+'px)';
-    target=Math.max(0,Math.min(list.length-1,from+Math.round(clamped/step)));
+    const draggedCenter=centers[from]+clamped;
+    target=from;
+    list.forEach((el,i)=>{
+     if(i>from&&draggedCenter>centers[i])target=Math.max(target,i);
+     else if(i<from&&draggedCenter<centers[i])target=Math.min(target,i);
+    });
     list.forEach((el,i)=>{
      if(el===item)return;
      let shift=0;
-     if(from<target&&i>from&&i<=target)shift=-step;
-     else if(from>target&&i<from&&i>=target)shift=step;
+     if(from<target&&i>from&&i<=target)shift=-shiftAmount;
+     else if(from>target&&i<from&&i>=target)shift=shiftAmount;
      el.style.transform=shift?'translateY('+shift+'px)':'';
     });
    };
@@ -411,7 +422,7 @@ function attachCityDrag(container,onReorder){
     handle.removeEventListener('pointerup',finish);
     handle.removeEventListener('pointercancel',finish);
     list.forEach(el=>{el.style.transform='';el.classList.remove('dragging');});
-    document.body.classList.remove('city-dragging');
+    document.body.classList.remove('list-dragging');
     if(target!==from)onReorder(from,target);
    };
    handle.addEventListener('pointermove',onMove);
@@ -420,6 +431,7 @@ function attachCityDrag(container,onReorder){
   });
  });
 }
+function attachCityDrag(container,onReorder){attachDragList(container,onReorder);}
 function reorderTripCity(from,to){
  ensureTripCities(activeTrip);
  if(from===to||from<0||to<0||from>=activeTrip.cities.length||to>=activeTrip.cities.length)return;
@@ -1205,9 +1217,11 @@ function render(options={}){
  updatePlannerHeader();
  document.querySelector('#dayTitle').textContent=d.label+' · '+city.name+' 동선';
  document.querySelector('#routeMeta').textContent=d.places.length?d.places.length+'곳 · 지도에서 확인 중':'아직 장소가 없어요';
- const placeCardHtml=(p,i)=>`<article class="place"><div class="num">${i+1}</div><div><h3>${esc(p.name)}</h3><div class="meta">${esc(p.meta)}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}<span class="tag ${p.cls}">${esc(p.tag)}</span></div><div class="actions"><button class="icon" title="위로" onclick="movePlace(${i},-1)">↑</button><button class="icon" title="아래로" onclick="movePlace(${i},1)">↓</button><button class="icon" title="삭제" onclick="removePlace(${i})">×</button></div></article>`;
- const placesHtml=d.places.length?d.places.map((p,i)=>placeCardHtml(p,i)+(i<d.places.length-1?travelLineHtml(d,p,d.places[i+1]):'')).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색해서 추가해보세요.<br>추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
+ const placeCardHtml=(p,i)=>`<article class="place"><div class="num">${i+1}</div><div><h3>${esc(p.name)}</h3><div class="meta">${esc(p.meta)}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}<span class="tag ${p.cls}">${esc(p.tag)}</span></div><div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="icon" type="button" title="위로" aria-label="${esc(p.name)} 위로" onclick="movePlace(${i},-1)">↑</button><button class="icon" type="button" title="아래로" aria-label="${esc(p.name)} 아래로" onclick="movePlace(${i},1)">↓</button><button class="icon" type="button" title="삭제" aria-label="${esc(p.name)} 삭제" onclick="removePlace(${i})">×</button></div></article>`;
+ const placesHtml=d.places.length?d.places.map((p,i)=>`<div class="place-drag-wrap" data-drag-item>${placeCardHtml(p,i)}${i<d.places.length-1?travelLineHtml(d,p,d.places[i+1]):''}</div>`).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색해서 추가해보세요.<br>추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
  document.querySelector('#timeline').innerHTML=transferCardHtml()+placesHtml;
+ // 이동 카드(도시 간)는 드래그 대상이 아니고 항상 맨 위에 고정된다.
+ attachDragList(document.querySelector('#timeline'),reorderPlace);
  scheduleTravelTimes();
  const pins=document.querySelector('#mapPins');
  if(mapsReady&&gmap){renderMap(options);}
@@ -1303,8 +1317,16 @@ function saveTransfer(){
  };
  closeTransferModal();render();
 }
-function movePlace(i,dir){const a=daysData[current].places;const j=i+dir;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];render()}
-function removePlace(i){daysData[current].places.splice(i,1);render()}
+function reorderPlace(from,to){
+ const a=daysData[current].places;
+ if(from===to||from<0||to<0||from>=a.length||to>=a.length)return;
+ const [moved]=a.splice(from,1);
+ a.splice(to,0,moved);
+ // render()가 핀 번호·동선·구간 이동 시간(캐시 재사용)을 다시 그린다. 지도 확대 상태는 유지된다.
+ render();renderTripList();
+}
+function movePlace(i,dir){reorderPlace(i,i+dir)}
+function removePlace(i){daysData[current].places.splice(i,1);render();renderTripList()}
 
 const plannerAside=document.querySelector('#screen-planner aside');
 const placeSearchEl=document.querySelector('#placeSearch');
