@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-11';
+window.__RP_BUILD='2026-12-14-12';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -184,6 +184,39 @@ window.__RP_BUILD='2026-12-14-11';
   [data-drag-item].dragging{position:relative;z-index:20;transition:none;box-shadow:0 16px 34px rgba(23,32,42,.22);opacity:.98}
   body.city-dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
   .city-option-wrap .icon{width:30px;height:36px;flex-shrink:0;align-self:center}
+
+  /* 컴팩트 플래너 상단: 도시 구간 바 + 날짜 칩 한 줄 */
+  aside{padding:12px 14px}
+  .hero{padding:0 2px 2px}
+  .hero h1{font-size:19px;line-height:1.25;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hero p{display:none}
+  .search{margin:8px 0}
+  .chips{display:none}
+  .planner-tools{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+  .planner-tools button{flex:none;padding:7px 11px;font-size:13px;border-radius:999px}
+  .planner-tools .tools-hint{flex:1;min-width:0;color:var(--muted);font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .city-bar{position:relative;display:flex;height:36px;border-radius:12px;overflow:visible;margin:0 0 8px;background:#eef2f7}
+  .city-seg{position:relative;border:0;color:#fff;font-weight:900;font-size:13px;padding:0 10px;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;overflow:hidden}
+  .city-seg:first-child{border-radius:12px 0 0 12px}
+  .city-seg:last-child{border-radius:0 12px 12px 0}
+  .city-seg:only-child{border-radius:12px}
+  .city-seg .seg-name{overflow:hidden;text-overflow:ellipsis}
+  .city-seg .seg-days{font-size:12px;font-weight:800;opacity:.88;flex-shrink:0}
+  .city-seg:not(.current){opacity:.78}
+  .city-seg.current{box-shadow:inset 0 0 0 2px rgba(255,255,255,.85),inset 0 0 0 4px rgba(23,32,42,.28)}
+  .seg-boundary{position:absolute;top:50%;transform:translate(-50%,-50%);z-index:5;width:22px;height:44px;border:0;background:transparent;padding:0;cursor:ew-resize;touch-action:none;user-select:none;-webkit-user-select:none}
+  .seg-boundary:before{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:8px;height:26px;border-radius:999px;background:#fff;box-shadow:0 2px 8px rgba(23,32,42,.35);border:1px solid rgba(23,32,42,.12)}
+  .seg-boundary:after{content:"⋮";position:absolute;left:50%;top:50%;transform:translate(-50%,-52%);font-size:13px;font-weight:900;color:#64748b;line-height:1}
+  .seg-boundary:active:before{background:var(--blue-soft)}
+  .days{display:flex;gap:6px;margin:0;overflow-x:auto;overflow-y:hidden;padding:2px 1px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .days::-webkit-scrollbar{display:none}
+  .day{flex:0 0 auto;width:auto;height:auto;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 11px;text-align:center;font-size:13px;font-weight:800;white-space:nowrap;color:#465364}
+  .day b{display:inline;font-weight:900}
+  .day span{font-size:12px;color:var(--muted);font-weight:700}
+  .day .day-city{display:inline;font-size:12px;font-weight:900;color:var(--blue);margin:0}
+  .day.active{border-color:var(--blue);background:var(--blue);color:#fff}
+  .day.active span,.day.active .day-city{color:rgba(255,255,255,.88)}
+  .section-head{margin:8px 0 8px}
 </style>
 </head>
 <body>
@@ -222,7 +255,7 @@ window.__RP_BUILD='2026-12-14-11';
       </section>
       <div class="search" id="placeSearch"><input id="searchInput" placeholder="장소, 맛집, 관광지 검색" disabled><button class="primary" id="searchBtn" type="button">추가</button></div>
       <div class="chips"><button class="chip active">전체</button><button class="chip">맛집</button><button class="chip">카페</button><button class="chip">관광지</button><button class="chip">쇼핑</button></div>
-      <div class="planner-tools"><button class="soft" type="button" onclick="openAddCityModal()">+ 도시 추가</button><button class="ghost" type="button" onclick="openDayCityModal(current)">이 날짜 도시 바꾸기</button></div><div class="days" id="days"></div>
+      <div class="planner-tools"><button class="soft" type="button" onclick="openAddCityModal()">+ 도시 추가</button><span class="tools-hint">구간 경계를 끌면 날짜 배정이 바뀌어요</span></div><div class="city-bar" id="cityBar"></div><div class="days" id="days"></div>
       <div class="section-head"><h2 id="dayTitle">1일차 동선</h2><span id="routeMeta">4곳 · 약 5.2km</span></div>
       <div class="timeline" id="timeline"></div>
       <section class="ai">
@@ -413,7 +446,7 @@ function updatePlannerHeader(){
  document.querySelector('.trip-title').textContent=tripDisplayTitle(t);
  document.querySelector('.trip-sub').textContent=[tripCityNames(t).join(' → '),t.group,fmtRange(t)].filter(Boolean).join(' · ');
  const heroTitle=document.querySelector('#screen-planner .hero h1');
- if(heroTitle)heroTitle.innerHTML=esc(city.name)+' '+t.days.length+'일 동선<br>지도에서 바로 짜요';
+ if(heroTitle)heroTitle.textContent=city.name+' '+t.days.length+'일 동선';
  const aiInput=document.querySelector('#aiInput');
  if(aiInput&&aiInput.dataset.city!==city.name){aiInput.value='근처 '+city.name+' 맛집 알려줘';aiInput.dataset.city=city.name;}
 }
@@ -748,12 +781,89 @@ async function attachPlannerCityAutocomplete(){
   });
  }catch(e){console.warn('[routepang] 도시 추가 검색 초기화 실패 — 인기 도시 칩으로 선택',e);}
 }
-function renderDays(){
- document.querySelector('#days').innerHTML=daysData.map((d,i)=>{
-  const city=dayCity(activeTrip,i);
-  return `<div class="day-wrap"><button class="day ${i===current?'active':''}" onclick="selectDay(${i})"><b>${esc(d.label)}</b><span>${esc(d.date)}</span><span class="day-city">${esc(city.name)}</span></button><button class="day-edit" title="이 날짜 도시 바꾸기" onclick="openDayCityModal(${i})">✎</button></div>`;
- }).join('');
+const CITY_SEG_COLORS=['#2563eb','#0f9d72','#f59e0b','#7c3aed','#db2777','#0891b2'];
+function shortDateLabel(v){
+ const m=String(v||'').match(/(\d+)월\s*(\d+)일/);
+ return m?m[1]+'/'+m[2]:String(v||'');
 }
+function citySegments(){
+ ensureTripCities(activeTrip);
+ const segs=[];
+ daysData.forEach((d,i)=>{
+  const last=segs[segs.length-1];
+  if(last&&last.cityIndex===d.cityIndex){last.end=i;last.count++;}
+  else segs.push({cityIndex:d.cityIndex,start:i,end:i,count:1});
+ });
+ return segs;
+}
+function renderCityBar(){
+ const bar=document.querySelector('#cityBar');if(!bar)return;
+ const segs=citySegments();
+ const total=Math.max(1,daysData.length);
+ bar.innerHTML=segs.map((seg,si)=>{
+  const city=activeTrip.cities[seg.cityIndex]||activeTrip.cities[0];
+  const color=CITY_SEG_COLORS[seg.cityIndex%CITY_SEG_COLORS.length];
+  const isCurrent=current>=seg.start&&current<=seg.end;
+  const boundary=si<segs.length-1?`<button class="seg-boundary" type="button" data-boundary="${si}" style="left:${((seg.end+1)/total*100).toFixed(3)}%" title="끌어서 날짜 배정 조정" aria-label="${esc(city.name)} 구간 경계 조정"></button>`:'';
+  return `<button class="city-seg ${isCurrent?'current':''}" type="button" data-seg="${si}" style="flex:${seg.count} 1 0;background:${color}" onclick="selectDay(${seg.start})" title="${esc(city.name)} ${seg.count}일"><span class="seg-name">${esc(city.name)}</span><span class="seg-days">${seg.count}일</span></button>${boundary}`;
+ }).join('');
+ bar.querySelectorAll('.seg-boundary').forEach(handle=>{
+  handle.addEventListener('pointerdown',e=>startSegmentDrag(e,Number(handle.dataset.boundary)));
+ });
+}
+function startSegmentDrag(e,segIndex){
+ e.preventDefault();e.stopPropagation();
+ const bar=document.querySelector('#cityBar');if(!bar)return;
+ const segs=citySegments();
+ const seg=segs[segIndex],next=segs[segIndex+1];
+ if(!seg||!next)return;
+ const rect=bar.getBoundingClientRect();
+ const total=daysData.length;
+ const beforePairs=daysData.map((d,di)=>di>0?dayCity(activeTrip,di-1).name+'→'+dayCity(activeTrip,di).name:'');
+ let boundary=next.start;
+ const handle=e.currentTarget;
+ try{handle.setPointerCapture(e.pointerId);}catch(err){}
+ const apply=clientX=>{
+  const raw=Math.round((clientX-rect.left)/rect.width*total);
+  const nextBoundary=Math.max(seg.start+1,Math.min(next.end,raw));
+  if(nextBoundary===boundary)return;
+  boundary=nextBoundary;
+  for(let i=seg.start;i<=next.end;i++)daysData[i].cityIndex=i<boundary?seg.cityIndex:next.cityIndex;
+  daysData.forEach((d,i)=>{
+   const pair=i>0?dayCity(activeTrip,i-1).name+'→'+dayCity(activeTrip,i).name:'';
+   if(pair!==beforePairs[i])d.transfer={};
+  });
+  // 드래그 중에는 핸들을 다시 만들지 않고 구간 너비/라벨과 날짜 칩만 갱신
+  const leftCount=boundary-seg.start,rightCount=next.end-boundary+1;
+  const segEls=bar.querySelectorAll('.city-seg');
+  if(segEls[segIndex]){segEls[segIndex].style.flex=leftCount+' 1 0';const l=segEls[segIndex].querySelector('.seg-days');if(l)l.textContent=leftCount+'일';}
+  if(segEls[segIndex+1]){segEls[segIndex+1].style.flex=rightCount+' 1 0';const l=segEls[segIndex+1].querySelector('.seg-days');if(l)l.textContent=rightCount+'일';}
+  handle.style.left=(boundary/total*100)+'%';
+  renderDayChips();
+ };
+ const onMove=ev=>apply(ev.clientX);
+ const finish=()=>{
+  handle.removeEventListener('pointermove',onMove);
+  handle.removeEventListener('pointerup',finish);
+  handle.removeEventListener('pointercancel',finish);
+  mapOverview=false;mapFitPending=true;applyLocationBias();
+  updatePlannerHeader();renderTripList();render();
+ };
+ handle.addEventListener('pointermove',onMove);
+ handle.addEventListener('pointerup',finish);
+ handle.addEventListener('pointercancel',finish);
+ apply(e.clientX);
+}
+function renderDayChips(){
+ const wrap=document.querySelector('#days');if(!wrap)return;
+ wrap.innerHTML=daysData.map((d,i)=>{
+  const city=dayCity(activeTrip,i);
+  return `<button class="day ${i===current?'active':''}" type="button" onclick="selectDay(${i})"><b>${esc(d.label)}</b> <span>· ${esc(shortDateLabel(d.date))} ·</span> <span class="day-city">${esc(city.name)}</span></button>`;
+ }).join('');
+ const active=wrap.querySelector('.day.active');
+ if(active)wrap.scrollLeft=Math.max(0,active.offsetLeft-(wrap.clientWidth-active.offsetWidth)/2);
+}
+function renderDays(){renderCityBar();renderDayChips();}
 function transferSummary(t){
  if(!t||!Object.keys(t).length)return '';
  return [t.mode,t.code,t.depTime&&t.arrTime?t.depTime+' → '+t.arrTime:(t.depTime||t.arrTime),t.from&&t.to?t.from+' → '+t.to:(t.from||t.to)].filter(Boolean).join(' · ');
