@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-14';
+window.__RP_BUILD='2026-12-14-15';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -221,10 +221,11 @@ window.__RP_BUILD='2026-12-14-14';
   .travel-tools[hidden]{display:none}
   .travel-refresh{border:1px solid var(--line);background:#fff;color:var(--blue);border-radius:999px;padding:6px 10px;font-size:12px;font-weight:900;white-space:nowrap}
   .travel-refresh[disabled]{opacity:.55;cursor:wait}
-  .travel-line{position:relative;z-index:1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-3px 0 -3px 47px;padding:7px 10px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:999px;color:#526174;font-size:12.5px;font-weight:800;line-height:1.35;text-decoration:none}
+  .travel-line{position:relative;z-index:1;display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin:1px 0 1px 47px;padding:9px 12px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:16px;color:#526174;font-size:12.5px;font-weight:800;line-height:1.4;letter-spacing:-.02em;text-decoration:none}
   .travel-line:hover{border-color:#bfdbfe;background:var(--blue-soft);color:var(--blue)}
-  .travel-line .travel-expected{color:var(--muted);font-weight:700}
-  .travel-line .travel-arrow{color:#94a3b8;font-weight:900}
+  .travel-line [data-travel-text]{flex:1;min-width:0;word-break:keep-all}
+  .travel-line .travel-expected{color:var(--muted);font-weight:700;white-space:nowrap}
+  .travel-line .travel-arrow{flex:0 0 auto;align-self:center;color:#94a3b8;font-size:16px;font-weight:900;line-height:1}
 </style>
 </head>
 <body>
@@ -1029,16 +1030,22 @@ function formatTravelMinutes(minutes){
  return rest?h+'시간 '+rest+'분':h+'시간';
 }
 function googleDirectionsUrl(a,b,mode){
- const origin=a.placeId?'place_id:'+a.placeId:Number(a.lat)+','+Number(a.lng);
- const destination=b.placeId?'place_id:'+b.placeId:Number(b.lat)+','+Number(b.lng);
- return 'https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(origin)+'&destination='+encodeURIComponent(destination)+'&travelmode='+mode;
+ // 공식 Maps URL 형식: origin/destination에는 장소명 또는 좌표를 넣고,
+ // place ID는 origin_place_id/destination_place_id로 분리한다.
+ // ('place_id:ChIJ...'를 origin에 넣으면 출발 칸에 원문이 그대로 뜬다)
+ const params=new URLSearchParams({api:'1',travelmode:mode||'transit'});
+ params.set('origin',a.name||(Number(a.lat)+','+Number(a.lng)));
+ if(a.placeId)params.set('origin_place_id',a.placeId);
+ params.set('destination',b.name||(Number(b.lat)+','+Number(b.lng)));
+ if(b.placeId)params.set('destination_place_id',b.placeId);
+ return 'https://www.google.com/maps/dir/?'+params.toString();
 }
 function travelLineHtml(day,a,b){
  if(!travelSegmentEligible(a,b))return '';
  const basis=travelBasisFor(day,current);day._travelBasisKey=basis.key;
  const walkKey=travelCacheKey(day,a,b,'WALKING',basis.key);
  const transitKey=travelCacheKey(day,a,b,'TRANSIT',basis.key);
- return `<a class="travel-line" href="${esc(googleDirectionsUrl(a,b,'transit'))}" target="_blank" rel="noopener" data-travel-walk="${esc(walkKey)}" data-travel-transit="${esc(transitKey)}" title="구글지도에서 길찾기 열기"><span data-travel-text>이동 시간 계산 중…</span><span class="travel-arrow">›</span></a>`;
+ return `<a class="travel-line" href="${esc(googleDirectionsUrl(a,b,'transit'))}" target="_blank" rel="noopener" data-travel-walk="${esc(walkKey)}" data-travel-transit="${esc(transitKey)}" data-directions-transit="${esc(googleDirectionsUrl(a,b,'transit'))}" data-directions-walking="${esc(googleDirectionsUrl(a,b,'walking'))}" title="구글지도에서 길찾기 열기"><span data-travel-text>이동 시간 계산 중…</span><span class="travel-arrow">›</span></a>`;
 }
 function travelResultText(entry,icon,label){
  if(!entry||entry.status==='loading')return null;
@@ -1054,6 +1061,11 @@ function paintTravelLine(el){
   textEl.textContent='이동 시간을 불러오지 못했어요';
   return;
  }
+ // 길찾기 링크 수단: 대중교통 기본, 도보가 더 빠르거나 대중교통 결과가 없으면 도보
+ const walkOk=walk&&walk.status==='ok',transitOk=transit&&transit.status==='ok';
+ const preferWalking=walkOk&&(!transitOk||walk.minutes<transit.minutes);
+ const nextHref=preferWalking?el.dataset.directionsWalking:el.dataset.directionsTransit;
+ if(nextHref&&el.getAttribute('href')!==nextHref)el.setAttribute('href',nextHref);
  const parts=[
   travelResultText(walk,'🚶','도보'),
   travelResultText(transit,'🚇','대중교통')
