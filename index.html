@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-51';
+window.__RP_BUILD='2026-12-14-52';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -382,6 +382,14 @@ window.__RP_BUILD='2026-12-14-51';
   .place-menu button:hover,.place-menu button:active{background:var(--blue-soft)}
   .place-menu button.danger{color:#dc2626}
   .map-card{display:none!important}
+  .time-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#fff}
+  .time-tools[hidden]{display:none}
+  .time-tools label{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:900;color:var(--ink)}
+  .time-tools input{min-height:38px;border:1px solid var(--line);border-radius:10px;padding:7px 9px;font:inherit;font-weight:800;color:var(--ink);background:#fff}
+  .time-tools span{font-size:11.5px;color:var(--muted);line-height:1.4}
+  .place-time{display:inline-flex;margin:3px 0 5px;padding:4px 8px;border-radius:999px;background:var(--blue-soft);color:var(--blue);font-size:11.5px;font-weight:900;line-height:1.35}
+  .stay-quick{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+  .stay-quick button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 11px;font-size:12px;font-weight:800;color:var(--ink);cursor:pointer}
 </style>
 </head>
 <body>
@@ -422,9 +430,10 @@ window.__RP_BUILD='2026-12-14-51';
       <div class="sample-banner" id="sampleBanner" hidden><b>예시 여행이에요</b>동선만 둘러볼 수 있어요. 마음에 들면 복사해서 내 여행으로 만들어 수정해보세요.<button class="primary" type="button" onclick="copySampleTrip()">이 예시로 내 여행 만들기</button></div>
       <div class="search" id="placeSearch"><input id="searchInput" placeholder="장소, 역, 맛집, 카페 검색" autocomplete="off" autocapitalize="off" spellcheck="false" disabled><button class="primary" id="searchBtn" type="button">검색</button></div>
       <div class="cat-bar" id="categoryBar"><button class="cat-btn" type="button" onclick="searchCategory('맛집')">맛집</button><button class="cat-btn" type="button" onclick="searchCategory('카페')">카페</button><button class="cat-btn" type="button" onclick="searchCategory('약국')">약국</button><button class="cat-btn" type="button" onclick="searchCategory('병원')">병원</button><button class="cat-btn" type="button" onclick="searchCategory('편의점')">편의점</button><button class="cat-btn" type="button" onclick="searchCategory('마트')">마트</button></div>
-      <div class="planner-tools"><span class="save-status" aria-live="polite"></span><button class="planner-menu-btn" type="button" aria-label="더보기" aria-haspopup="menu" onclick="togglePlannerMenu(event)">···</button><div class="planner-menu" id="plannerMenu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlannerMenu();openAddCityModal()">+ 도시 추가</button><button type="button" role="menuitem" id="travelHideToggleBtn" onclick="closePlannerMenu();toggleDayTravelHidden()">이동칸 숨기기</button><button type="button" role="menuitem" id="travelRefreshBtn" onclick="closePlannerMenu();refreshTravelTimes()">실시간으로 다시 계산</button></div></div><div class="city-bar" id="cityBar"></div><div class="days" id="days"></div>
+      <div class="planner-tools"><span class="save-status" aria-live="polite"></span><button class="planner-menu-btn" type="button" aria-label="더보기" aria-haspopup="menu" onclick="togglePlannerMenu(event)">···</button><div class="planner-menu" id="plannerMenu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlannerMenu();openAddCityModal()">+ 도시 추가</button><button type="button" role="menuitem" id="travelHideToggleBtn" onclick="closePlannerMenu();toggleDayTravelHidden()">이동칸 숨기기</button><button type="button" role="menuitem" id="travelRefreshBtn" onclick="closePlannerMenu();refreshTravelTimes()">실시간으로 다시 계산</button><button type="button" role="menuitem" id="timeToggleBtn" onclick="closePlannerMenu();toggleTimeDisplay()">시간 표시 켜기</button></div></div><div class="city-bar" id="cityBar"></div><div class="days" id="days"></div>
       <div class="section-head"><h2 id="dayTitle">1일차 동선</h2><span id="routeMeta">4곳 · 약 5.2km</span></div>
       <div class="travel-tools" id="travelTools" hidden><span id="travelBasis">현지 오전 8시 출발 기준 예상</span></div>
+      <div class="time-tools" id="timeTools" hidden><label>시작 시간 <input id="dayStartTime" type="time" value="09:00" onchange="setDayStartTime(this.value)"></label><span>체류시간과 이동시간으로 도착~종료가 자동 계산돼요.</span></div>
       <div class="timeline" id="timeline"></div>
       <section class="ai">
         <h2>AI에게 물어보기</h2>
@@ -503,7 +512,7 @@ function rpCloseLayer(layer){
  if(layer==='planner'){showScreen('home');return;}
  if(layer.startsWith('modal:')){
   const id=layer.slice(6);
-  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,deleteTripModal:closeDeleteTripModal};
+  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,deleteTripModal:closeDeleteTripModal};
   const close=closers[id];
   if(close)close();
   else{const m=document.getElementById(id);if(m)m.classList.remove('active');rpHistClose(layer);}
@@ -528,20 +537,20 @@ window.addEventListener('popstate',()=>{
  try{rpCloseLayer(layer);}finally{rpHistPopping=false;}
 });
 const sampleOsakaDays=[
- {label:'1일차',date:'12월 18일',places:[
+ {label:'1일차',date:'12월 18일',startTime:'14:00',places:[
   {name:'신사이바시스지 상점가',meta:'14:00 · 난바 숙소 체크인 후 가볍게 시작 · 약 1시간 30분',tag:'쇼핑',cls:'',lat:34.6735,lng:135.5010,address:'오사카시 주오구 신사이바시스지',rating:4.3,stayMinutes:90},
   {name:'도톤보리 글리코상',meta:'16:00 · 에비스바시에서 글리코 간판과 운하 산책 · 약 1시간',tag:'관광지',cls:'view',lat:34.6687,lng:135.5013,address:'오사카시 주오구 도톤보리',rating:4.4,stayMinutes:60},
   {name:'호젠지요코초',meta:'17:15 · 이끼 낀 부동명왕과 좁은 골목 분위기 · 약 45분',tag:'산책',cls:'',lat:34.6675,lng:135.5025,address:'오사카시 주오구 난바 1-2',rating:4.3,stayMinutes:45},
   {name:'아지노야 본점',meta:'18:30 · 저녁 오코노미야키 · 금요일 영업(11:00–22:00, 월요일 휴무) · 대기가 길 수 있어요 · 약 1시간 15분',tag:'맛집',cls:'food',lat:34.668065,lng:135.500976,address:'오사카시 주오구 난바 1-7-16 겐다이코이산 빌딩 2층',rating:4.2,userRatingCount:3957,stayMinutes:75}]},
- {label:'2일차',date:'12월 19일',places:[
+ {label:'2일차',date:'12월 19일',startTime:'09:30',places:[
   {name:'오사카성 천수각',meta:'09:30 · 오늘의 중심 · 영업 09:00–18:00, 마지막 입장 17:30 · 약 2시간',tag:'관광지',cls:'view',lat:34.6873,lng:135.5262,address:'오사카시 주오구 오사카조 1-1',rating:4.5,stayMinutes:120},
   {name:'니시노마루 정원',meta:'11:45 · 천수각을 배경으로 쉬어가는 산책 · 약 45분',tag:'산책',cls:'',lat:34.6860,lng:135.5210,address:'오사카시 주오구 오사카조 2',rating:4.4,stayMinutes:45},
   {name:'오코노미야키 키지 우메다스카이빌딩점',meta:'13:30 · 점심 · 토요일 영업(11:30–21:30, 목요일 휴무) · 타베로그 백명점 선정 · 약 1시간 15분',tag:'맛집',cls:'food',lat:34.7053,lng:135.4905,address:'오사카시 기타구 오요도나카 1-1-90 우메다 스카이빌딩 B1F',rating:4.2,userRatingCount:1407,stayMinutes:75},
   {name:'우메다 공중정원 전망대',meta:'16:30 · 해 질 무렵부터 야경까지 · 약 1시간 30분',tag:'전망',cls:'view',lat:34.7053,lng:135.4905,address:'오사카시 기타구 오요도나카 1-1-88',rating:4.4,userRatingCount:14252,stayMinutes:90}]},
- {label:'3일차',date:'12월 20일',places:[
+ {label:'3일차',date:'12월 20일',startTime:'08:30',places:[
   {name:'유니버설 스튜디오 재팬',meta:'08:30 · 오늘은 하루 통째로 이곳이 중심 · 입장권과 익스프레스 패스는 사전 구매, 개장 시간은 날짜별 확인 · 하루 종일',tag:'관광지',cls:'view',lat:34.6654,lng:135.4323,address:'오사카시 고노하나구 사쿠라지마 2-1-33',rating:4.5,stayMinutes:540},
   {name:'유니버설 시티워크 오사카',meta:'19:30 · 파크를 나와 저녁과 기념품만 가볍게 · 약 1시간',tag:'맛집',cls:'food',lat:34.6670,lng:135.4400,address:'오사카시 고노하나구 시마야 6-2-61',rating:4.2,stayMinutes:60}]},
- {label:'4일차',date:'12월 21일',places:[
+ {label:'4일차',date:'12월 21일',startTime:'09:00',places:[
   {name:'구로몬시장',meta:'09:00 · 아침 먹거리로 시작 · 가게마다 영업시간이 달라 오전 방문 추천 · 약 1시간 15분',tag:'맛집',cls:'food',lat:34.6654,lng:135.5063,address:'오사카시 주오구 닛폰바시 2-4-1',rating:4.1,stayMinutes:75},
   {name:'쓰텐카쿠',meta:'11:00 · 신세카이 전망탑 · 약 1시간',tag:'전망',cls:'view',lat:34.6525,lng:135.5063,address:'오사카시 나니와구 에비스히가시 1-18-6',rating:4.3,stayMinutes:60},
   {name:'신세카이',meta:'12:15 · 쿠시카츠 점심과 복고풍 거리 산책 · 약 1시간 30분',tag:'맛집',cls:'food',lat:34.6520,lng:135.5055,address:'오사카시 나니와구 에비스히가시',rating:4.2,stayMinutes:90},
@@ -979,9 +988,11 @@ function normalizeLoadedTrip(data,id){
   date:d.date||'',
   cityIndex:Number.isInteger(d.cityIndex)?d.cityIndex:0,
   transfer:(d.transfer&&typeof d.transfer==='object'&&!Array.isArray(d.transfer))?d.transfer:{},
+  startTime:/^([01]\d|2[0-3]):[0-5]\d$/.test(d.startTime||'')?d.startTime:'09:00',
   places:Array.isArray(d.places)?d.places:[]
  }));
  trip.sample=false;
+ trip.showTimes=trip.showTimes===true;
  if(!trip.travelSegments||typeof trip.travelSegments!=='object'||Array.isArray(trip.travelSegments))trip.travelSegments={};
  ensureTripCities(trip);
  return trip;
@@ -2391,6 +2402,7 @@ function paintTravelLine(el){
 function paintTravelLines(){
  document.querySelectorAll('.travel-line').forEach(paintTravelLine);
  updateTravelTools();
+ updatePlaceTimes();
 }
 function currentTravelSegments(){
  const day=daysData[current];
@@ -2502,15 +2514,137 @@ function refreshTravelTimes(){
  day._travelBasisLabel='실시간 기준 예상 · '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
  render();
 }
+
+// ── 선택형 시간 표시 ─────────────────────────────────────
+// 기본은 꺼짐이라 시간 UI가 전혀 보이지 않는다. 켠 사람만 날짜별 시작
+// 시간과 장소별 도착~종료를 본다. 끄더라도 시작/체류 데이터는 유지된다.
+function timeDisplayOn(){return !!(activeTrip&&activeTrip.showTimes===true);}
+function validClock(value){return /^([01]\d|2[0-3]):[0-5]\d$/.test(value||'');}
+function clockToMinutes(value){
+ if(!validClock(value))return 9*60;
+ const [h,m]=value.split(':').map(Number);
+ return h*60+m;
+}
+function formatClock(totalMinutes){
+ const total=Math.max(0,Math.round(totalMinutes));
+ const dayOffset=Math.floor(total/1440);
+ const within=total%1440;
+ const text=String(Math.floor(within/60)).padStart(2,'0')+':'+String(within%60).padStart(2,'0');
+ return dayOffset?'익일 '+text:text;
+}
+function defaultStayMinutes(p){
+ const tag=String((p&&p.tag)||'');
+ if(tag.includes('맛집')||tag.includes('식당'))return 75;
+ if(tag.includes('카페'))return 60;
+ if(tag.includes('쇼핑')||tag.includes('시장'))return 60;
+ if(tag.includes('산책')||tag.includes('공원')||tag.includes('정원'))return 45;
+ if(tag.includes('전망'))return 60;
+ if(tag.includes('관광'))return 90;
+ return 60;
+}
+function stayMinutesOf(p){
+ const value=Number(p&&p.stayMinutes);
+ return Number.isFinite(value)&&value>0?Math.min(1440,Math.round(value)):defaultStayMinutes(p);
+}
+function travelMinutesBetween(day,a,b){
+ const settings=travelSegmentSettings(a,b);
+ if(isManualTravel(settings)&&Number.isFinite(Number(settings.minutes))&&Number(settings.minutes)>0){
+  return Math.round(Number(settings.minutes));
+ }
+ if(!travelSegmentEligible(a,b))return 30;
+ const basis=travelBasisFor(day,current);
+ const candidates=[];
+ [['WALKING',true],['DRIVING',false],['TRANSIT',false]].forEach(([mode,walkOnly])=>{
+  const entry=travelCache.get(travelCacheKey(day,a,b,mode,basis.key));
+  if(entry&&entry.status==='ok'&&Number.isFinite(entry.minutes)&&(!walkOnly||entry.minutes<60))candidates.push(entry.minutes);
+ });
+ return candidates.length?Math.max(1,Math.round(Math.min(...candidates))):30;
+}
+function placeTimeRanges(day){
+ if(!day||!Array.isArray(day.places))return [];
+ let cursor=clockToMinutes(day.startTime||'09:00');
+ return day.places.map((p,i)=>{
+  const stay=stayMinutesOf(p);
+  const range={start:cursor,end:cursor+stay,stay};
+  cursor=range.end+(i<day.places.length-1?travelMinutesBetween(day,p,day.places[i+1]):0);
+  return range;
+ });
+}
+function placeTimeText(range){
+ return range?formatClock(range.start)+'–'+formatClock(range.end)+' · 체류 '+formatTravelMinutes(range.stay):'';
+}
+function updatePlaceTimes(){
+ if(!timeDisplayOn())return;
+ const ranges=placeTimeRanges(daysData[current]);
+ document.querySelectorAll('[data-place-time]').forEach(el=>{
+  const range=ranges[Number(el.dataset.placeTime)];
+  if(range)el.textContent=placeTimeText(range);
+ });
+}
+function syncTimeUi(day){
+ const btn=document.querySelector('#timeToggleBtn');
+ if(btn)btn.textContent=timeDisplayOn()?'시간 표시 끄기':'시간 표시 켜기';
+ const tools=document.querySelector('#timeTools');
+ if(tools)tools.hidden=!timeDisplayOn();
+ const input=document.querySelector('#dayStartTime');
+ if(input&&day){
+  input.value=validClock(day.startTime)?day.startTime:'09:00';
+  input.disabled=isSampleReadOnly();
+ }
+}
+function toggleTimeDisplay(){
+ if(!activeTrip)return;
+ activeTrip.showTimes=!timeDisplayOn();
+ render();
+}
+function setDayStartTime(value){
+ if(isSampleReadOnly()||!validClock(value))return;
+ const day=daysData[current];
+ if(!day)return;
+ day.startTime=value; // 날짜마다 독립적으로 저장된다.
+ render();
+}
+let editingStayIndex=null;
+function openStayModal(i){
+ if(isSampleReadOnly()||!timeDisplayOn())return;
+ const day=daysData[current];
+ const place=day&&day.places[i];
+ if(!place)return;
+ editingStayIndex=i;
+ document.querySelector('#stayTitle').textContent=place.name+' 체류시간';
+ document.querySelector('#stayMinutes').value=stayMinutesOf(place);
+ document.querySelector('#stayModal').classList.add('active');
+ rpHistPush('modal:stayModal');
+}
+function closeStayModal(){
+ editingStayIndex=null;
+ const modal=document.querySelector('#stayModal');
+ if(modal)modal.classList.remove('active');
+ rpHistClose('modal:stayModal');
+}
+function setStayQuick(minutes){
+ const input=document.querySelector('#stayMinutes');
+ if(input)input.value=minutes;
+}
+function saveStayModal(){
+ const day=daysData[current];
+ const place=day&&editingStayIndex!==null?day.places[editingStayIndex]:null;
+ if(!place){closeStayModal();return;}
+ const minutes=parseInt(document.querySelector('#stayMinutes').value,10);
+ if(!Number.isFinite(minutes)||minutes<5||minutes>1440)return;
+ place.stayMinutes=minutes;
+ closeStayModal();
+ render();
+}
 function render(options={}){
  const sb=document.querySelector('#sampleBanner');if(sb)sb.hidden=!isSampleReadOnly();
  closePlaceMenus(); // 타임라인을 다시 그리면 열린 장소 메뉴 DOM이 사라지므로 히스토리 항목부터 소비
  ensureTripCities(activeTrip);
- renderDays(); const d=daysData[current];const city=dayCity(activeTrip,current);
+ renderDays(); const d=daysData[current];const city=dayCity(activeTrip,current);syncTimeUi(d);const timeRanges=timeDisplayOn()?placeTimeRanges(d):[];
  updatePlannerHeader();
  document.querySelector('#dayTitle').textContent=d.label+' · '+city.name+' 동선';
  document.querySelector('#routeMeta').textContent=d.places.length?d.places.length+'곳 · 지도에서 확인 중':'아직 장소가 없어요';
- const placeCardHtml=(p,i)=>`<article class="place"><div class="num">${i+1}</div><a class="place-main" href="${esc(googlePlaceUrl(p))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기"><h3>${esc(p.name)}</h3><div class="meta">${esc(p.meta)}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}<span class="tag ${p.cls}">${esc(p.tag)}</span></a>${isSampleReadOnly()?'':`<div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button></div><div class="place-menu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},-1)">위로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},1)">아래로 이동</button><button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();removePlace(${i})">삭제</button></div>`}</article>`;
+ const placeCardHtml=(p,i)=>`<article class="place"><div class="num">${i+1}</div><a class="place-main" href="${esc(googlePlaceUrl(p))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기"><h3>${esc(p.name)}</h3>${timeDisplayOn()?`<div class="place-time" data-place-time="${i}">${esc(placeTimeText(timeRanges[i]))}</div>`:''}<div class="meta">${esc(p.meta)}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}<span class="tag ${p.cls}">${esc(p.tag)}</span></a>${isSampleReadOnly()?'':`<div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button></div><div class="place-menu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},-1)">위로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},1)">아래로 이동</button>${timeDisplayOn()?`<button type="button" role="menuitem" onclick="closePlaceMenus();openStayModal(${i})">체류시간 수정</button>`:''}<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();removePlace(${i})">삭제</button></div>`}</article>`;
  const placesHtml=d.places.length?d.places.map((p,i)=>`<div class="place-drag-wrap" data-drag-item>${placeCardHtml(p,i)}${i<d.places.length-1?travelLineHtml(d,p,d.places[i+1],i):''}</div>`).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색해서 추가해보세요.<br>추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
  document.querySelector('#timeline').innerHTML=transferCardHtml()+placesHtml;
  // 이동 카드(도시 간)는 드래그 대상이 아니고 항상 맨 위에 고정된다.
@@ -3528,6 +3662,12 @@ function showScreen(name){
 <label class="segment-hide-row"><input id="segmentHidden" type="checkbox"><span>이 이동칸 숨기기</span></label>
 <button class="primary create-submit" style="margin-top:18px" type="button" onclick="saveSegmentModal()">저장하기</button>
 <button class="soft create-submit" style="margin-top:9px" type="button" onclick="resetSegmentToAuto()">자동 계산으로 되돌리기</button>
+</div></div>
+
+<div class="modal-backdrop" id="stayModal" onclick="if(event.target===this)closeStayModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="stayTitle">체류시간</h2><p>이 장소에서 머무는 시간을 바꾸면 뒤 일정 시간도 다시 계산돼요.</p></div><button class="icon" type="button" onclick="closeStayModal()">×</button></div>
+<div class="form-field"><label>체류시간 (분)</label><input id="stayMinutes" type="number" min="5" max="1440" step="5" inputmode="numeric" placeholder="예: 90"></div>
+<div class="stay-quick"><button type="button" onclick="setStayQuick(30)">30분</button><button type="button" onclick="setStayQuick(45)">45분</button><button type="button" onclick="setStayQuick(60)">1시간</button><button type="button" onclick="setStayQuick(90)">1시간 30분</button><button type="button" onclick="setStayQuick(120)">2시간</button><button type="button" onclick="setStayQuick(180)">3시간</button></div>
+<button class="primary create-submit" style="margin-top:18px" type="button" onclick="saveStayModal()">저장하기</button>
 </div></div>
 
 <div class="modal-backdrop" id="deleteTripModal" role="dialog" aria-modal="true" aria-labelledby="deleteTripTitle" onclick="if(event.target===this)closeDeleteTripModal()"><div class="modal confirm-modal"><h2 id="deleteTripTitle">이 여행을 삭제할까요?</h2><p><span class="confirm-trip-name" id="deleteTripName"></span> 여행과 저장한 장소가 삭제돼요.</p><div class="confirm-actions"><button class="confirm-cancel" id="deleteTripCancel" type="button" onclick="closeDeleteTripModal()">취소</button><button class="confirm-delete" type="button" onclick="confirmDeleteTrip()">삭제</button></div></div></div>
