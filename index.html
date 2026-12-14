@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-27';
+window.__RP_BUILD='2026-12-14-28';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -272,6 +272,25 @@ window.__RP_BUILD='2026-12-14-27';
   .sheet-handle:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
   .sheet-scroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
   .poi-card{bottom:min(calc(var(--sheet-h,52%) + 18px),calc(52% + 18px))}
+  /* 카테고리 빠른 검색 버튼 */
+  .cat-bar{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding:2px 1px;scrollbar-width:none}
+  .cat-bar::-webkit-scrollbar{display:none}
+  .cat-btn{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font-weight:800;color:#465364;font-size:13px}
+  .cat-btn:active{background:var(--blue-soft);border-color:#bfdbfe;color:var(--blue)}
+  /* 카테고리/텍스트 검색 결과 목록 (지도 위, 일정 시트 위쪽) */
+  .search-results{position:absolute;z-index:840;left:10px;right:10px;bottom:min(calc(var(--sheet-h,52%) + 18px),calc(52% + 18px));max-height:44%;overflow:auto;background:rgba(255,255,255,.98);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:12px 14px}
+  .search-results[hidden]{display:none}
+  .sr-head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+  .sr-head b{flex:1;font-size:15px}
+  .sr-sub{color:var(--muted);font-size:12px;font-weight:700}
+  .sr-item{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:transparent;padding:10px 2px;cursor:pointer}
+  .sr-item b{font-size:15px}
+  .sr-meta{color:#b45309;font-size:12.5px;font-weight:800;margin-top:2px}
+  .sr-addr{color:var(--muted);font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sr-open{font-weight:900}
+  .sr-open.on{color:var(--green)}
+  .sr-open.off{color:#dc2626}
+  .sr-note{color:var(--muted);font-size:13px;line-height:1.5;padding:8px 0}
 </style>
 </head>
 <body>
@@ -310,8 +329,8 @@ window.__RP_BUILD='2026-12-14-27';
         <h1>지도에서 바로 짜는<br>나만의 여행 동선</h1>
         <p>장소를 검색해 저장하면 날짜별 동선이 자동으로 이어져요. 어렵다면 AI가 먼저 채워드릴게요.</p>
       </section>
-      <div class="search" id="placeSearch"><input id="searchInput" placeholder="장소, 맛집, 관광지 검색" disabled><button class="primary" id="searchBtn" type="button">추가</button></div>
-      <div class="chips"><button class="chip active">전체</button><button class="chip">맛집</button><button class="chip">카페</button><button class="chip">관광지</button><button class="chip">쇼핑</button></div>
+      <div class="search" id="placeSearch"><input id="searchInput" placeholder="장소, 역, 맛집, 카페 검색" disabled><button class="primary" id="searchBtn" type="button">검색</button></div>
+      <div class="cat-bar" id="categoryBar"><button class="cat-btn" type="button" onclick="searchCategory('맛집')">맛집</button><button class="cat-btn" type="button" onclick="searchCategory('카페')">카페</button><button class="cat-btn" type="button" onclick="searchCategory('약국')">약국</button><button class="cat-btn" type="button" onclick="searchCategory('병원')">병원</button><button class="cat-btn" type="button" onclick="searchCategory('편의점')">편의점</button><button class="cat-btn" type="button" onclick="searchCategory('마트')">마트</button></div>
       <div class="planner-tools"><button class="soft" type="button" onclick="openAddCityModal()">+ 도시 추가</button><span class="save-status" aria-live="polite"></span></div><div class="city-bar" id="cityBar"></div><div class="days" id="days"></div>
       <div class="section-head"><h2 id="dayTitle">1일차 동선</h2><span id="routeMeta">4곳 · 약 5.2km</span></div>
       <div class="travel-tools" id="travelTools" hidden><span id="travelBasis">현지 오전 8시 출발 기준 예상</span><span class="travel-tools-actions"><button class="travel-hide-toggle" id="travelHideToggleBtn" type="button" onclick="toggleDayTravelHidden()">이동칸 숨기기</button><button class="travel-refresh" id="travelRefreshBtn" type="button" onclick="refreshTravelTimes()">실시간으로 다시 계산</button></span></div>
@@ -334,6 +353,7 @@ window.__RP_BUILD='2026-12-14-27';
       <div class="map-card"><b>오늘 동선이 한눈에 보여요</b><span>핀을 누르면 장소 정보를 보고, 일정 순서를 바꾸면 지도 선도 바로 따라 움직입니다.</span></div>
       <div class="map-actions"><button class="ghost">내 위치</button><button class="ghost" onclick="fitAllPlaces()">전체 보기</button></div>
       <div class="poi-card" id="poiCard" hidden></div>
+      <div class="search-results" id="searchResults" hidden></div>
       
     </section>
   </main>
@@ -992,7 +1012,7 @@ function ensureGoogleMap(){
   });
   ginfo=new google.maps.InfoWindow();
   gmap.addListener('click',e=>{
-   if(!e.placeId){closePoiCard();return;} // 지도 빈 곳 클릭 시 열린 장소 카드 닫기 (X 버튼도 그대로 유지)
+   if(!e.placeId){closePoiCard();closeSearchResults();return;} // 지도 빈 곳 클릭 시 열린 장소 카드/검색 목록 닫기 (X 버튼도 그대로 유지)
    e.stop(); // 구글 기본 정보창 대신 우리 카드 표시
    openPoiCard(e.placeId,e.latLng);
   });
@@ -1106,6 +1126,190 @@ function renderMap(options={}){
  }
 }
 
+// ── 한글 입력(IME 조합) 보호 ─────────────────────────────
+// 모바일에서 'ㅇ ㅏ 리역'처럼 자모가 분리되는 문제 방지:
+// 조합 중에는 입력값을 건드리지 않고, 재렌더링/시트 높이 변경을 조합 종료 후로 미룬다.
+let imeComposing=false,pendingRenderCreate=false;
+document.addEventListener('compositionstart',()=>{imeComposing=true;},true);
+document.addEventListener('compositionend',()=>{
+ imeComposing=false;
+ if(pendingRenderCreate){pendingRenderCreate=false;setTimeout(()=>renderCreate(),0);}
+},true);
+
+// ── 검색 미리보기: 지도를 장소로 이동시키고 설명 카드부터 보여준다 ──
+// 일정 추가는 카드의 버튼으로만 한다. (검색 선택 = 바로 추가 아님)
+function focusMapOnPlace(lat,lng){
+ if(!mapsReady)return;
+ ensureGoogleMap();if(!gmap)return;
+ mapOverview=false;
+ if((gmap.getZoom()||12)<15)gmap.setZoom(15);
+ const mapEl=document.querySelector('#map'),sheet=document.querySelector('#screen-planner aside');
+ // 검색 시트가 접히는 중이면 최종 비율(52% 이하) 기준으로 핀이 가려지지 않게 계산
+ const sheetH=sheet?(sheet.classList.contains('searching')&&mapEl?mapEl.clientHeight*0.52:sheet.offsetHeight):0;
+ const bottomPad=mapEl?Math.min(sheetH+28,Math.round(mapEl.clientHeight*0.82)):70;
+ panToPlaceVisible({lat,lng},bottomPad);
+}
+function previewPlace(placeId,lat,lng,fallback){
+ closeSearchResults();
+ const aside=document.querySelector('#screen-planner aside');
+ if(aside)aside.classList.remove('searching');
+ focusMapOnPlace(lat,lng);
+ if(placeId)openPoiCard(placeId,{lat:()=>lat,lng:()=>lng});
+ else if(fallback)renderPoiCard(fallback,'장소 정보를 불러오지 못했어요. 그래도 일정에는 추가할 수 있어요.');
+}
+
+// ── 카테고리/텍스트 검색 목록 (맛집·카페·약국·병원 등) ──
+const CATEGORY_SEARCH=[
+ {label:'맛집',types:['restaurant'],keywords:['맛집','식당','레스토랑','음식점']},
+ {label:'카페',types:['cafe'],keywords:['카페','커피']},
+ {label:'약국',types:['pharmacy','drugstore'],keywords:['약국']},
+ {label:'병원',types:['hospital','doctor'],keywords:['병원','의원','클리닉']},
+ {label:'편의점',types:['convenience_store'],keywords:['편의점']},
+ {label:'마트',types:['supermarket'],keywords:['마트','슈퍼마켓','슈퍼']}
+];
+const SEARCH_LIST_FIELDS=['displayName','formattedAddress','location','id','rating','userRatingCount','regularOpeningHours','utcOffsetMinutes'];
+let searchResultsData=[],searchResultPlaces=[];
+function searchCenter(){
+ if(gmap&&gmap.getCenter()){const c=gmap.getCenter();return{lat:c.lat(),lng:c.lng()};}
+ const c=cityCenterOf(dayCity());return{lat:c.lat,lng:c.lng};
+}
+function haversineMeters(a,b){
+ const R=6371000,dLat=(b.lat-a.lat)*Math.PI/180,dLng=(b.lng-a.lng)*Math.PI/180;
+ const h=Math.sin(dLat/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;
+ return 2*R*Math.asin(Math.sqrt(h));
+}
+function formatDistance(m){
+ if(!Number.isFinite(m))return'';
+ return m<1000?Math.round(m/10)*10+'m':(m/1000).toFixed(m<10000?1:0)+'km';
+}
+function closeSearchResults(){
+ const panel=document.querySelector('#searchResults');
+ if(panel)panel.hidden=true;
+ searchResultsData=[];searchResultPlaces=[];
+}
+function normalizeSearchPlace(place,center){
+ if(!place||!place.location)return null;
+ const lat=place.location.lat(),lng=place.location.lng();
+ return{
+  name:place.displayName||'이름 없는 장소',
+  address:place.formattedAddress||'',
+  rating:place.rating||null,userRatingCount:place.userRatingCount||null,
+  placeId:place.id||'',lat,lng,
+  dist:haversineMeters(center,{lat,lng}),
+  utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null
+ };
+}
+function renderSearchResults(title,items,note){
+ const panel=document.querySelector('#searchResults');if(!panel)return;
+ searchResultsData=items;
+ const rows=items.map((it,i)=>{
+  const stars=it.rating?`★ ${Number(it.rating).toFixed(1)}${it.userRatingCount?` · 리뷰 ${Number(it.userRatingCount).toLocaleString()}개`:''}`:'평점 정보 없음';
+  const meta=[stars,it.dist!=null?'지도 중심에서 '+formatDistance(it.dist):''].filter(Boolean).join(' · ');
+  return `<button class="sr-item" type="button" onclick="previewSearchResult(${i})"><b>${esc(it.name)}</b><div class="sr-meta">${esc(meta)} <span class="sr-open" id="sr-open-${i}"></span></div>${it.address?`<div class="sr-addr">${esc(it.address)}</div>`:''}</button>`;
+ }).join('');
+ panel.innerHTML=`<div class="sr-head"><b>${esc(title)}</b><span class="sr-sub">눌러서 지도에서 보기</span><button class="icon poi-close" title="닫기" onclick="closeSearchResults()">×</button></div>${note?`<div class="sr-note">${esc(note)}</div>`:''}${rows}`;
+ panel.hidden=false;
+ panel.scrollTop=0;
+ // 영업 중 여부는 장소별로 비동기 확인해 배지만 채운다.
+ searchResultPlaces.forEach(async(place,i)=>{
+  try{
+   if(place&&typeof place.isOpen==='function'){
+    const open=await place.isOpen();
+    const el=document.querySelector('#sr-open-'+i);
+    if(el&&typeof open==='boolean'){el.textContent=open?'· 영업 중':'· 영업 종료';el.classList.add(open?'on':'off');}
+   }
+  }catch(e){}
+ });
+}
+function previewSearchResult(i){
+ const it=searchResultsData[i];if(!it)return;
+ previewPlace(it.placeId,it.lat,it.lng,{
+  name:it.name,address:it.address,rating:it.rating,userRatingCount:it.userRatingCount,
+  photoUrl:'',reviews:[],todayHours:'',placeId:it.placeId,lat:it.lat,lng:it.lng,
+  utcOffsetMinutes:it.utcOffsetMinutes
+ });
+}
+async function runCategorySearch(cat){
+ if(!mapsReady||!window.google||!google.maps){
+  searchResultPlaces=[];
+  renderSearchResults(cat.label+' 검색',[],'지도를 불러온 뒤 다시 눌러주세요.');
+  return;
+ }
+ const center=searchCenter();
+ searchResultPlaces=[];
+ renderSearchResults('지도 중심 근처 '+cat.label+' 찾는 중…',[]);
+ try{
+  const {Place,SearchNearbyRankPreference}=await google.maps.importLibrary('places');
+  const req={
+   fields:SEARCH_LIST_FIELDS,
+   locationRestriction:{center,radius:(cat.label==='병원'||cat.label==='약국')?5000:3000},
+   includedPrimaryTypes:cat.types,
+   maxResultCount:10,
+   language:'ko'
+  };
+  if(SearchNearbyRankPreference)req.rankPreference=SearchNearbyRankPreference.DISTANCE;
+  const {places}=await Place.searchNearby(req);
+  const pairs=(places||[]).map(p=>({place:p,item:normalizeSearchPlace(p,center)})).filter(x=>x.item);
+  pairs.sort((a,b)=>a.item.dist-b.item.dist);
+  const top=pairs.slice(0,10);
+  searchResultPlaces=top.map(x=>x.place);
+  renderSearchResults('지도 중심 근처 '+cat.label,top.map(x=>x.item),
+   top.length?'':'주변에서 찾지 못했어요. 지도를 옮긴 뒤 다시 눌러보세요.');
+ }catch(e){
+  console.warn('[routepang] 카테고리 주변 검색 실패 — 텍스트 검색으로 대체',e);
+  runTextSearch(cat.label);
+ }
+}
+function searchCategory(label){
+ const cat=CATEGORY_SEARCH.find(c=>c.label===label);
+ if(cat)runCategorySearch(cat);
+}
+async function runTextSearch(query){
+ if(!mapsReady||!window.google||!google.maps){
+  searchResultPlaces=[];
+  renderSearchResults('검색',[],'지도를 불러온 뒤 다시 검색해주세요.');
+  return;
+ }
+ const center=searchCenter(),city=dayCity();
+ searchResultPlaces=[];
+ renderSearchResults("'"+query+"' 찾는 중…",[]);
+ try{
+  const {Place}=await google.maps.importLibrary('places');
+  // '아리역'처럼 역 이름만 쳐도 찾도록 도시명을 함께 검색한다.
+  const textQuery=query.includes(city.name)?query:query+' '+city.name;
+  const {places}=await Place.searchByText({
+   textQuery,
+   fields:SEARCH_LIST_FIELDS,
+   locationBias:{center,radius:30000},
+   language:'ko',
+   maxResultCount:10
+  });
+  const pairs=(places||[]).map(p=>({place:p,item:normalizeSearchPlace(p,center)})).filter(x=>x.item);
+  searchResultPlaces=pairs.map(x=>x.place);
+  renderSearchResults("'"+query+"' 검색 결과",pairs.map(x=>x.item),
+   pairs.length?'':'찾지 못했어요. 장소 이름을 조금 바꿔서 검색해보세요.');
+ }catch(e){
+  console.warn('[routepang] 텍스트 검색 실패',e);
+  searchResultPlaces=[];
+  renderSearchResults("'"+query+"' 검색 결과",[],'검색에 실패했어요. 잠시 뒤 다시 눌러주세요.');
+ }
+}
+function runPlaceSearch(){
+ const el=autocomplete||document.querySelector('#searchInput');
+ let q='';
+ try{q=((el&&el.value)||'').trim();}catch(e){}
+ if(imeComposing){
+  // 한글 조합이 끝난 뒤에 검색한다. 조합 중 입력값을 건드리지 않는다.
+  document.addEventListener('compositionend',()=>setTimeout(runPlaceSearch,0),{once:true,capture:true});
+  return;
+ }
+ if(!q){if(el)el.focus();return;}
+ const cat=CATEGORY_SEARCH.find(c=>c.keywords.some(k=>q===k||q===k+' 찾기'));
+ if(cat){runCategorySearch(cat);return;}
+ // '아리역 근처 맛집'처럼 카테고리가 섞인 검색은 텍스트 검색 목록으로 보여준다.
+ runTextSearch(q);
+}
+
 // ── 지도 POI 클릭 카드 (리뷰/평점 + 일정 추가) ──────────
 const poiCache=new Map(); // placeId -> 정규화된 장소 정보 (리뷰 재조회 비용 절감)
 let currentPoi=null;
@@ -1190,7 +1394,9 @@ async function attachAutocomplete(){
   if(!wrap||!PlaceAutocompleteElement)return;
   const el=new PlaceAutocompleteElement();
   el.id='placeAutocomplete';
-  try{el.placeholder='장소, 맛집, 관광지 검색';}catch(e){}
+  try{el.placeholder='장소, 역, 맛집, 카페 검색';}catch(e){}
+  // includedPrimaryTypes를 제한하지 않는다. 제한하면 역(transit_station)·공항 등이 빠질 수 있고,
+  // 타입은 최대 5개까지만 지정할 수 있어 전체 장소를 담을 수 없다. 기본값이 모든 타입이다.
   autocomplete=el;applyLocationBias();
   if(oldInput)oldInput.replaceWith(el);else wrap.prepend(el);
   el.addEventListener('gmp-select',()=>setTimeout(()=>document.querySelector('#screen-planner aside').classList.remove('searching'),350));
@@ -1198,19 +1404,18 @@ async function attachAutocomplete(){
    try{
     const place=placePrediction.toPlace();
     await place.fetchFields({fields:['displayName','formattedAddress','location','id','rating','userRatingCount','utcOffsetMinutes']});
-    if(!place.location){console.info('[routepang] 좌표 없는 장소 선택 — 추가하지 않음');return;}
-    const wasEmpty=daysData[current].places.length===0;
-    const newPlace={
-     name:place.displayName||'저장한 장소',
-     meta:place.formattedAddress||'저장한 장소',
-     tag:'저장됨',cls:'',
-     lat:place.location.lat(),lng:place.location.lng(),
-     placeId:place.id||'',address:place.formattedAddress||'',
-     rating:place.rating||null,userRatingCount:place.userRatingCount||null,cityName:dayCity(activeTrip,current).name,utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null
-    };
-    daysData[current].places.push(newPlace);
-    try{el.value='';}catch(e){}
-    render({focusPlace:newPlace,firstPlace:wasEmpty});
+    if(!place.location){console.info('[routepang] 좌표 없는 장소 선택 — 미리보기 없음');return;}
+    // 바로 일정에 추가하지 않는다. 지도를 그 장소로 옮기고 설명 카드를 먼저 보여준다.
+    // 추가는 카드의 '일정에 추가' 버튼으로만 한다.
+    if(!imeComposing){try{el.value='';}catch(e){}}
+    previewPlace(place.id||'',place.location.lat(),place.location.lng(),{
+     name:place.displayName||'선택한 장소',
+     address:place.formattedAddress||'',
+     rating:place.rating||null,userRatingCount:place.userRatingCount||null,
+     photoUrl:'',reviews:[],todayHours:'',
+     placeId:place.id||'',lat:place.location.lat(),lng:place.location.lng(),
+     utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null
+    });
    }catch(e){console.warn('[routepang] 장소 정보 가져오기 실패',e);}
   });
  }catch(e){console.warn('[routepang] 장소 검색 초기화 실패 — 검색 없이 지도만 사용',e);}
@@ -1966,12 +2171,12 @@ if(sheetHandle){
 }
 const placeSearchEl=document.querySelector('#placeSearch');
 let searchBlurTimer=null;
-function openSearchSheet(){clearTimeout(searchBlurTimer);plannerAside.classList.add('searching');if(sheetScroll)sheetScroll.scrollTop=0;plannerAside.scrollTop=0}
-function closeSearchSheet(){searchBlurTimer=setTimeout(()=>plannerAside.classList.remove('searching'),300)}
+function openSearchSheet(){clearTimeout(searchBlurTimer);if(plannerAside.classList.contains('searching'))return;plannerAside.classList.add('searching');if(sheetScroll)sheetScroll.scrollTop=0;plannerAside.scrollTop=0}
+function closeSearchSheet(){clearTimeout(searchBlurTimer);searchBlurTimer=setTimeout(()=>{if(imeComposing){closeSearchSheet();return;}plannerAside.classList.remove('searching');},300)}
 placeSearchEl.addEventListener('focusin',openSearchSheet);
 placeSearchEl.addEventListener('click',openSearchSheet);
 placeSearchEl.addEventListener('focusout',closeSearchSheet);
-document.querySelector('#searchBtn').onclick=()=>{const el=document.querySelector('#placeAutocomplete')||document.querySelector('#searchInput');if(el)el.focus();if(mapsReady)console.info('[routepang] 검색 결과 목록에서 장소를 선택하면 일정에 추가돼요');};
+document.querySelector('#searchBtn').onclick=()=>runPlaceSearch();
 document.querySelector('#aiBtn').onclick=()=>openAiModal();
 updatePlannerHeader();renderTripList();render();
 initGoogleMaps();
@@ -2034,6 +2239,7 @@ function pickDate(v){
 function syncDates(){const start=document.querySelector('#startDate'),end=document.querySelector('#endDate');if(end.value<start.value)end.value=start.value;document.querySelector('#startDateBtn').textContent=fmtDate(start.value);document.querySelector('#endDateBtn').textContent=fmtDate(end.value);renderCreate()}
 function tripDays(){const a=new Date(document.querySelector('#startDate').value),b=new Date(document.querySelector('#endDate').value);return Math.max(1,Math.round((b-a)/86400000)+1)}
 function renderCreate(){
+ if(imeComposing){pendingRenderCreate=true;return;} // 한글 조합 중에는 화면을 다시 그리지 않는다
  const q=(document.querySelector('#citySearch')?.value||'').trim();
  const allCities=Object.entries(regionCities).flatMap(([r,cities])=>cities.map(c=>({r,c})));
  const visible=q?allCities.filter(x=>x.c.includes(q)):allCities.slice(0,12);
