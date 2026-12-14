@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-40';
+window.__RP_BUILD='2026-12-14-42';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -2890,6 +2890,67 @@ function aiFillAllComingSoon(){
  const st=document.querySelector('#aiStatus');if(st)st.dataset.keep='1';
  setAiStatus(currentUser?'전체 일정 AI 채우기는 준비 중이에요. 먼저 AI 1일치 무료 체험으로 맛보세요.':'전체 일정 AI 채우기는 준비 중이에요. AI 무료 체험은 로그인 후 쓸 수 있어요.');
 }
+
+const AI_PLACE_ALIASES={
+ '루브르':['루브르 박물관','Louvre Museum'],
+ '몽마르트':['몽마르트 언덕','사크레쾨르 대성당','Sacré-Cœur Basilica'],
+ '몽마르트언덕':['몽마르트 언덕','사크레쾨르 대성당','Sacré-Cœur Basilica'],
+ '사크레쾨르':['사크레쾨르 대성당','Sacré-Cœur Basilica'],
+ '에펠':['에펠탑','Eiffel Tower'],
+ '개선문':['개선문','Arc de Triomphe']
+};
+function normPlaceText(v){return String(v||'').toLowerCase().replace(/[\s·・,.'’\-]/g,'');}
+function aiPlaceQueries(candidate,city){
+ const names=[candidate.localName,candidate.name].filter(Boolean);
+ const out=[];
+ const push=n=>{if(n&&!out.includes(n))out.push(n);};
+ names.forEach(n=>push([n,city.name].join(' ')));
+ names.forEach(n=>{
+  const key=normPlaceText(n);
+  Object.entries(AI_PLACE_ALIASES).forEach(([k,vals])=>{if(key.includes(normPlaceText(k)))vals.forEach(v=>push([v,city.name].join(' ')));});
+  // 접미사를 붙였다 떼었다 하는 표기 변형
+  ['박물관','언덕','대성당','탑'].forEach(suf=>{
+   if(n.endsWith(suf))push([n.slice(0,-suf.length).trim(),city.name].join(' '));
+   else push([n+suf,city.name].join(' '));
+  });
+ });
+ return out.slice(0,6);
+}
+function parseMustVisitItems(text){
+ const raw=String(text||'').trim();if(!raw)return[];
+ let parts=raw.split(/[,，;；\/\n]+|그리고/).map(v=>v.trim()).filter(Boolean);
+ // 쉼표 없이 공백으로 나열한 경우(예: 루브르 몽마르트언덕) 토큰별로 본다.
+ // 사그라다 파밀리아처럼 한 장소인 경우는 중복 확인으로 걸러진다.
+ if(parts.length===1&&/\s/.test(parts[0]))parts=parts[0].split(/\s+/).filter(v=>v.length>=2);
+ return [...new Set(parts)].slice(0,10);
+}
+function mustItemRepresented(item,places){
+ const key=normPlaceText(item);
+ const aliasKeys=[key];
+ Object.entries(AI_PLACE_ALIASES).forEach(([k,vals])=>{
+  if(key.includes(normPlaceText(k)))vals.forEach(v=>aliasKeys.push(normPlaceText(v)));
+ });
+ return places.some(p=>{
+  const name=normPlaceText(p.name);
+  return aliasKeys.some(a=>a&&(name.includes(a)||a.includes(name)));
+ });
+}
+function insertPlaceByDetour(day,place){
+ // 기존 동선에서 우회가 가장 적은 위치에 끼워 넣는다.
+ const pts=day.places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
+ if(!pts.length||!Number.isFinite(place.lat)){day.places.push(place);return;}
+ const dist=(a,b)=>Math.hypot(a.lat-b.lat,a.lng-b.lng);
+ let bestIdx=day.places.length,bestCost=Infinity;
+ for(let i=0;i<=day.places.length;i++){
+  const prev=day.places[i-1],next=day.places[i];
+  let cost=0;
+  if(prev&&Number.isFinite(prev.lat))cost+=dist(prev,place);
+  if(next&&Number.isFinite(next.lat))cost+=dist(place,next);
+  if(prev&&next&&Number.isFinite(prev.lat)&&Number.isFinite(next.lat))cost-=dist(prev,next);
+  if(cost<bestCost){bestCost=cost;bestIdx=i;}
+ }
+ day.places.splice(bestIdx,0,place);
+}
 async function verifyAiPlace(candidate,city){
  // AI가 지어낸 장소 금지: Google Places 텍스트 검색으로 실제 장소만 확인한다.
  if(!mapsReady||!window.google||!google.maps)return null;
@@ -2897,20 +2958,26 @@ async function verifyAiPlace(candidate,city){
   const {Place}=await google.maps.importLibrary('places');
   if(!Place||!Place.searchByText)return null;
   const center=cityCenterOf(city);
-  const query=[candidate.localName||candidate.name,city.name].filter(Boolean).join(' ');
-  const {places}=await Place.searchByText({
-   textQuery:query,
-   fields:['displayName','formattedAddress','location','id','rating','userRatingCount','utcOffsetMinutes'],
-   locationBias:{center:{lat:center.lat,lng:center.lng},radius:30000},
-   language:'ko',
-   maxResultCount:1
-  });
-  const place=places&&places[0];
-  if(!place||!place.location)return null;
-  // 도시에서 너무 먼 결과는 다른 도시의 동명 장소일 수 있어 버린다.
-  const dLat=(place.location.lat()-center.lat)*111;
-  const dLng=(place.location.lng()-center.lng)*111*Math.cos(center.lat*Math.PI/180);
-  if(Math.hypot(dLat,dLng)>60)return null;
+  // 표기 차이(루브르/루브르 박물관, 몽마르트언덕/사크레쾨르)도 찾도록 검색어를 바꿔가며 시도한다.
+  const queries=aiPlaceQueries(candidate,city);
+  let place=null;
+  for(const query of queries){
+   const {places}=await Place.searchByText({
+    textQuery:query,
+    fields:['displayName','formattedAddress','location','id','rating','userRatingCount','utcOffsetMinutes'],
+    locationBias:{center:{lat:center.lat,lng:center.lng},radius:30000},
+    language:'ko',
+    maxResultCount:1
+   });
+   const found=places&&places[0];
+   if(!found||!found.location)continue;
+   // 도시에서 너무 먼 결과는 다른 도시의 동명 장소일 수 있어 버린다.
+   const dLat=(found.location.lat()-center.lat)*111;
+   const dLng=(found.location.lng()-center.lng)*111*Math.cos(center.lat*Math.PI/180);
+   if(Math.hypot(dLat,dLng)>60)continue;
+   place=found;break;
+  }
+  if(!place)return null;
   return {
    name:place.displayName||candidate.name,
    meta:place.formattedAddress||'AI가 추천한 장소',
@@ -2935,6 +3002,8 @@ async function runAiFillDay(){
  // 예시 여행이면 먼저 내 여행으로 복사한다. 무료 체험은 계정당 1회다.
  if(activeTrip.sample)return; // 예시는 보기 전용이라 AI 채우기도 막는다.
  const trip=activeTrip,dayIndex=current,day=daysData[dayIndex],city=dayCity(trip,dayIndex);
+ const mustVisitText=(document.querySelector('#aiMustVisit').value||'').trim();
+ const mustItems=parseMustVisitItems(mustVisitText);
  aiFillRunning=true;
  const st=document.querySelector('#aiStatus');if(st)st.dataset.keep='1';
  refreshAiModalState();
@@ -2950,7 +3019,7 @@ async function runAiFillDay(){
     date:day.dateISO||day.date||'',
     style:selectedStyle,
     pace:selectedPace,
-    mustVisit:(document.querySelector('#aiMustVisit').value||'').trim(),
+    mustVisit:mustVisitText,
     avoid:(document.querySelector('#aiAvoid').value||'').trim(),
     existingPlaces:day.places.map(p=>p.name)
    })
@@ -2972,20 +3041,48 @@ async function runAiFillDay(){
   setAiStatus('AI가 고른 장소를 실제 장소인지 확인하고 있어요…');
   const existingIds=new Set(day.places.map(p=>p.placeId).filter(Boolean));
   const existingNames=new Set(day.places.map(p=>p.name));
-  let added=0,skipped=0;
+  let added=0,skipped=0;const mustExcluded=[];
   for(const candidate of payload.places){
    const verified=await verifyAiPlace(candidate,city);
    if(!verified||(verified.placeId&&existingIds.has(verified.placeId))||existingNames.has(verified.name)){skipped++;continue;}
+   // AI가 꼭 가고 싶은 곳을 5곳 넘게 넣어도 하루 상한을 지킨다.
+   if(candidate.mustVisit&&mustItems.filter(item=>mustItemRepresented(item,day.places)).length>=5){mustExcluded.push(verified.name);continue;}
    day.places.push(verified);
    if(verified.placeId)existingIds.add(verified.placeId);
    existingNames.add(verified.name);
    added++;
   }
+  // 꼭 가고 싶은 곳이 빠졌으면 직접 검색해서 채우되, 하루 상한을 넘겨 억지로 넣지 않는다.
+  // 상한: 꼭 가고 싶은 곳 최대 5곳, 하루 전체 최대 7곳. 기존 동선에서 25km 넘게 떨어진 곳도 제외한다.
+  const serverExcluded=Array.isArray(payload.excludedMustVisit)?payload.excludedMustVisit:[];
+  let mustAdded=0,mustMissed=[];
+  const mustCount=()=>mustItems.filter(item=>mustItemRepresented(item,day.places)).length;
+  for(const item of mustItems){
+   if(mustItemRepresented(item,day.places))continue;
+   if(mustCount()>=5||day.places.length>=7||serverExcluded.some(v=>mustItemRepresented(item,[{name:v}]))){mustExcluded.push(item);continue;}
+   const verified=await verifyAiPlace({name:item,localName:'',type:'관광',reason:'꼭 가고 싶은 곳이라 넣었어요',stayMinutes:120,mustVisit:true},city);
+   const pts=day.places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
+   const far=verified&&pts.length&&Math.min(...pts.map(p=>Math.hypot((verified.lat-p.lat)*111,(verified.lng-p.lng)*111*Math.cos(p.lat*Math.PI/180))))>25;
+   if(far){mustExcluded.push(item);continue;}
+   if(verified&&!(verified.placeId&&existingIds.has(verified.placeId))&&!existingNames.has(verified.name)){
+    insertPlaceByDetour(day,verified);
+    if(verified.placeId)existingIds.add(verified.placeId);
+    existingNames.add(verified.name);
+    added++;mustAdded++;
+   }else if(!mustItemRepresented(item,day.places)){
+    mustMissed.push(item);
+   }
+  }
+  const mustDone=mustItems.filter(item=>mustItemRepresented(item,day.places)).length;
   markAiFreeUsed();
   mapOverview=false;mapFitPending=true;
   render();renderTripList(); // render가 자동 저장 흐름을 탄다
   setAiStatus(added
-   ?'<b>'+added+'곳</b>을 '+esc(day.label)+' 일정에 넣었어요.'+(skipped?' 확인되지 않은 '+skipped+'곳은 제외했어요.':'')
+   ?'<b>'+added+'곳</b>을 '+esc(day.label)+' 일정에 넣었어요.'
+    +(mustItems.length?' 꼭 가고 싶은 곳 '+mustDone+'/'+mustItems.length+'곳 반영했어요.':'')
+    +(mustExcluded.length?' 하루에 다 넣기 어려워 '+esc(mustExcluded.join(', '))+'은(는) 제외했어요. 다른 날짜에 넣어보세요.':'')
+    +(mustMissed.length?' 찾지 못한 곳: '+esc(mustMissed.join(', '))+'.':'')
+    +(skipped?' 확인되지 않은 '+skipped+'곳은 제외했어요.':'')
    :'실제 장소로 확인된 곳이 없어 넣지 못했어요. 직접 검색해서 추가해보세요.');
   if(added)setTimeout(()=>{aiFillRunning=false;closeAiModal();},900);
  }catch(e){
