@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-15';
+window.__RP_BUILD='2026-12-14-16';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -886,7 +886,8 @@ function transferCardHtml(){
  return `<button class="transfer-card" type="button" onclick="openTransferModal()"><b>${esc(prev.name)} → ${esc(city.name)} 이동</b><span>${esc(summary||'기차·버스 등 이동 방법을 직접 입력해보세요')}</span><small>${summary?'눌러서 수정하기':'눌러서 입력하기 · 비워둬도 돼요'}</small></button>`;
 }
 
-// ── 도시 내 이동 시간 (도보/대중교통) ─────────────────────
+// ── 도시 내 이동 시간 (도보·택시/대중교통) ─────────────────
+// 택시(자동차)는 항상 보여주고, 도보는 60분 미만일 때만 함께 보여준다.
 // 기본 계산은 여행 날짜 현지 오전 8시 출발 기준이다.
 // 같은 세션 안에서는 메모리 캐시로 같은 구간 중복 호출을 막고,
 // '실시간으로 다시 계산'은 캐시 세대를 바꿔 현재 시각으로 강제 재계산한다.
@@ -1045,7 +1046,8 @@ function travelLineHtml(day,a,b){
  const basis=travelBasisFor(day,current);day._travelBasisKey=basis.key;
  const walkKey=travelCacheKey(day,a,b,'WALKING',basis.key);
  const transitKey=travelCacheKey(day,a,b,'TRANSIT',basis.key);
- return `<a class="travel-line" href="${esc(googleDirectionsUrl(a,b,'transit'))}" target="_blank" rel="noopener" data-travel-walk="${esc(walkKey)}" data-travel-transit="${esc(transitKey)}" data-directions-transit="${esc(googleDirectionsUrl(a,b,'transit'))}" data-directions-walking="${esc(googleDirectionsUrl(a,b,'walking'))}" title="구글지도에서 길찾기 열기"><span data-travel-text>이동 시간 계산 중…</span><span class="travel-arrow">›</span></a>`;
+ const drivingKey=travelCacheKey(day,a,b,'DRIVING',basis.key);
+ return `<a class="travel-line" href="${esc(googleDirectionsUrl(a,b,'transit'))}" target="_blank" rel="noopener" data-travel-walk="${esc(walkKey)}" data-travel-transit="${esc(transitKey)}" data-travel-driving="${esc(drivingKey)}" data-directions-transit="${esc(googleDirectionsUrl(a,b,'transit'))}" data-directions-walking="${esc(googleDirectionsUrl(a,b,'walking'))}" data-directions-driving="${esc(googleDirectionsUrl(a,b,'driving'))}" title="구글지도에서 길찾기 열기"><span data-travel-text>이동 시간 계산 중…</span><span class="travel-arrow">›</span></a>`;
 }
 function travelResultText(entry,icon,label){
  if(!entry||entry.status==='loading')return null;
@@ -1055,22 +1057,31 @@ function travelResultText(entry,icon,label){
 function paintTravelLine(el){
  const walk=travelCache.get(el.dataset.travelWalk);
  const transit=travelCache.get(el.dataset.travelTransit);
+ const driving=travelCache.get(el.dataset.travelDriving);
  const textEl=el.querySelector('[data-travel-text]');
  if(!textEl)return;
  if(travelServiceUnavailable){
   textEl.textContent='이동 시간을 불러오지 못했어요';
   return;
  }
- // 길찾기 링크 수단: 대중교통 기본, 도보가 더 빠르거나 대중교통 결과가 없으면 도보
  const walkOk=walk&&walk.status==='ok',transitOk=transit&&transit.status==='ok';
- const preferWalking=walkOk&&(!transitOk||walk.minutes<transit.minutes);
- const nextHref=preferWalking?el.dataset.directionsWalking:el.dataset.directionsTransit;
+ const drivingOk=driving&&driving.status==='ok';
+ // 택시는 항상 표시하고, 도보는 60분 미만일 때만 추가한다. 60분 이상이면 도보는 숨긴다.
+ const showWalk=walkOk&&walk.minutes<60;
+ // 길찾기 링크는 표시되는 수단 중 가장 빠른 기준으로 연다.
+ const candidates=[];
+ if(showWalk)candidates.push({minutes:walk.minutes,href:el.dataset.directionsWalking});
+ if(drivingOk)candidates.push({minutes:driving.minutes,href:el.dataset.directionsDriving});
+ if(transitOk)candidates.push({minutes:transit.minutes,href:el.dataset.directionsTransit});
+ candidates.sort((x,y)=>x.minutes-y.minutes);
+ const nextHref=candidates.length?candidates[0].href:el.dataset.directionsTransit;
  if(nextHref&&el.getAttribute('href')!==nextHref)el.setAttribute('href',nextHref);
  const parts=[
-  travelResultText(walk,'🚶','도보'),
+  showWalk?travelResultText(walk,'🚶','도보'):null,
+  travelResultText(driving,'🚕','택시'),
   travelResultText(transit,'🚇','대중교통')
  ].filter(Boolean);
- const loading=(!walk||walk.status==='loading')||(!transit||transit.status==='loading');
+ const loading=(!walk||walk.status==='loading')||(!transit||transit.status==='loading')||(!driving||driving.status==='loading');
  if(parts.length){
   textEl.innerHTML=esc(parts.join(' · '))+' <span class="travel-expected">(예상'+(loading?' · 계산 중':'')+')</span>';
  }else if(loading){
@@ -1102,9 +1113,9 @@ function updateTravelTools(){
  if(basis)basis.textContent=travelBasisFor(daysData[current],current).label;
  const btn=document.querySelector('#travelRefreshBtn');
  if(!btn)return;
- const loading=segments.some(({day,a,b,basis})=>['WALKING','TRANSIT'].some(mode=>{
+ const loading=segments.some(({day,a,b,basis})=>['WALKING','DRIVING','TRANSIT'].some(mode=>{
   const entry=travelCache.get(travelCacheKey(day,a,b,mode,basis.key));
-  return entry&&entry.status==='loading';
+  return !entry||entry.status==='loading';
  }));
  btn.disabled=loading;
  btn.textContent=loading?'이동 시간 계산 중…':'실시간으로 다시 계산';
@@ -1121,12 +1132,17 @@ function requestTravelTime(a,b,mode,departureTime){
     destination:directionsEndpoint(b),
     travelMode:google.maps.TravelMode[mode]
    };
-   // 대중교통은 여행 날짜 현지 오전 8시(또는 실시간 재계산 시 현재 시각) 기준이다.
+   // 대중교통·택시는 여행 날짜 현지 오전 8시(또는 실시간 재계산 시 현재 시각) 기준이다.
    // 도보는 출발 시각 옵션이 없어 경로 시간만 계산된다.
    if(mode==='TRANSIT')request.transitOptions={departureTime:departureTime||new Date()};
+   if(mode==='DRIVING'){
+    const when=departureTime&&departureTime.getTime()>Date.now()?departureTime:new Date(Date.now()+60000);
+    request.drivingOptions={departureTime:when,trafficModel:google.maps.TrafficModel.BEST_GUESS};
+   }
    directionsService.route(request,(result,status)=>{
     const leg=result&&result.routes&&result.routes[0]&&result.routes[0].legs&&result.routes[0].legs[0];
-    const seconds=leg&&leg.duration&&leg.duration.value;
+    const duration=leg&&(leg.duration_in_traffic||leg.duration);
+    const seconds=duration&&duration.value;
     if(status==='OK'&&Number.isFinite(seconds))resolve({status:'ok',minutes:Math.ceil(seconds/60)});
     else resolve({status:'error',googleStatus:status||'UNKNOWN'});
    });
@@ -1163,7 +1179,8 @@ function scheduleTravelTimes(){
  const day=daysData[current];
  currentTravelSegments().forEach(({a,b,basis})=>{
   day._travelBasisKey=basis.key;
-  ['WALKING','TRANSIT'].forEach(mode=>{
+  // 택시는 모든 구간에서 계산한다. 캐시 키에 수단이 포함돼 같은 구간은 재사용된다.
+  ['WALKING','DRIVING','TRANSIT'].forEach(mode=>{
    const key=travelCacheKey(day,a,b,mode,basis.key);
    if(travelCache.has(key))return;
    travelCache.set(key,{status:'loading'});
