@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-45';
+window.__RP_BUILD='2026-12-14-46';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -2911,9 +2911,16 @@ const AI_PLACE_ALIASES={
  '몽마르트언덕':['몽마르트 언덕','사크레쾨르 대성당','Sacré-Cœur Basilica'],
  '사크레쾨르':['사크레쾨르 대성당','Sacré-Cœur Basilica'],
  '에펠':['에펠탑','Eiffel Tower'],
- '개선문':['개선문','Arc de Triomphe']
+ '개선문':['개선문','Arc de Triomphe'],
+ '트래비분수':['트레비 분수','Trevi Fountain'],
+ '트레비분수':['트레비 분수','Trevi Fountain'],
+ '콜로세움':['콜로세움','Colosseum'],
+ '피렌체':['피렌체','Florence']
 };
-function normPlaceText(v){return String(v||'').toLowerCase().replace(/[\s·・,.'’\-]/g,'');}
+function normPlaceText(v){return String(v||'').toLowerCase().replace(/[\s·・,.'’\-]/g,'').replace(/트래비/g,'트레비');}
+// 투어 모임장소·집합장소·여행사 사무실은 여행 일정 장소가 아니다.
+const NON_ITINERARY_PLACE_RE=/모임\s*장소|집합\s*장소|미팅\s*포인트|meeting\s*point|투어\s*(사무실|사무소|오피스)|여행사\s*(사무실|사무소)|가이드\s*모임|집합지|tour\s*office|travel\s*agency\s*office/i;
+function isNonItineraryPlaceName(v){return NON_ITINERARY_PLACE_RE.test(String(v||''));}
 function aiPlaceQueries(candidate,city){
  const names=[candidate.searchName,candidate.localName,candidate.name].filter(Boolean);
  const out=[];
@@ -2928,7 +2935,8 @@ function aiPlaceQueries(candidate,city){
    else push([n+suf,city.name].join(' '));
   });
  });
- return out.slice(0,6);
+ names.forEach(n=>push(n)); // 도시명 없는 검색은 마지막: 다른 도시 장소인지 확인용
+ return out.slice(0,7);
 }
 function parseMustVisitItems(text){
  const raw=String(text||'').trim();if(!raw)return[];
@@ -3060,25 +3068,31 @@ async function verifyAiPlace(candidate,city){
   if(!Place||!Place.searchByText)return null;
   const center=cityCenterOf(city);
   // 표기 차이(루브르/루브르 박물관, 몽마르트언덕/사크레쾨르)도 찾도록 검색어를 바꿔가며 시도한다.
+  if(isNonItineraryPlaceName(candidate.name)||isNonItineraryPlaceName(candidate.localName))return null;
   const queries=aiPlaceQueries(candidate,city);
-  let place=null;
+  let place=null,farDistanceKm=null;
   for(const query of queries){
    const {places}=await Place.searchByText({
     textQuery:query,
     fields:['displayName','formattedAddress','location','id','rating','userRatingCount','utcOffsetMinutes'],
     locationBias:{center:{lat:center.lat,lng:center.lng},radius:30000},
     language:'ko',
-    maxResultCount:1
+    maxResultCount:3
    });
-   const found=places&&places[0];
-   if(!found||!found.location)continue;
-   // 도시에서 너무 먼 결과는 다른 도시의 동명 장소일 수 있어 버린다.
-   const dLat=(found.location.lat()-center.lat)*111;
-   const dLng=(found.location.lng()-center.lng)*111*Math.cos(center.lat*Math.PI/180);
-   if(Math.hypot(dLat,dLng)>60)continue;
-   place=found;break;
+   for(const found of (places||[])){
+    if(!found||!found.location)continue;
+    // 투어 모임장소·집합장소·여행사 사무실은 일정에 넣지 않는다.
+    if(isNonItineraryPlaceName(found.displayName)||isNonItineraryPlaceName(found.formattedAddress))continue;
+    const dLat=(found.location.lat()-center.lat)*111;
+    const dLng=(found.location.lng()-center.lng)*111*Math.cos(center.lat*Math.PI/180);
+    const distKm=Math.hypot(dLat,dLng);
+    // 도시 중심에서 50km 넘으면 다른 도시로 본다. 하루 일정에 넣지 않고 제외 안내로 돌린다.
+    if(distKm>50){if(farDistanceKm===null)farDistanceKm=distKm;continue;}
+    place=found;break;
+   }
+   if(place)break;
   }
-  if(!place)return null;
+  if(!place)return farDistanceKm!==null?{farPlace:true,distanceKm:farDistanceKm}:null;
   return {
    name:place.displayName||candidate.name,
    meta:place.formattedAddress||'AI가 추천한 장소',
@@ -3150,7 +3164,20 @@ async function runAiFillDay(){
   const verifiedCandidates=[];
   for(const candidate of payload.places){
    const verified=await verifyAiPlace(candidate,city);
-   if(!verified||(verified.placeId&&existingIds.has(verified.placeId))||existingNames.has(verified.name)){skipped++;continue;}
+   if(verified&&verified.farPlace){
+    // 다른 도시 장소는 넣지 않고 제외 안내로 돌린다. 시내 핵심 장소가 먼저 반영돼야 한다.
+    const farItem=mustItems.find(item=>mustItemRepresented(item,[{name:candidate.name,mustVisitFor:candidate.mustVisitFor||''}]));
+    if(farItem)mustExcluded.push(farItem);
+    skipped++;continue;
+   }
+   if(!verified){skipped++;continue;}
+   if((verified.placeId&&existingIds.has(verified.placeId))||existingNames.has(verified.name)){
+    // 이미 일정에 있는 같은 장소면 표기가 달라도 반영으로 표시한다.
+    const dup=day.places.find(pl=>(verified.placeId&&pl.placeId===verified.placeId)||pl.name===verified.name);
+    const dupItem=mustItems.find(item=>mustItemRepresented(item,[verified]));
+    if(dup&&dupItem&&!dup.mustVisitFor)dup.mustVisitFor=dupItem;
+    skipped++;continue;
+   }
    if(verifiedCandidates.some(v=>(verified.placeId&&v.place.placeId===verified.placeId)||v.place.name===verified.name)){skipped++;continue;}
    if(!verified.mustVisitFor){
     const matched=mustItems.find(item=>mustItemRepresented(item,[verified]));
@@ -3197,7 +3224,7 @@ async function runAiFillDay(){
     type:category?category.type:'관광',
     reason:category?item+' 요청에 맞춰 고른 곳이에요':'꼭 가고 싶은 곳이라 넣었어요',
     stayMinutes:category?75:120,mustVisit:true,mustVisitFor:item},city);
-   missingEntries.push({item,verified,remote:verified?isRemoteAnchorPlace(verified,city):false});
+   missingEntries.push({item,verified,remote:verified&&!verified.farPlace?isRemoteAnchorPlace(verified,city):false});
   }
   missingEntries.sort((a,b)=>(a.remote?1:0)-(b.remote?1:0));
   for(const entry of missingEntries){
@@ -3205,6 +3232,11 @@ async function runAiFillDay(){
    if(mustItemRepresented(item,day.places))continue;
    if(mustCount()>=5){mustExcluded.push(item);continue;}
    if(!verified){mustMissed.push(item);continue;}
+   // 다른 도시(50km 초과) 장소는 못 찾은 게 아니라 제외로 안내한다.
+   if(verified.farPlace){mustExcluded.push(item);continue;}
+   // 검색 결과가 이미 일정에 있는 장소와 같으면 반영이다 (트래비/트레비 표기 차이 등).
+   const dupExisting=day.places.find(pl=>(verified.placeId&&pl.placeId===verified.placeId)||normPlaceText(pl.name)===normPlaceText(verified.name));
+   if(dupExisting){if(!dupExisting.mustVisitFor)dupExisting.mustVisitFor=item;continue;}
    const pts=day.places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
    const minDist=pts.length?Math.min(...pts.map(p=>aiDistanceKm(verified,p))):0;
    const aiExcluded=serverExcluded.some(v=>mustItemRepresented(item,[{name:v}]));
