@@ -84,15 +84,17 @@
   .search gmp-place-autocomplete{flex:1;min-width:0;width:100%;color-scheme:light;color:var(--ink);border:1px solid var(--line);border-radius:14px;background-color:#fbfcfe;overflow:visible}
   .search gmp-place-autocomplete:focus-within{border-color:var(--blue);background:#fff}
 
-  /* 384px 폰 프레임: 헤더 한 줄 고정 */
-  header{flex-wrap:nowrap;white-space:nowrap}
-  header>*{flex-shrink:0}
-  .app header{gap:6px;padding:42px 10px 10px}
-  .app header .back-btn{padding:7px 8px;font-size:13px;white-space:nowrap}
-  .app header .logo{font-size:17px;gap:6px;white-space:nowrap}
-  .app header .logo-mark{width:26px;height:26px;border-radius:9px;font-size:15px}
-  .app header .ghost,.app header .primary{padding:8px 9px;font-size:13px;white-space:nowrap}
+  /* 384px 폰 프레임: 헤더 한 줄 고정 (좌:뒤로 / 중:로고 / 우:공유+AI) */
+  .app{grid-template-rows:102px 1fr}
+  .app header{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:48px 10px 10px;white-space:nowrap;overflow:hidden}
+  .app header>*{flex-shrink:0;white-space:nowrap}
+  .app header .back-btn{display:inline-flex;align-items:center;gap:2px;padding:7px 8px;font-size:13px;line-height:1;border-radius:10px}
+  .app header .logo{position:absolute;left:50%;top:calc(48px + 22px);transform:translate(-50%,-50%);display:inline-flex;align-items:center;font-size:16px;gap:5px;line-height:1}
+  .app header .logo-mark{width:24px;height:24px;border-radius:8px;font-size:14px}
   .app header .spacer{flex:1;min-width:2px}
+  .app header .share-btn{width:34px;height:34px;padding:0;display:grid;place-items:center;border-radius:50%}
+  .app header .share-btn svg{width:17px;height:17px;display:block}
+  .app header .ai-pill{padding:8px 11px;font-size:13px;line-height:1;border-radius:999px}
   /* 이동 배지를 지도 버튼 아래 줄로 분리해 겹침 방지 */
   .map-actions{top:12px;right:12px;gap:6px;white-space:nowrap}
   .map-actions button{padding:8px 10px;font-size:13px;white-space:nowrap}
@@ -103,6 +105,9 @@
   aside.searching{max-height:92%;z-index:950}
   aside.searching .hero{display:none}
   aside.searching .search{margin-top:4px}
+  .empty-state{position:relative;border:1px dashed #cbd5e1;border-radius:var(--radius);padding:22px 16px;text-align:center;color:var(--muted);line-height:1.6;background:#fbfcfe}
+  .empty-state b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+  .trip-photo.generic{background-image:linear-gradient(135deg,rgba(37,99,235,.55),rgba(15,157,114,.55))}
 </style>
 </head>
 <body>
@@ -111,8 +116,8 @@
 <section id="screen-splash" class="screen active"><div class="splash"><div class="splash-card"><div class="splash-logo">⌖</div><h1>루트팡</h1><p>지도에서 바로 짜는<br>나만의 여행 동선</p><div class="loading"><i></i></div><button class="primary" onclick="showScreen('login')">시작하기</button></div></div></section>
 <section id="screen-login" class="screen"><div class="phone-shell"><div class="auth"><div class="auth-logo"><span class="logo-mark">⌖</span><b style="font-size:22px">루트팡</b></div><h1>여행을 저장하려면<br>한 번만 로그인해요</h1><p>내 여행, 저장한 장소, AI가 채워준 동선을 기기가 바뀌어도 그대로 이어볼 수 있어요.</p><button class="login-btn kakao" onclick="showScreen('home')">카카오로 시작하기</button><button class="login-btn google" onclick="showScreen('home')">Google로 시작하기</button><button class="login-btn guest" onclick="showScreen('home')">먼저 둘러보기</button><div class="fine">둘러보기에서는 일정이 이 기기에만 임시 저장돼요.<br>로그인하면 내 여행에 안전하게 보관됩니다.</div></div></div></section>
 <section id="screen-home" class="screen"><div class="phone-shell"><div class="home"><div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>루트팡</div><div class="avatar">명</div></div><h1>내 여행</h1><p class="sub">준비 중인 여행과 다녀온 추억이 여기에 쌓여요.</p><button class="create-card" onclick="showScreen('create')"><b>+ 새 여행 만들기</b><span>도시와 날짜만 정하면 지도에서 바로 동선을 짤 수 있어요.</span></button>
-<button class="trip-card" onclick="showScreen('planner')"><div class="trip-photo"><span class="badge">준비 중 · D-3</span></div><div class="trip-body"><h3>바르셀로나 3일</h3><p>12월 14일–16일 · 친구들과</p><div class="trip-meta"><span>장소 9곳</span><span>AI 1일치 무료</span><span>동선 작성 중</span></div></div></button>
-<button class="trip-card" onclick="showScreen('planner')"><div class="trip-photo osaka"><span class="badge">다녀온 여행</span></div><div class="trip-body"><h3>오사카 먹방 여행</h3><p>지난 여행 · 사진과 장소 14곳 저장됨</p><div class="trip-meta"><span>추억 보기</span><span>맛집 6곳</span><span>다시 가기</span></div></div></button>
+<div id="tripList"><button class="trip-card" onclick="openTrip('sample-barcelona')"><div class="trip-photo"><span class="badge">준비 중 · D-3</span></div><div class="trip-body"><h3>바르셀로나 3일</h3><p>12월 14일–16일 · 친구들과</p><div class="trip-meta"><span>장소 9곳</span><span>AI 1일치 무료</span><span>동선 작성 중</span></div></div></button>
+<button class="trip-card" onclick="openTrip('sample-osaka')"><div class="trip-photo osaka"><span class="badge">다녀온 여행</span></div><div class="trip-body"><h3>오사카 먹방 여행</h3><p>지난 여행 · 사진과 장소 14곳 저장됨</p><div class="trip-meta"><span>추억 보기</span><span>맛집 6곳</span><span>다시 가기</span></div></div></button></div>
 </div><nav class="bottom-nav"><button class="active"><i>⌖</i>내 여행</button><button onclick="showScreen('planner')"><i>🗺</i>지도</button><button><i>✦</i>AI 추천</button><button><i>●</i>마이</button></nav></div></section>
 
 <section id="screen-create" class="screen"><div class="create">
@@ -130,8 +135,8 @@
     <button class="back-btn" onclick="showScreen('home')">‹ 내 여행</button><div class="logo"><span class="logo-mark">⌖</span>루트팡</div>
     <div class="trip-title-wrap"><div class="trip-title">바르셀로나 3일</div><div class="trip-sub">유럽 · 친구들과 · 12월 14일–16일</div></div>
     <div class="spacer"></div>
-    <button class="ghost">공유</button>
-    <button class="primary" onclick="openAiModal()">AI 채우기</button>
+    <button class="ghost share-btn" aria-label="공유" title="공유"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13"/><path d="m7 8 5-5 5 5"/><path d="M5 13v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg></button>
+    <button class="primary ai-pill" onclick="openAiModal()">✦ AI 채우기</button>
   </header>
   <main>
     <aside>
@@ -165,7 +170,7 @@
   </main>
 </div></section>
 <script>
-const daysData=[
+const sampleBarcelonaDays=[
  {label:'1일차',date:'12월 14일',places:[
   {name:'사그라다 파밀리아',meta:'09:30 · 예약 권장 · 도보 18분',tag:'관광지',cls:'view',lat:41.4036,lng:2.1744},
   {name:'카사 바트요',meta:'12:00 · 그라시아 거리 산책',tag:'관광지',cls:'view',lat:41.3917,lng:2.1649},
@@ -179,7 +184,65 @@ const daysData=[
   {name:'몬주익 언덕',meta:'10:00 · 전망과 케이블카',tag:'전망',cls:'view',lat:41.3634,lng:2.1660},
   {name:'카탈루냐 광장',meta:'14:00 · 쇼핑과 마무리',tag:'쇼핑',cls:'',lat:41.3870,lng:2.1701}]}
 ];
+// ── 여행 데이터 (로컬 상태) ──────────────────────────────
+// 도시 중심 좌표. 새 여행을 만들면 이 좌표로 지도 중심이 이동한다.
+const CITY_CENTERS={
+ '바르셀로나':{lat:41.3874,lng:2.1686,zoom:12},'파리':{lat:48.8566,lng:2.3522,zoom:12},
+ '로마':{lat:41.9028,lng:12.4964,zoom:12},'프라하':{lat:50.0755,lng:14.4378,zoom:12},
+ '런던':{lat:51.5074,lng:-0.1278,zoom:11},'리스본':{lat:38.7223,lng:-9.1393,zoom:12},
+ '방콕':{lat:13.7563,lng:100.5018,zoom:11},'다낭':{lat:16.0544,lng:108.2022,zoom:12},
+ '발리':{lat:-8.4095,lng:115.1889,zoom:10},'싱가포르':{lat:1.3521,lng:103.8198,zoom:11},
+ '호치민':{lat:10.8231,lng:106.6297,zoom:12},'치앙마이':{lat:18.7883,lng:98.9853,zoom:12},
+ '도쿄':{lat:35.6762,lng:139.6503,zoom:11},'오사카':{lat:34.6937,lng:135.5023,zoom:12},
+ '후쿠오카':{lat:33.5904,lng:130.4017,zoom:12},'교토':{lat:35.0116,lng:135.7681,zoom:12},
+ '삿포로':{lat:43.0618,lng:141.3545,zoom:12},'오키나와':{lat:26.2124,lng:127.6809,zoom:11},
+ '시드니':{lat:-33.8688,lng:151.2093,zoom:11},'멜버른':{lat:-37.8136,lng:144.9631,zoom:11},
+ '브리즈번':{lat:-27.4698,lng:153.0251,zoom:11},'퍼스':{lat:-31.9505,lng:115.8605,zoom:11},
+ '골드코스트':{lat:-28.0167,lng:153.4000,zoom:11},'케언스':{lat:-16.9203,lng:145.7710,zoom:12}
+};
+const trips=[
+ {id:'sample-barcelona',city:'바르셀로나',region:'유럽',group:'친구들과',start:'2026-12-14',end:'2026-12-16',badge:'준비 중 · D-3',photoClass:'',sample:true,days:sampleBarcelonaDays},
+ {id:'sample-osaka',city:'오사카',region:'일본',group:'',start:'',end:'',badge:'다녀온 여행',photoClass:'osaka',sample:true,title:'오사카 먹방 여행',subOverride:'지난 여행 · 사진과 장소 14곳 저장됨',metaOverride:['추억 보기','맛집 6곳','다시 가기'],days:[{label:'1일차',date:'지난 여행',places:[]}]}
+];
+let activeTrip=trips[0];
+let daysData=activeTrip.days;
 let current=0;
+function tripCenter(t){return CITY_CENTERS[t.city]||{lat:41.3874,lng:2.1686,zoom:12}}
+function fmtRange(t){
+ if(!t.start||!t.end)return t.subOverride||'';
+ const a=new Date(t.start+'T00:00:00'),b=new Date(t.end+'T00:00:00');
+ const sameMonth=a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth();
+ return sameMonth?`${a.getMonth()+1}월 ${a.getDate()}일–${b.getDate()}일`:`${a.getMonth()+1}월 ${a.getDate()}일–${b.getMonth()+1}월 ${b.getDate()}일`;
+}
+function updatePlannerHeader(){
+ const t=activeTrip;
+ document.querySelector('.trip-title').textContent=t.title||(t.city+' '+t.days.length+'일');
+ document.querySelector('.trip-sub').textContent=[t.region,t.group,fmtRange(t)].filter(Boolean).join(' · ');
+ const heroTitle=document.querySelector('#screen-planner .hero h1');
+ if(heroTitle)heroTitle.innerHTML=esc(t.city)+' '+t.days.length+'일 동선<br>지도에서 바로 짜요';
+ const aiInput=document.querySelector('#aiInput');
+ if(aiInput)aiInput.value='근처 '+t.city+' 맛집 알려줘';
+}
+function renderTripList(){
+ const wrap=document.querySelector('#tripList');if(!wrap)return;
+ wrap.innerHTML=trips.map(t=>{
+  const total=t.days.reduce((n,d)=>n+d.places.length,0);
+  const title=t.title||(t.city+' '+t.days.length+'일');
+  const sub=t.subOverride||[fmtRange(t),t.group].filter(Boolean).join(' · ');
+  const meta=t.metaOverride||['장소 '+total+'곳','AI 1일치 무료',total?'동선 작성 중':'장소 추가 전'];
+  return `<button class="trip-card" onclick="openTrip('${t.id}')"><div class="trip-photo ${t.photoClass||'generic'}"><span class="badge">${esc(t.badge||'준비 중')}</span></div><div class="trip-body"><h3>${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div></div></button>`;
+ }).join('');
+}
+function openTrip(id){
+ const t=trips.find(x=>x.id===id)||trips[0];
+ activeTrip=t;daysData=t.days;current=0;
+ updatePlannerHeader();applyLocationBias();render();showScreen('planner');
+}
+function applyLocationBias(){
+ if(!autocomplete)return;
+ const c=tripCenter(activeTrip);
+ try{autocomplete.locationBias={center:{lat:c.lat,lng:c.lng},radius:30000};}catch(e){console.info('[routepang] 검색 위치 편향 설정 실패',e);}
+}
 
 // ── Google Maps (실제 지도) ──────────────────────────────
 // 키는 서버 /api/config에서 받아온다. 키가 없거나 로드 실패 시 가짜 핀 화면으로 폴백.
@@ -210,7 +273,7 @@ function ensureGoogleMap(){
  if(!mapsReady||!window.google||!google.maps)return;
  if(!gmap){
   gmap=new google.maps.Map(document.querySelector('#map'),{
-   center:{lat:41.393,lng:2.168},zoom:13,
+   center:{lat:tripCenter(activeTrip).lat,lng:tripCenter(activeTrip).lng},zoom:tripCenter(activeTrip).zoom||12,
    mapTypeControl:false,streetViewControl:false,fullscreenControl:false,
    zoomControl:true,gestureHandling:'greedy',maxZoom:16
   });
@@ -244,14 +307,19 @@ function renderMap(){
    icons:[{icon:{path:'M 0,-1 0,1',strokeOpacity:.9,strokeColor:'#2563eb',scale:4},offset:'0',repeat:'16px'}]
   });
  }
- if(places.length){
+ const mapEl0=document.querySelector('#map'),sheet0=document.querySelector('#screen-planner aside');
+ const bottomPad0=mapEl0?Math.min((sheet0?sheet0.offsetHeight:0)+28,Math.round(mapEl0.clientHeight*0.66)):70;
+ if(!places.length){
+  // 장소가 없어도 선택한 도시가 시트 위 영역에 보이게 중심 이동
+  const c=tripCenter(activeTrip);
+  const latDelta=0.045,lngDelta=0.06/Math.max(0.35,Math.cos(c.lat*Math.PI/180));
+  const b=new google.maps.LatLngBounds({lat:c.lat-latDelta,lng:c.lng-lngDelta},{lat:c.lat+latDelta,lng:c.lng+lngDelta});
+  gmap.fitBounds(b,{top:76,right:44,bottom:bottomPad0,left:44});
+ }else{
   const bounds=new google.maps.LatLngBounds();
   places.forEach(p=>bounds.extend({lat:p.lat,lng:p.lng}));
   // 하단 일정 시트에 핀이 가려지지 않게 시트 높이만큼 아래 패딩을 준다
-  const mapEl=document.querySelector('#map'),sheet=document.querySelector('#screen-planner aside');
-  const mapH=mapEl?mapEl.clientHeight:0,sheetH=sheet?sheet.offsetHeight:0;
-  const bottomPad=mapH?Math.min(sheetH+28,Math.round(mapH*0.66)):70;
-  gmap.fitBounds(bounds,{top:76,right:44,bottom:bottomPad,left:44});
+  gmap.fitBounds(bounds,{top:76,right:44,bottom:bottomPad0,left:44});
  }
 }
 async function attachAutocomplete(){
@@ -264,7 +332,7 @@ async function attachAutocomplete(){
   const el=new PlaceAutocompleteElement();
   el.id='placeAutocomplete';
   try{el.placeholder='장소, 맛집, 관광지 검색';}catch(e){}
-  autocomplete=el;
+  autocomplete=el;applyLocationBias();
   if(oldInput)oldInput.replaceWith(el);else wrap.prepend(el);
   el.addEventListener('gmp-select',()=>setTimeout(()=>document.querySelector('#screen-planner aside').classList.remove('searching'),350));
   el.addEventListener('gmp-select',async({placePrediction})=>{
@@ -290,8 +358,8 @@ function renderDays(){document.querySelector('#days').innerHTML=daysData.map((d,
 function render(){
  renderDays(); const d=daysData[current];
  document.querySelector('#dayTitle').textContent=d.label+' 동선';
- document.querySelector('#routeMeta').textContent=d.places.length+'곳 · 지도에서 확인 중';
- document.querySelector('#timeline').innerHTML=d.places.map((p,i)=>`<article class="place"><div class="num">${i+1}</div><div><h3>${esc(p.name)}</h3><div class="meta">${esc(p.meta)}</div><span class="tag ${p.cls}">${esc(p.tag)}</span></div><div class="actions"><button class="icon" title="위로" onclick="movePlace(${i},-1)">↑</button><button class="icon" title="아래로" onclick="movePlace(${i},1)">↓</button><button class="icon" title="삭제" onclick="removePlace(${i})">×</button></div></article>`).join('');
+ document.querySelector('#routeMeta').textContent=d.places.length?d.places.length+'곳 · 지도에서 확인 중':'아직 장소가 없어요';
+ document.querySelector('#timeline').innerHTML=d.places.length?d.places.map((p,i)=>`<article class="place"><div class="num">${i+1}</div><div><h3>${esc(p.name)}</h3><div class="meta">${esc(p.meta)}</div><span class="tag ${p.cls}">${esc(p.tag)}</span></div><div class="actions"><button class="icon" title="위로" onclick="movePlace(${i},-1)">↑</button><button class="icon" title="아래로" onclick="movePlace(${i},1)">↓</button><button class="icon" title="삭제" onclick="removePlace(${i})">×</button></div></article>`).join(''):`<div class="empty-state"><b>${esc(activeTrip.city)} ${esc(d.label)}은 아직 비어 있어요</b>위 검색창에서 장소를 검색해서 추가해보세요.<br>추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
  const pins=document.querySelector('#mapPins');
  if(mapsReady&&gmap){renderMap();}
  else if(pins&&d.places.length){pins.style.display='';const lats=d.places.map(p=>p.lat),lngs=d.places.map(p=>p.lng);const la0=Math.min(...lats),la1=Math.max(...lats),ln0=Math.min(...lngs),ln1=Math.max(...lngs);pins.innerHTML=d.places.map((p,i)=>{const x=ln1>ln0?12+76*(p.lng-ln0)/(ln1-ln0):50;const y=la1>la0?82-64*(p.lat-la0)/(la1-la0):50;return `<div class="map-pin" style="left:${x}%;top:${y}%">${i+1}</div>`}).join('')}
@@ -311,7 +379,7 @@ placeSearchEl.addEventListener('click',openSearchSheet);
 placeSearchEl.addEventListener('focusout',closeSearchSheet);
 document.querySelector('#searchBtn').onclick=()=>{const el=document.querySelector('#placeAutocomplete')||document.querySelector('#searchInput');if(el)el.focus();if(mapsReady)console.info('[routepang] 검색 결과 목록에서 장소를 선택하면 일정에 추가돼요');};
 document.querySelector('#aiBtn').onclick=()=>openAiModal();
-render();
+updatePlannerHeader();renderTripList();render();
 initGoogleMaps();
 let __resizeTimer=null;window.addEventListener('resize',()=>{clearTimeout(__resizeTimer);__resizeTimer=setTimeout(()=>{if(mapsReady&&gmap&&document.querySelector('#screen-planner').classList.contains('active')){google.maps.event.trigger(gmap,'resize');renderMap();}},200)});
 
@@ -348,7 +416,21 @@ function renderCreate(){
  const d=tripDays();document.querySelector('#createSummary').innerHTML=`<b>${selectedCity} ${d}일 여행</b><br><span>${selectedGroup}<br>직접 짜는 동선은 전부 무료예요</span>`;
 }
 function selectRegion(r){selectedRegion=r;selectedCity=regionCities[r][0];renderCreate()}
-function createTrip(){const d=tripDays();document.querySelector('.trip-title').textContent=selectedCity+' '+d+'일';document.querySelector('.trip-sub').textContent=selectedGroup;showScreen('planner')}
+function createTrip(){
+ const start=document.querySelector('#startDate').value,end=document.querySelector('#endDate').value;
+ const group=(document.querySelector('#groupText').value||'').trim()||selectedGroup;
+ const total=Math.min(tripDays(),90);
+ const startDate=new Date(start+'T00:00:00');
+ const days=[];
+ for(let i=0;i<total;i++){
+  const d=new Date(startDate.getFullYear(),startDate.getMonth(),startDate.getDate()+i);
+  days.push({label:(i+1)+'일차',date:`${d.getMonth()+1}월 ${d.getDate()}일`,places:[]});
+ }
+ const trip={id:'trip-'+Date.now(),city:selectedCity,region:selectedRegion,group,start,end,badge:'새 여행',photoClass:'generic',days};
+ trips.unshift(trip);
+ renderTripList();
+ openTrip(trip.id);
+}
 syncDates();
 
 let selectedPace='적당히';
@@ -358,7 +440,7 @@ function renderAiOptions(){
 }
 function openAiModal(){renderAiOptions();document.querySelector('#aiModal').classList.add('active')}
 function closeAiModal(){document.querySelector('#aiModal').classList.remove('active')}
-function showScreen(name){document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));document.querySelector('#screen-'+name).classList.add('active');window.scrollTo(0,0);if(name==='planner'){setTimeout(()=>{ensureGoogleMap();render()},80)}}
+function showScreen(name){if(name==='home')renderTripList();document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));document.querySelector('#screen-'+name).classList.add('active');window.scrollTo(0,0);if(name==='planner'){setTimeout(()=>{ensureGoogleMap();render()},80)}}
 </script>
 
 <div class="modal-backdrop" id="aiModal"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>AI에게 맡기기 전에</h2><p>취향을 알려주면 동선과 맛집을 더 잘 맞춰드릴게요. 무료 1일치부터 볼 수 있어요.</p></div><button class="icon" onclick="closeAiModal()">×</button></div>
