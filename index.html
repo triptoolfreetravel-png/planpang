@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-8';
+window.__RP_BUILD='2026-12-14-9';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -145,12 +145,17 @@ window.__RP_BUILD='2026-12-14-8';
   .poi-add[disabled]{opacity:.55}
   .poi-note{color:var(--muted);font-size:13px;line-height:1.5;margin-top:8px}
 
-  .selected-cities{display:grid;gap:8px;margin:0 0 12px}
+  .selected-cities{display:grid;gap:8px;margin:0 0 12px;position:relative;z-index:901}
   .selected-city{display:flex;align-items:center;gap:8px;border:1px solid #bfdbfe;background:var(--blue-soft);border-radius:14px;padding:10px 12px}
   .selected-city .order{width:24px;height:24px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:900;flex-shrink:0}
   .selected-city b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .selected-city small{color:var(--muted);font-weight:700}
-  .selected-city .icon{width:28px;height:28px;flex-shrink:0}
+  .selected-city .icon{width:32px;height:32px;flex-shrink:0;touch-action:manipulation}
+  .selected-city .city-delete{width:auto;height:32px;padding:0 10px;border:1px solid #fecaca;background:#fff;color:#dc2626;border-radius:9px;font-weight:900;flex-shrink:0;touch-action:manipulation}
+  .city-option-wrap{display:flex;align-items:stretch;gap:8px;margin:8px 0}
+  .city-option-wrap .city-option{flex:1;margin:0;min-width:0}
+  .city-option-delete{border:1px solid #fecaca;background:#fff;color:#dc2626;border-radius:15px;padding:0 14px;font-weight:900;flex-shrink:0;touch-action:manipulation}
+  .city-option-delete[disabled]{opacity:.35;cursor:not-allowed}
   .create-hint{color:var(--muted);font-size:13px;line-height:1.5;margin:-4px 0 12px}
   .day-wrap{position:relative}
   .day{width:100%;height:100%;padding-right:30px}
@@ -690,7 +695,7 @@ function openDayCityModal(i){
  const d=daysData[i];
  document.querySelector('#dayCityTitle').textContent=d.label+' 도시 선택';
  document.querySelector('#dayCityHint').textContent='이 날짜의 지도와 장소 검색 기준이 선택한 도시로 바뀌어요. 이미 넣은 장소는 그대로 남아요.';
- document.querySelector('#dayCityOptions').innerHTML=activeTrip.cities.map((c,ci)=>`<button class="city-option ${d.cityIndex===ci?'active':''}" type="button" onclick="assignDayCity(${ci})"><span>${esc(c.name)}</span><small>${esc(c.country||c.region||'')}</small>${d.cityIndex===ci?'<b>선택됨</b>':''}</button>`).join('');
+ document.querySelector('#dayCityOptions').innerHTML=activeTrip.cities.map((c,ci)=>`<div class="city-option-wrap"><button class="city-option ${d.cityIndex===ci?'active':''}" type="button" onclick="assignDayCity(${ci})"><span>${esc(c.name)}</span><small>${esc(c.country||c.region||'')}</small>${d.cityIndex===ci?'<b>선택됨</b>':''}</button><button class="city-option-delete" type="button" title="도시 삭제" aria-label="${esc(c.name)} 삭제" ${activeTrip.cities.length<=1?'disabled':''} onclick="event.stopPropagation();removeTripCity(${ci})">삭제</button></div>`).join('');
  document.querySelector('#dayCityModal').classList.add('active');
 }
 function closeDayCityModal(){document.querySelector('#dayCityModal').classList.remove('active')}
@@ -700,6 +705,21 @@ function assignDayCity(ci){
  if(editingDayIndex===current){mapOverview=false;mapFitPending=true;applyLocationBias();}
  updatePlannerHeader();renderTripList();render();
 }
+function removeTripCity(ci,reopen='day'){
+ ensureTripCities(activeTrip);
+ if(activeTrip.cities.length<=1||ci<0||ci>=activeTrip.cities.length)return;
+ activeTrip.cities.splice(ci,1);
+ daysData.forEach((d,di)=>{
+  if(d.cityIndex===ci){d.cityIndex=0;d.transfer={};if(daysData[di+1])daysData[di+1].transfer={};}
+  else if(d.cityIndex>ci)d.cityIndex-=1;
+ });
+ const first=activeTrip.cities[0];
+ activeTrip.city=first.name;activeTrip.center=first.center||CITY_CENTERS[first.name]||null;
+ activeTrip.region=first.country||first.region||'';activeTrip.country=first.country||'';
+ mapOverview=false;mapFitPending=true;applyLocationBias();
+ updatePlannerHeader();renderTripList();render();
+ if(reopen==='add')renderPlannerCityChips();else openDayCityModal(editingDayIndex);
+}
 function openAddCityModal(forDayIndex=null){
  addCityForDayIndex=forDayIndex;
  closeDayCityModal();
@@ -708,6 +728,9 @@ function openAddCityModal(forDayIndex=null){
 }
 function closeAddCityModal(){document.querySelector('#addCityModal').classList.remove('active');addCityForDayIndex=null;}
 function renderPlannerCityChips(){
+ ensureTripCities(activeTrip);
+ const cur=document.querySelector('#plannerCurrentCities');
+ if(cur)cur.innerHTML=activeTrip.cities.map((c,ci)=>`<div class="city-option-wrap"><button class="city-option" type="button" onclick="closeAddCityModal();openDayCityModal(current)"><span>${ci+1}. ${esc(c.name)}</span><small>${esc(c.country||c.region||'')}</small></button><button class="city-option-delete" type="button" title="도시 삭제" aria-label="${esc(c.name)} 삭제" ${activeTrip.cities.length<=1?'disabled':''} onclick="event.stopPropagation();removeTripCity(${ci},'add')">삭제</button></div>`).join('');
  const wrap=document.querySelector('#plannerCityChips');if(!wrap)return;
  const names=Object.values(regionCities).flat().slice(0,12);
  wrap.innerHTML=names.map(name=>`<button class="city" type="button" onclick="addPlannerCityByName('${name}')">${name}</button>`).join('');
@@ -779,7 +802,7 @@ function addSelectedCity(entry){
  if(!selectedCities.some(c=>c.name===entry.name))selectedCities.push(entry);
  syncSelectedCityCompat();renderCreate();
 }
-function removeSelectedCity(i){selectedCities.splice(i,1);syncSelectedCityCompat();renderCreate();}
+function removeSelectedCity(i){if(i<0||i>=selectedCities.length)return;selectedCities.splice(i,1);syncSelectedCityCompat();renderCreate();}
 function moveSelectedCity(i,dir){
  const j=i+dir;if(j<0||j>=selectedCities.length)return;
  [selectedCities[i],selectedCities[j]]=[selectedCities[j],selectedCities[i]];
@@ -821,7 +844,7 @@ function renderCreate(){
  const visible=q?allCities.filter(x=>x.c.includes(q)):allCities.slice(0,12);
  const selectedWrap=document.querySelector('#selectedCities');
  if(selectedWrap){
-  selectedWrap.innerHTML=selectedCities.length?selectedCities.map((c,i)=>`<div class="selected-city"><span class="order">${i+1}</span><b>${esc(c.name)}</b><small>${esc(c.country||c.region||'')}</small><button class="icon" type="button" title="위로" onclick="moveSelectedCity(${i},-1)">↑</button><button class="icon" type="button" title="아래로" onclick="moveSelectedCity(${i},1)">↓</button><button class="icon" type="button" title="삭제" onclick="removeSelectedCity(${i})">×</button></div>`).join(''):'<div class="empty-state" style="padding:14px"><b>아직 도시가 없어요</b>검색하거나 아래 인기 도시를 눌러 추가해보세요.</div>';
+  selectedWrap.innerHTML=selectedCities.length?selectedCities.map((c,i)=>`<div class="selected-city"><span class="order">${i+1}</span><b>${esc(c.name)}</b><small>${esc(c.country||c.region||'')}</small><button class="icon" type="button" title="위로" onclick="moveSelectedCity(${i},-1)">↑</button><button class="icon" type="button" title="아래로" onclick="moveSelectedCity(${i},1)">↓</button><button class="city-delete" type="button" title="도시 삭제" aria-label="${esc(c.name)} 삭제" onclick="event.stopPropagation();removeSelectedCity(${i})">삭제</button></div>`).join(''):'<div class="empty-state" style="padding:14px"><b>아직 도시가 없어요</b>검색하거나 아래 인기 도시를 눌러 추가해보세요.</div>';
  }
  document.querySelector('#cityGrid').innerHTML=visible.length?visible.map(x=>`<button class="city ${selectedCities.some(c=>c.name===x.c)?'active':''}" type="button" onclick="toggleChipCity('${x.c}','${x.r}')">${x.c}</button>`).join(''):'<div style="grid-column:1/-1;color:var(--muted);padding:12px 2px">인기 도시에는 없어요. 위 검색으로 전 세계 도시를 추가할 수 있어요.</div>';
  document.querySelector('#groupGrid').innerHTML=['혼자','연인과','친구들과','가족과','부모님과','아이와'].map(g=>`<button class="city ${g===selectedGroup?'active':''}" type="button" onclick="selectedGroup='${g}';renderCreate()">${g}</button>`).join('');
@@ -888,7 +911,7 @@ function showScreen(name){if(name==='home')renderTripList();document.querySelect
 
 <div class="modal-backdrop" id="addCityModal"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>도시 추가</h2><p>여행에 도시를 추가하면 날짜별로 배정할 수 있어요.</p></div><button class="icon" onclick="closeAddCityModal()">×</button></div>
 <div class="search" id="plannerCitySearchWrap" style="margin:0 0 12px"><input id="plannerCitySearch" placeholder="전 세계 도시 검색 (예: 프라하, 리옹)"></div>
-<div class="field-label">인기 도시</div><div class="city-grid" id="plannerCityChips"></div>
+<div class="field-label">현재 여행 도시</div><div id="plannerCurrentCities"></div><div class="field-label">인기 도시</div><div class="city-grid" id="plannerCityChips"></div>
 </div></div>
 
 <div class="modal-backdrop" id="transferModal"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="transferTitle">도시 이동</h2><p>아는 만큼만 적어두면 돼요. 전부 선택 입력이에요.</p></div><button class="icon" onclick="closeTransferModal()">×</button></div>
