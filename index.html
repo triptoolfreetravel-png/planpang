@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-52';
+window.__RP_BUILD='2026-12-14-53';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -388,6 +388,8 @@ window.__RP_BUILD='2026-12-14-52';
   .time-tools input{min-height:38px;border:1px solid var(--line);border-radius:10px;padding:7px 9px;font:inherit;font-weight:800;color:var(--ink);background:#fff}
   .time-tools span{font-size:11.5px;color:var(--muted);line-height:1.4}
   .place-time{display:inline-flex;margin:3px 0 5px;padding:4px 8px;border-radius:999px;background:var(--blue-soft);color:var(--blue);font-size:11.5px;font-weight:900;line-height:1.35}
+  button.place-time{border:0;font-family:inherit;cursor:pointer;text-align:left}
+  button.place-time:active{opacity:.72}
   .stay-quick{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
   .stay-quick button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 11px;font-size:12px;font-weight:800;color:var(--ink);cursor:pointer}
 </style>
@@ -2578,7 +2580,7 @@ function updatePlaceTimes(){
  const ranges=placeTimeRanges(daysData[current]);
  document.querySelectorAll('[data-place-time]').forEach(el=>{
   const range=ranges[Number(el.dataset.placeTime)];
-  if(range)el.textContent=placeTimeText(range);
+  if(range)el.textContent=placeTimeText(range)+(el.tagName==='BUTTON'?' ✎':'');
  });
 }
 function syncTimeUi(day){
@@ -2644,7 +2646,7 @@ function render(options={}){
  updatePlannerHeader();
  document.querySelector('#dayTitle').textContent=d.label+' · '+city.name+' 동선';
  document.querySelector('#routeMeta').textContent=d.places.length?d.places.length+'곳 · 지도에서 확인 중':'아직 장소가 없어요';
- const placeCardHtml=(p,i)=>`<article class="place"><div class="num">${i+1}</div><a class="place-main" href="${esc(googlePlaceUrl(p))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기"><h3>${esc(p.name)}</h3>${timeDisplayOn()?`<div class="place-time" data-place-time="${i}">${esc(placeTimeText(timeRanges[i]))}</div>`:''}<div class="meta">${esc(p.meta)}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}<span class="tag ${p.cls}">${esc(p.tag)}</span></a>${isSampleReadOnly()?'':`<div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button></div><div class="place-menu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},-1)">위로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},1)">아래로 이동</button>${timeDisplayOn()?`<button type="button" role="menuitem" onclick="closePlaceMenus();openStayModal(${i})">체류시간 수정</button>`:''}<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();removePlace(${i})">삭제</button></div>`}</article>`;
+ const placeCardHtml=(p,i)=>`<article class="place"><div class="num">${i+1}</div><a class="place-main" href="${esc(googlePlaceUrl(p))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기"><h3>${esc(p.name)}</h3>${timeDisplayOn()?(isSampleReadOnly()?`<div class="place-time" data-place-time="${i}">${esc(placeTimeText(timeRanges[i]))}</div>`:`<button type="button" class="place-time" data-place-time="${i}" title="체류시간 수정" aria-label="${esc(p.name)} 체류시간 수정" onclick="event.preventDefault();event.stopPropagation();openStayModal(${i})">${esc(placeTimeText(timeRanges[i]))} ✎</button>`):''}<div class="meta">${esc(p.meta)}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}<span class="tag ${p.cls}">${esc(p.tag)}</span></a>${isSampleReadOnly()?'':`<div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button></div><div class="place-menu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},-1)">위로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},1)">아래로 이동</button>${timeDisplayOn()?`<button type="button" role="menuitem" onclick="closePlaceMenus();openStayModal(${i})">체류시간 수정</button>`:''}<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();removePlace(${i})">삭제</button></div>`}</article>`;
  const placesHtml=d.places.length?d.places.map((p,i)=>`<div class="place-drag-wrap" data-drag-item>${placeCardHtml(p,i)}${i<d.places.length-1?travelLineHtml(d,p,d.places[i+1],i):''}</div>`).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색해서 추가해보세요.<br>추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
  document.querySelector('#timeline').innerHTML=transferCardHtml()+placesHtml;
  // 이동 카드(도시 간)는 드래그 대상이 아니고 항상 맨 위에 고정된다.
