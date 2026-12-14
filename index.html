@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-37';
+window.__RP_BUILD='2026-12-14-38';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -517,27 +517,24 @@ window.addEventListener('popstate',()=>{
 });
 const sampleOsakaDays=[
  {label:'1일차',date:'12월 18일',places:[
-  {name:'구로몬시장',meta:'10:00 · 길거리 음식으로 가볍게 시작',tag:'맛집',cls:'food',lat:34.6654,lng:135.5063,address:'오사카시 주오구 닛폰바시 2-4-1',rating:4.1},
-  {name:'도톤보리',meta:'12:00 · 글리코 간판과 운하 산책',tag:'관광지',cls:'view',lat:34.6687,lng:135.5013,address:'오사카시 주오구 도톤보리',rating:4.4},
-  {name:'호젠지요코초',meta:'13:30 · 골목에서 점심',tag:'맛집',cls:'food',lat:34.6675,lng:135.5025,address:'오사카시 주오구 난바 1-2',rating:4.3},
-  {name:'신사이바시스지 상점가',meta:'15:30 · 쇼핑 거리 산책',tag:'쇼핑',cls:'',lat:34.6735,lng:135.5010,address:'오사카시 주오구 신사이바시스지',rating:4.3},
-  {name:'아메리카무라',meta:'18:00 · 카페와 빈티지 숍 구경',tag:'산책',cls:'',lat:34.6720,lng:135.4970,address:'오사카시 주오구 니시신사이바시',rating:4.2}]},
+  {name:'신사이바시스지 상점가',meta:'14:00 · 난바 숙소 체크인 후 가볍게 시작 · 약 1시간 30분',tag:'쇼핑',cls:'',lat:34.6735,lng:135.5010,address:'오사카시 주오구 신사이바시스지',rating:4.3,stayMinutes:90},
+  {name:'도톤보리 글리코상',meta:'16:00 · 에비스바시에서 글리코 간판과 운하 산책 · 약 1시간',tag:'관광지',cls:'view',lat:34.6687,lng:135.5013,address:'오사카시 주오구 도톤보리',rating:4.4,stayMinutes:60},
+  {name:'호젠지요코초',meta:'17:15 · 이끼 낀 부동명왕과 좁은 골목 분위기 · 약 45분',tag:'산책',cls:'',lat:34.6675,lng:135.5025,address:'오사카시 주오구 난바 1-2',rating:4.3,stayMinutes:45},
+  {name:'아지노야 본점',meta:'18:30 · 저녁 오코노미야키 · 금요일 영업(11:00–22:00, 월요일 휴무) · 대기가 길 수 있어요 · 약 1시간 15분',tag:'맛집',cls:'food',lat:34.668065,lng:135.500976,address:'오사카시 주오구 난바 1-7-16 겐다이코이산 빌딩 2층',rating:4.2,userRatingCount:3957,stayMinutes:75}]},
  {label:'2일차',date:'12월 19일',places:[
-  {name:'오사카성 천수각',meta:'09:30 · 오전에 먼저 둘러보기',tag:'관광지',cls:'view',lat:34.6873,lng:135.5262,address:'오사카시 주오구 오사카조 1-1',rating:4.5},
-  {name:'니시노마루 정원',meta:'11:30 · 천수각 전망과 산책',tag:'산책',cls:'',lat:34.6860,lng:135.5210,address:'오사카시 주오구 오사카조 2',rating:4.4},
-  {name:'오사카 텐만구',meta:'14:00 · 신사 참배',tag:'관광지',cls:'view',lat:34.6960,lng:135.5125,address:'오사카시 기타구 텐진바시 2-1-8',rating:4.3},
-  {name:'텐진바시스지 상점가',meta:'15:00 · 긴 아케이드 상점가 구경',tag:'쇼핑',cls:'',lat:34.7100,lng:135.5110,address:'오사카시 기타구 텐진바시',rating:4.2},
-  {name:'우메다 공중정원 전망대',meta:'18:30 · 야경 보기',tag:'전망',cls:'view',lat:34.7053,lng:135.4905,address:'오사카시 기타구 오요도나카 1-1-88',rating:4.4}]},
+  {name:'오사카성 천수각',meta:'09:30 · 오늘의 중심 · 영업 09:00–18:00, 마지막 입장 17:30 · 약 2시간',tag:'관광지',cls:'view',lat:34.6873,lng:135.5262,address:'오사카시 주오구 오사카조 1-1',rating:4.5,stayMinutes:120},
+  {name:'니시노마루 정원',meta:'11:45 · 천수각을 배경으로 쉬어가는 산책 · 약 45분',tag:'산책',cls:'',lat:34.6860,lng:135.5210,address:'오사카시 주오구 오사카조 2',rating:4.4,stayMinutes:45},
+  {name:'오코노미야키 키지 우메다스카이빌딩점',meta:'13:30 · 점심 · 토요일 영업(11:30–21:30, 목요일 휴무) · 타베로그 백명점 선정 · 약 1시간 15분',tag:'맛집',cls:'food',lat:34.7053,lng:135.4905,address:'오사카시 기타구 오요도나카 1-1-90 우메다 스카이빌딩 B1F',rating:4.2,userRatingCount:1407,stayMinutes:75},
+  {name:'우메다 공중정원 전망대',meta:'16:30 · 해 질 무렵부터 야경까지 · 약 1시간 30분',tag:'전망',cls:'view',lat:34.7053,lng:135.4905,address:'오사카시 기타구 오요도나카 1-1-88',rating:4.4,userRatingCount:14252,stayMinutes:90}]},
  {label:'3일차',date:'12월 20일',places:[
-  {name:'가이유칸',meta:'10:00 · 오전 입장 추천',tag:'관광지',cls:'view',lat:34.6545,lng:135.4289,address:'오사카시 미나토구 가이간도리 1-1-10',rating:4.5},
-  {name:'덴포잔 마켓플레이스',meta:'13:00 · 점심과 기념품 구경',tag:'맛집',cls:'food',lat:34.6555,lng:135.4295,address:'오사카시 미나토구 가이간도리 1-1-10',rating:4.0},
-  {name:'덴포잔 대관람차',meta:'15:00 · 항구 전망 보기',tag:'전망',cls:'view',lat:34.6560,lng:135.4300,address:'오사카시 미나토구 가이간도리 1-1-10',rating:4.4},
-  {name:'유니버설 시티워크 오사카',meta:'17:30 · 저녁 먹고 구경하기',tag:'맛집',cls:'food',lat:34.6670,lng:135.4400,address:'오사카시 고노하나구 시마야 6-2-61',rating:4.2}]},
+  {name:'유니버설 스튜디오 재팬',meta:'08:30 · 오늘은 하루 통째로 이곳이 중심 · 입장권과 익스프레스 패스는 사전 구매, 개장 시간은 날짜별 확인 · 하루 종일',tag:'관광지',cls:'view',lat:34.6654,lng:135.4323,address:'오사카시 고노하나구 사쿠라지마 2-1-33',rating:4.5,stayMinutes:540},
+  {name:'유니버설 시티워크 오사카',meta:'19:30 · 파크를 나와 저녁과 기념품만 가볍게 · 약 1시간',tag:'맛집',cls:'food',lat:34.6670,lng:135.4400,address:'오사카시 고노하나구 시마야 6-2-61',rating:4.2,stayMinutes:60}]},
  {label:'4일차',date:'12월 21일',places:[
-  {name:'시텐노지',meta:'09:30 · 아침에 조용히 둘러보기',tag:'관광지',cls:'view',lat:34.6533,lng:135.5165,address:'오사카시 덴노지구 시텐노지 1-11-18',rating:4.4},
-  {name:'쓰텐카쿠',meta:'11:30 · 신세카이 전망탑',tag:'전망',cls:'view',lat:34.6525,lng:135.5063,address:'오사카시 나니와구 에비스히가시 1-18-6',rating:4.3},
-  {name:'신세카이',meta:'13:00 · 쿠시카츠 점심',tag:'맛집',cls:'food',lat:34.6520,lng:135.5055,address:'오사카시 나니와구 에비스히가시',rating:4.2},
-  {name:'아베노 하루카스',meta:'16:00 · 전망대에서 마무리',tag:'전망',cls:'view',lat:34.6459,lng:135.5139,address:'오사카시 아베노구 아베노스지 1-1-43',rating:4.5}]}
+  {name:'구로몬시장',meta:'09:00 · 아침 먹거리로 시작 · 가게마다 영업시간이 달라 오전 방문 추천 · 약 1시간 15분',tag:'맛집',cls:'food',lat:34.6654,lng:135.5063,address:'오사카시 주오구 닛폰바시 2-4-1',rating:4.1,stayMinutes:75},
+  {name:'쓰텐카쿠',meta:'11:00 · 신세카이 전망탑 · 약 1시간',tag:'전망',cls:'view',lat:34.6525,lng:135.5063,address:'오사카시 나니와구 에비스히가시 1-18-6',rating:4.3,stayMinutes:60},
+  {name:'신세카이',meta:'12:15 · 쿠시카츠 점심과 복고풍 거리 산책 · 약 1시간 30분',tag:'맛집',cls:'food',lat:34.6520,lng:135.5055,address:'오사카시 나니와구 에비스히가시',rating:4.2,stayMinutes:90},
+  {name:'아베노 하루카스',meta:'14:30 · 하루카스 300 전망대에서 오사카 마무리 · 약 1시간 30분',tag:'전망',cls:'view',lat:34.6459,lng:135.5139,address:'오사카시 아베노구 아베노스지 1-1-43',rating:4.5,stayMinutes:90},
+  {name:'난바 파크스',meta:'16:30 · 숙소로 돌아와 짐 찾고 마지막 쇼핑 후 귀국 동선 · 약 1시간',tag:'쇼핑',cls:'',lat:34.6617,lng:135.5019,address:'오사카시 나니와구 난바나카 2-10-70',rating:4.3,stayMinutes:60}]}
 ];
 // ── 여행 데이터 (로컬 상태) ──────────────────────────────
 // 도시 중심 좌표. 새 여행을 만들면 이 좌표로 지도 중심이 이동한다.
@@ -556,9 +553,9 @@ const CITY_CENTERS={
  '골드코스트':{lat:-28.0167,lng:153.4000,zoom:11},'케언스':{lat:-16.9203,lng:145.7710,zoom:12}
 };
 const sampleTrips=[
- {id:'sample-osaka',city:'오사카',region:'일본',country:'일본',group:'친구들과',start:'2026-12-18',end:'2026-12-21',badge:'4일 동선',photoClass:'osaka',sample:true,title:'오사카 4일 예시',metaOverride:['장소 18곳','보기 전용','복사해서 내 여행으로'],days:sampleOsakaDays}
+ {id:'sample-osaka',city:'오사카',region:'일본',country:'일본',group:'친구들과',start:'2026-12-18',end:'2026-12-21',badge:'4일 동선',photoClass:'osaka',sample:true,title:'오사카 4일 예시',metaOverride:['장소 15곳','보기 전용','복사해서 내 여행으로'],days:sampleOsakaDays}
 ];
-const SAMPLE_HIDDEN_KEY='routepang.sampleOsaka.hidden.v2';
+const SAMPLE_HIDDEN_KEY='routepang.sampleOsaka.hidden.v3';
 function sampleHidden(){return storageGet(SAMPLE_HIDDEN_KEY)==='1';}
 function hideSampleTrip(event){
  if(event){event.preventDefault();event.stopPropagation();}
