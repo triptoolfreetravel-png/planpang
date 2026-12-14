@@ -37,7 +37,7 @@
   .map-actions{position:absolute;z-index:600;right:18px;top:18px;display:flex;gap:8px}.map-actions button{box-shadow:0 10px 28px rgba(23,32,42,.14)}
   .route-summary{position:absolute;z-index:600;left:18px;bottom:18px;display:flex;gap:8px}.pill{background:rgba(23,32,42,.92);color:#fff;border-radius:999px;padding:10px 13px;font-weight:800;font-size:13px;box-shadow:var(--shadow)}
   #map{background:linear-gradient(0deg,rgba(37,99,235,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(37,99,235,.07) 1px,transparent 1px),linear-gradient(160deg,#eef6ff,#e7f6ef);background-size:34px 34px,34px 34px,cover}#mapPins{position:absolute;inset:0}.map-pin{position:absolute;transform:translate(-50%,-50%);background:var(--blue);color:#fff;border:3px solid #fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font-weight:900;box-shadow:0 8px 20px rgba(23,32,42,.28)}.pin-label{background:var(--blue);color:#fff;border:3px solid #fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font-weight:900;box-shadow:0 8px 20px rgba(23,32,42,.28)}
-  @media(max-width:860px){.app{height:100dvh;grid-template-rows:58px 1fr}header{padding:0 14px}.trip-title-wrap{display:none}main{display:block;position:relative}.map-wrap{position:absolute;inset:0}aside{position:absolute;z-index:700;left:10px;right:10px;bottom:10px;max-height:58%;border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);padding:16px}.hero h1{font-size:23px}.map-card{display:none}.map-actions{top:12px;right:12px}.route-summary{left:12px;bottom:auto;top:12px}.pill{padding:8px 10px}}
+  @media(max-width:860px){.app{height:100dvh;grid-template-rows:58px 1fr}header{padding:0 14px}.trip-title-wrap{display:none}main{display:block;position:relative}.map-wrap{position:absolute;inset:0}aside{position:absolute;z-index:700;left:10px;right:10px;bottom:10px;max-height:52%;border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);padding:16px}.hero h1{font-size:23px}.map-card{display:none}.map-actions{top:12px;right:12px}.route-summary{left:12px;bottom:auto;top:12px}.pill{padding:8px 10px}}
 
   .screen{display:none}.screen.active{display:block}.phone-shell{min-height:100dvh;background:linear-gradient(180deg,#f8fbff,#fff)}
   .splash{min-height:100dvh;display:grid;place-items:center;padding:28px;background:radial-gradient(circle at 20% 15%,#dbeafe 0,transparent 34%),radial-gradient(circle at 85% 80%,#dcfce7 0,transparent 30%),#fff}
@@ -61,7 +61,7 @@
   .screen{height:100%}.splash,.phone-shell{height:100%;min-height:0}.splash{padding-top:54px}.auth,.home{height:100%;overflow:auto;padding-top:58px}.home{padding-bottom:104px}
   .bottom-nav{position:absolute;left:14px;right:14px;bottom:14px;width:auto;transform:none}
   .app{height:100%;grid-template-rows:96px 1fr}header{padding:42px 14px 10px;gap:9px}.trip-title-wrap{display:none}.logo{font-size:19px}.logo-mark{width:30px;height:30px;border-radius:10px}.ghost,.primary{padding:9px 11px}.back-btn{padding:8px 9px}
-  main{display:block;position:relative;min-height:0}.map-wrap{position:absolute;inset:0}aside{position:absolute;z-index:700;left:10px;right:10px;bottom:10px;max-height:62%;border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);padding:16px}
+  main{display:block;position:relative;min-height:0}.map-wrap{position:absolute;inset:0}aside{position:absolute;z-index:700;left:10px;right:10px;bottom:10px;max-height:52%;border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);padding:16px}
   .hero h1{font-size:23px}.map-card{display:none}.map-actions{top:12px;right:12px}.route-summary{left:12px;bottom:auto;top:12px}.pill{padding:8px 10px}
   @media(max-width:560px){body{padding:0;background:#fff}.device{width:100%;height:100dvh;min-height:0;border:0;border-radius:0;box-shadow:none}.device:before{display:none}}
 
@@ -79,7 +79,10 @@
   .calendar-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.calendar-head b{font-size:19px}.calendar-nav{display:flex;gap:7px}
   .weekdays,.calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}.weekdays span{font-size:12px;color:var(--muted);font-weight:900;padding:6px 0}
   .cal-day{height:42px;border:0;border-radius:13px;background:#f8fafc;font-weight:900;color:var(--ink)}.cal-day.empty{background:transparent}.cal-day.selected{background:var(--blue);color:#fff}.cal-day.in-range{background:var(--blue-soft);color:var(--blue)}.cal-day:disabled{background:#f1f5f9;color:#c3cad4;cursor:not-allowed;text-decoration:line-through}
-  #mapPins{pointer-events:none}.pac-container{z-index:4000;border-radius:14px;font-family:inherit}.gm-style img{max-width:none}
+  #mapPins{pointer-events:none}.gm-style img{max-width:none}
+  .search{position:relative;z-index:900;align-items:stretch}
+  .search gmp-place-autocomplete{flex:1;min-width:0;width:100%;color-scheme:light;color:var(--ink);border:1px solid var(--line);border-radius:14px;background-color:#fbfcfe;overflow:visible}
+  .search gmp-place-autocomplete:focus-within{border-color:var(--blue);background:#fff}
 </style>
 </head>
 <body>
@@ -116,7 +119,7 @@
         <h1>지도에서 바로 짜는<br>나만의 여행 동선</h1>
         <p>장소를 검색해 저장하면 날짜별 동선이 자동으로 이어져요. 어렵다면 AI가 먼저 채워드릴게요.</p>
       </section>
-      <div class="search"><input id="searchInput" placeholder="장소, 맛집, 관광지 검색"><button class="primary" id="searchBtn">추가</button></div>
+      <div class="search" id="placeSearch"><input id="searchInput" placeholder="장소, 맛집, 관광지 검색" disabled><button class="primary" id="searchBtn" type="button">추가</button></div>
       <div class="chips"><button class="chip active">전체</button><button class="chip">맛집</button><button class="chip">카페</button><button class="chip">관광지</button><button class="chip">쇼핑</button></div>
       <div class="days" id="days"></div>
       <div class="section-head"><h2 id="dayTitle">1일차 동선</h2><span id="routeMeta">4곳 · 약 5.2km</span></div>
@@ -173,7 +176,7 @@ async function initGoogleMaps(){
   await new Promise((resolve,reject)=>{
    window.__routepangMapsReady=resolve;
    const sc=document.createElement('script');
-   sc.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(key)+'&libraries=places&language=ko&region=KR&loading=async&callback=__routepangMapsReady';
+   sc.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(key)+'&libraries=places,marker&language=ko&region=KR&loading=async&callback=__routepangMapsReady';
    sc.async=true;sc.onerror=()=>reject(new Error('Maps JS 로드 실패'));
    document.head.appendChild(sc);
   });
@@ -189,7 +192,7 @@ function ensureGoogleMap(){
   gmap=new google.maps.Map(document.querySelector('#map'),{
    center:{lat:41.393,lng:2.168},zoom:13,
    mapTypeControl:false,streetViewControl:false,fullscreenControl:false,
-   zoomControl:true,gestureHandling:'greedy'
+   zoomControl:true,gestureHandling:'greedy',maxZoom:16
   });
   ginfo=new google.maps.InfoWindow();
  }
@@ -221,35 +224,46 @@ function renderMap(){
    icons:[{icon:{path:'M 0,-1 0,1',strokeOpacity:.9,strokeColor:'#2563eb',scale:4},offset:'0',repeat:'16px'}]
   });
  }
- if(places.length===1){gmap.setCenter({lat:places[0].lat,lng:places[0].lng});gmap.setZoom(15);}
- else if(places.length>1){
+ if(places.length){
   const bounds=new google.maps.LatLngBounds();
   places.forEach(p=>bounds.extend({lat:p.lat,lng:p.lng}));
-  gmap.fitBounds(bounds,70);
+  // 하단 일정 시트에 핀이 가려지지 않게 시트 높이만큼 아래 패딩을 준다
+  const mapEl=document.querySelector('#map'),sheet=document.querySelector('#screen-planner aside');
+  const mapH=mapEl?mapEl.clientHeight:0,sheetH=sheet?sheet.offsetHeight:0;
+  const bottomPad=mapH?Math.min(sheetH+28,Math.round(mapH*0.66)):70;
+  gmap.fitBounds(bounds,{top:76,right:44,bottom:bottomPad,left:44});
  }
 }
-function attachAutocomplete(){
+async function attachAutocomplete(){
  if(!mapsReady||autocomplete||!google.maps.places)return;
- const input=document.querySelector('#searchInput');
- autocomplete=new google.maps.places.Autocomplete(input,{
-  fields:['place_id','name','formatted_address','geometry','rating']
- });
- autocomplete.addListener('place_changed',()=>{
-  const place=autocomplete.getPlace();
-  if(!place||!place.geometry||!place.geometry.location){
-   console.info('[routepang] 좌표 없는 장소 선택 — 추가하지 않음');return;
-  }
-  const rating=place.rating?' · 평점 '+place.rating:'';
-  daysData[current].places.push({
-   name:place.name||input.value.trim(),
-   meta:(place.formatted_address||'저장한 장소')+rating,
-   tag:'저장됨',cls:'',
-   lat:place.geometry.location.lat(),lng:place.geometry.location.lng(),
-   placeId:place.place_id||'',address:place.formatted_address||''
+ try{
+  const {PlaceAutocompleteElement}=await google.maps.importLibrary('places');
+  const wrap=document.querySelector('#placeSearch');
+  const oldInput=document.querySelector('#searchInput');
+  if(!wrap||!PlaceAutocompleteElement)return;
+  const el=new PlaceAutocompleteElement();
+  el.id='placeAutocomplete';
+  try{el.placeholder='장소, 맛집, 관광지 검색';}catch(e){}
+  autocomplete=el;
+  if(oldInput)oldInput.replaceWith(el);else wrap.prepend(el);
+  el.addEventListener('gmp-select',async({placePrediction})=>{
+   try{
+    const place=placePrediction.toPlace();
+    await place.fetchFields({fields:['displayName','formattedAddress','location','id','rating']});
+    if(!place.location){console.info('[routepang] 좌표 없는 장소 선택 — 추가하지 않음');return;}
+    const rating=place.rating?' · 평점 '+place.rating:'';
+    daysData[current].places.push({
+     name:place.displayName||'저장한 장소',
+     meta:(place.formattedAddress||'저장한 장소')+rating,
+     tag:'저장됨',cls:'',
+     lat:place.location.lat(),lng:place.location.lng(),
+     placeId:place.id||'',address:place.formattedAddress||''
+    });
+    try{el.value='';}catch(e){}
+    render();
+   }catch(e){console.warn('[routepang] 장소 정보 가져오기 실패',e);}
   });
-  input.value='';
-  render();
- });
+ }catch(e){console.warn('[routepang] 장소 검색 초기화 실패 — 검색 없이 지도만 사용',e);}
 }
 function renderDays(){document.querySelector('#days').innerHTML=daysData.map((d,i)=>`<button class="day ${i===current?'active':''}" onclick="selectDay(${i})"><b>${d.label}</b><span>${d.date}</span></button>`).join('')}
 function render(){
@@ -265,10 +279,11 @@ function render(){
 function selectDay(i){current=i;render()}
 function movePlace(i,dir){const a=daysData[current].places;const j=i+dir;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];render()}
 function removePlace(i){daysData[current].places.splice(i,1);render()}
-document.querySelector('#searchBtn').onclick=()=>{const input=document.querySelector('#searchInput');input.focus();if(mapsReady)console.info('[routepang] 검색 결과 목록에서 장소를 선택하면 일정에 추가돼요');};
+document.querySelector('#searchBtn').onclick=()=>{const el=document.querySelector('#placeAutocomplete')||document.querySelector('#searchInput');if(el)el.focus();if(mapsReady)console.info('[routepang] 검색 결과 목록에서 장소를 선택하면 일정에 추가돼요');};
 document.querySelector('#aiBtn').onclick=()=>openAiModal();
 render();
 initGoogleMaps();
+let __resizeTimer=null;window.addEventListener('resize',()=>{clearTimeout(__resizeTimer);__resizeTimer=setTimeout(()=>{if(mapsReady&&gmap&&document.querySelector('#screen-planner').classList.contains('active')){google.maps.event.trigger(gmap,'resize');renderMap();}},200)});
 
 const regionCities={'유럽':['바르셀로나','파리','로마','프라하','런던','리스본'],'동남아':['방콕','다낭','발리','싱가포르','호치민','치앙마이'],'일본':['도쿄','오사카','후쿠오카','교토','삿포로','오키나와'],'호주':['시드니','멜버른','브리즈번','퍼스','골드코스트','케언스']};
 let selectedRegion='유럽',selectedCity='바르셀로나',selectedGroup='친구들과',selectedStyle='맛집 중심';
