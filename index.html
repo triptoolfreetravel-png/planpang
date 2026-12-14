@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-38';
+window.__RP_BUILD='2026-12-14-39';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -829,6 +829,7 @@ async function fetchCurrentUser(){
   if(!res.ok)throw new Error('me '+res.status);
   const payload=await res.json();
   currentUser=payload.user||null;
+  if(currentUser&&typeof payload.isAdmin==='boolean')currentUser.isAdmin=payload.isAdmin;
  }catch(e){
   console.warn('[routepang] 로그인 정보 조회 실패',e);
   sessionToken='';currentUser=null;
@@ -2750,7 +2751,9 @@ function renderAiOptions(){
 let aiFillRunning=false;
 // 무료 체험은 로그인 계정당 1회다. 여행을 새로 만들어도 다시 쓸 수 없다.
 function aiFreeUsedKey(){return currentUser?'routepangAiFreeUsed.'+currentUser.id:'routepangAiFreeUsed.guest';}
+function isAdminUser(){return !!(currentUser&&currentUser.isAdmin);}
 function aiFreeUsedGlobal(){
+ if(isAdminUser())return false;
  try{
   if(localStorage.getItem(aiFreeUsedKey())==='1')return true;
   if(activeTrip&&activeTrip.aiFreeUsed){localStorage.setItem(aiFreeUsedKey(),'1');return true;}
@@ -2758,6 +2761,7 @@ function aiFreeUsedGlobal(){
  return !!(activeTrip&&activeTrip.aiFreeUsed);
 }
 function markAiFreeUsed(){
+ if(isAdminUser())return;
  if(activeTrip)activeTrip.aiFreeUsed=true;
  try{localStorage.setItem(aiFreeUsedKey(),'1');}catch(e){}
 }
@@ -2767,7 +2771,7 @@ function refreshAiModalState(){
  const day=daysData[current];const city=dayCity(activeTrip,current);
  if(btn){
   btn.disabled=aiFillRunning||(!!currentUser&&aiFreeUsedGlobal());
-  btn.textContent=aiFillRunning?'AI가 동선을 짜고 있어요…':(!currentUser?'로그인하고 무료로 써보기':(aiFreeUsedGlobal()?'무료 체험을 이미 사용했어요':'AI 1일치 무료 체험으로 채우기'));
+  btn.textContent=aiFillRunning?'AI가 동선을 짜고 있어요…':(!currentUser?'로그인하고 무료로 써보기':(aiFreeUsedGlobal()?'무료 체험을 이미 사용했어요':(isAdminUser()?'AI로 채우기':'AI 1일치 무료 체험으로 채우기')));
  }
  if(!aiFillRunning&&!document.querySelector('#aiStatus').dataset.keep){
   setAiStatus(!currentUser
