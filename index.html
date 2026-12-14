@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-17';
+window.__RP_BUILD='2026-12-14-18';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -230,14 +230,19 @@ window.__RP_BUILD='2026-12-14-17';
   .travel-line [data-travel-text]{flex:1;min-width:0;word-break:keep-all}
   .travel-line .travel-expected{color:var(--muted);font-weight:700;white-space:nowrap}
   .travel-line .travel-arrow{flex:0 0 auto;align-self:center;color:#94a3b8;font-size:16px;font-weight:900;line-height:1}
+  .save-status{min-height:18px;margin:-14px 0 14px;color:var(--muted);font-size:12px;font-weight:800}
+  .planner-tools .save-status{min-height:0;margin:0;flex-shrink:0}
+  .sample-note{color:var(--muted);font-size:13px;line-height:1.55;margin:0 0 4px}
+  .trip-card{position:relative;display:block;cursor:pointer}
+  .trip-delete{position:absolute;right:12px;top:12px;z-index:2;border:1px solid #fecaca;background:rgba(255,255,255,.95);color:#dc2626;border-radius:999px;padding:7px 10px;font-size:12px;font-weight:900;box-shadow:0 6px 16px rgba(23,32,42,.12)}
 </style>
 </head>
 <body>
 <div class="device"><div class="statusbar"><span>9:41</span><span>5G ▰▰▰</span></div>
 
 <section id="screen-splash" class="screen active"><div class="splash"><div class="splash-card"><div class="splash-logo">⌖</div><h1>루트팡</h1><p>지도에서 바로 짜는<br>나만의 여행 동선</p><div class="loading"><i></i></div><button class="primary" onclick="showScreen('login')">시작하기</button></div></div></section>
-<section id="screen-login" class="screen"><div class="phone-shell"><div class="auth"><div class="auth-logo"><span class="logo-mark">⌖</span><b style="font-size:22px">루트팡</b></div><h1>여행을 저장하려면<br>한 번만 로그인해요</h1><p>내 여행, 저장한 장소, AI가 채워준 동선을 기기가 바뀌어도 그대로 이어볼 수 있어요.</p><button class="login-btn kakao" onclick="showScreen('home')">카카오로 시작하기</button><button class="login-btn google" onclick="showScreen('home')">Google로 시작하기</button><button class="login-btn guest" onclick="showScreen('home')">먼저 둘러보기</button><div class="fine">둘러보기에서는 일정이 이 기기에만 임시 저장돼요.<br>로그인하면 내 여행에 안전하게 보관됩니다.</div></div></div></section>
-<section id="screen-home" class="screen"><div class="phone-shell"><div class="home"><div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>루트팡</div><div class="avatar">명</div></div><h1>내 여행</h1><p class="sub">준비 중인 여행과 다녀온 추억이 여기에 쌓여요.</p><button class="create-card" onclick="showScreen('create')"><b>+ 새 여행 만들기</b><span>도시와 날짜만 정하면 지도에서 바로 동선을 짤 수 있어요.</span></button>
+<section id="screen-login" class="screen"><div class="phone-shell"><div class="auth"><div class="auth-logo"><span class="logo-mark">⌖</span><b style="font-size:22px">루트팡</b></div><h1>여행을 저장하려면<br>한 번만 로그인해요</h1><p>내 여행, 저장한 장소, AI가 채워준 동선을 기기가 바뀌어도 그대로 이어볼 수 있어요.</p><button class="login-btn kakao" onclick="showScreen('home')">카카오로 시작하기</button><button class="login-btn google" onclick="showScreen('home')">Google로 시작하기</button><button class="login-btn guest" onclick="showScreen('home')">먼저 둘러보기</button><div class="fine">둘러보기에서도 이 브라우저에는 여행이 저장돼요.<br>로그인하면 기기가 바뀌어도 이어볼 수 있어요.</div></div></div></section>
+<section id="screen-home" class="screen"><div class="phone-shell"><div class="home"><div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>루트팡</div><div class="avatar">명</div></div><h1>내 여행</h1><p class="sub">준비 중인 여행과 다녀온 추억이 여기에 쌓여요.</p><div class="save-status" aria-live="polite"></div><button class="create-card" onclick="showScreen('create')"><b>+ 새 여행 만들기</b><span>도시와 날짜만 정하면 지도에서 바로 동선을 짤 수 있어요.</span></button>
 <div id="tripList"><button class="trip-card" onclick="openTrip('sample-barcelona')"><div class="trip-photo"><span class="badge">준비 중 · D-3</span></div><div class="trip-body"><h3>바르셀로나 3일</h3><p>12월 14일–16일 · 친구들과</p><div class="trip-meta"><span>장소 9곳</span><span>AI 1일치 무료</span><span>동선 작성 중</span></div></div></button>
 <button class="trip-card" onclick="openTrip('sample-osaka')"><div class="trip-photo osaka"><span class="badge">다녀온 여행</span></div><div class="trip-body"><h3>오사카 먹방 여행</h3><p>지난 여행 · 사진과 장소 14곳 저장됨</p><div class="trip-meta"><span>추억 보기</span><span>맛집 6곳</span><span>다시 가기</span></div></div></button></div>
 </div><nav class="bottom-nav"><button class="active"><i>⌖</i>내 여행</button><button onclick="showScreen('planner')"><i>🗺</i>지도</button><button><i>✦</i>AI 추천</button><button><i>●</i>마이</button></nav></div></section>
@@ -268,7 +273,7 @@ window.__RP_BUILD='2026-12-14-17';
       </section>
       <div class="search" id="placeSearch"><input id="searchInput" placeholder="장소, 맛집, 관광지 검색" disabled><button class="primary" id="searchBtn" type="button">추가</button></div>
       <div class="chips"><button class="chip active">전체</button><button class="chip">맛집</button><button class="chip">카페</button><button class="chip">관광지</button><button class="chip">쇼핑</button></div>
-      <div class="planner-tools"><button class="soft" type="button" onclick="openAddCityModal()">+ 도시 추가</button><span class="tools-hint">구간 경계를 끌면 날짜 배정이 바뀌어요</span></div><div class="city-bar" id="cityBar"></div><div class="days" id="days"></div>
+      <div class="planner-tools"><button class="soft" type="button" onclick="openAddCityModal()">+ 도시 추가</button><span class="tools-hint">구간 경계를 끌면 날짜 배정이 바뀌어요</span><span class="save-status" aria-live="polite"></span></div><div class="city-bar" id="cityBar"></div><div class="days" id="days"></div>
       <div class="section-head"><h2 id="dayTitle">1일차 동선</h2><span id="routeMeta">4곳 · 약 5.2km</span></div>
       <div class="travel-tools" id="travelTools" hidden><span id="travelBasis">현지 오전 8시 출발 기준 예상</span><button class="travel-refresh" id="travelRefreshBtn" type="button" onclick="refreshTravelTimes()">실시간으로 다시 계산</button></div>
       <div class="timeline" id="timeline"></div>
@@ -324,10 +329,13 @@ const CITY_CENTERS={
  '브리즈번':{lat:-27.4698,lng:153.0251,zoom:11},'퍼스':{lat:-31.9505,lng:115.8605,zoom:11},
  '골드코스트':{lat:-28.0167,lng:153.4000,zoom:11},'케언스':{lat:-16.9203,lng:145.7710,zoom:12}
 };
-const trips=[
+const sampleTrips=[
  {id:'sample-barcelona',city:'바르셀로나',region:'유럽',group:'친구들과',start:'2026-12-14',end:'2026-12-16',badge:'준비 중 · D-3',photoClass:'',sample:true,days:sampleBarcelonaDays},
  {id:'sample-osaka',city:'오사카',region:'일본',group:'',start:'',end:'',badge:'다녀온 여행',photoClass:'osaka',sample:true,title:'오사카 먹방 여행',subOverride:'지난 여행 · 사진과 장소 14곳 저장됨',metaOverride:['추억 보기','맛집 6곳','다시 가기'],days:[{label:'1일차',date:'지난 여행',places:[]}]}
 ];
+let myTrips=[];
+const trips=[...sampleTrips];
+function syncDisplayedTrips(){trips.length=0;trips.push(...(myTrips.length?myTrips:sampleTrips));}
 let activeTrip=trips[0];
 let daysData=activeTrip.days;
 let current=0;
@@ -474,15 +482,26 @@ function updatePlannerHeader(){
 }
 function renderTripList(){
  const wrap=document.querySelector('#tripList');if(!wrap)return;
- wrap.innerHTML=trips.map(t=>{
+ const note=myTrips.length?'':'<p class="sample-note">아직 만든 여행이 없어 예시 여행을 보여드려요. 예시를 수정하면 내 여행으로 복사돼요.</p>';
+ wrap.innerHTML=note+trips.map(t=>{
   const total=t.days.reduce((n,d)=>n+d.places.length,0);
   ensureTripCities(t);const title=tripDisplayTitle(t);
   const sub=t.subOverride||[fmtRange(t),t.group].filter(Boolean).join(' · ');
   const meta=t.metaOverride||['장소 '+total+'곳','AI 1일치 무료',total?'동선 작성 중':'장소 추가 전'];
-  return `<button class="trip-card" onclick="openTrip('${t.id}')"><div class="trip-photo ${t.photoClass||'generic'}"><span class="badge">${esc(t.badge||'준비 중')}</span></div><div class="trip-body"><h3>${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div></div></button>`;
+  const badge=(t.sample?'예시 · ':'')+(t.badge||'준비 중');
+  return `<article class="trip-card" role="button" tabindex="0" data-open-trip="${esc(t.id)}"><div class="trip-photo ${t.photoClass||'generic'}"><span class="badge">${esc(badge)}</span></div>${t.sample?'':`<button class="trip-delete" type="button" data-delete-trip="${esc(t.id)}" aria-label="${esc(title)} 삭제">삭제</button>`}<div class="trip-body"><h3>${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div></div></article>`;
  }).join('');
+ wrap.querySelectorAll('[data-open-trip]').forEach(card=>{
+  card.addEventListener('click',()=>openTrip(card.dataset.openTrip));
+  card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openTrip(card.dataset.openTrip);}});
+ });
+ wrap.querySelectorAll('[data-delete-trip]').forEach(btn=>{
+  btn.addEventListener('click',e=>deleteTrip(btn.dataset.deleteTrip,e));
+ });
 }
+let userOpenedTrip=false;
 function openTrip(id){
+ userOpenedTrip=true;
  const t=trips.find(x=>x.id===id)||trips[0];
  ensureTripCities(t);activeTrip=t;daysData=t.days;current=0;mapFitPending=true;mapOverview=false;closePoiCard();
  updatePlannerHeader();applyLocationBias();render();showScreen('planner');
@@ -498,6 +517,282 @@ function applyLocationBias(){
 const API_BASE='https://planpang-server-production-9341132d.up.railway.app';
 let gmap=null,gmarkers=[],gpolyline=null,gpolylines=[],ginfo=null,mapsReady=false,autocomplete=null,cityAutocomplete=null,plannerCityAutocomplete=null;
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+// ── 내 여행 저장 (익명 기기 식별자 + 로컬 백업) ─────────
+// 로그인 전에는 이 브라우저의 익명 토큰으로 서버에 저장한다.
+// 나중에 로그인하면 owner 토큰의 여행들을 계정에 연결할 수 있다.
+const OWNER_TOKEN_KEY='routepang.ownerToken.v1';
+const TRIPS_BACKUP_KEY='routepang.trips.v1';
+const PENDING_DELETES_KEY='routepang.pendingDeletes.v1';
+let ownerToken='';
+const saveTimers=new Map();
+const dirtyTripIds=new Set();
+const deletedTripIds=new Set();
+const lastSeenSnapshots=new Map();
+const lastSavedSnapshots=new Map();
+const pristineSampleSnapshots=new Map();
+function storageGet(key){try{return localStorage.getItem(key);}catch(e){return null;}}
+function storageSet(key,value){try{localStorage.setItem(key,value);}catch(e){}}
+function newRandomId(){
+ if(window.crypto&&crypto.randomUUID)return crypto.randomUUID().replace(/-/g,'');
+ if(window.crypto&&crypto.getRandomValues){
+  const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);
+  return [...bytes].map(b=>b.toString(16).padStart(2,'0')).join('');
+ }
+ return (Date.now().toString(16)+Math.random().toString(16).slice(2)+Math.random().toString(16).slice(2)).padEnd(64,'0').slice(0,64);
+}
+function getOwnerToken(){
+ if(ownerToken)return ownerToken;
+ const saved=storageGet(OWNER_TOKEN_KEY);
+ if(saved&&saved.length>=32){ownerToken=saved;return ownerToken;}
+ ownerToken='rp_'+newRandomId()+newRandomId().slice(0,32);
+ storageSet(OWNER_TOKEN_KEY,ownerToken);
+ return ownerToken;
+}
+function serializeTrip(trip){
+ return JSON.parse(JSON.stringify(trip,(key,value)=>key.startsWith('_')?undefined:value));
+}
+function tripSnapshot(trip){return JSON.stringify(serializeTrip(trip));}
+function setSaveStatus(text){
+ document.querySelectorAll('.save-status').forEach(el=>{el.textContent=text||'';});
+}
+function snapshotHash(text){
+ let h1=0x811c9dc5,h2=0x01000193;
+ for(let i=0;i<text.length;i++){h1=Math.imul(h1^text.charCodeAt(i),0x01000193);h2=Math.imul(h2+text.charCodeAt(i),0x85ebca6b);}
+ return (h1>>>0).toString(16)+':'+(h2>>>0).toString(16)+':'+text.length;
+}
+function writeTripsBackup(){
+ const savedHashes={};
+ lastSavedSnapshots.forEach((snapshot,id)=>{savedHashes[id]=snapshotHash(snapshot);});
+ storageSet(TRIPS_BACKUP_KEY,JSON.stringify({trips:myTrips.map(serializeTrip),savedHashes}));
+}
+function pendingDeletes(){
+ try{const v=JSON.parse(storageGet(PENDING_DELETES_KEY)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[];}catch(e){return [];}
+}
+function setPendingDeletes(ids){storageSet(PENDING_DELETES_KEY,JSON.stringify([...new Set(ids)]));}
+function normalizeLoadedTrip(data,id){
+ if(!data||typeof data!=='object'||Array.isArray(data))return null;
+ const trip=serializeTrip(data);
+ trip.id=id||trip.id;
+ if(!trip.id||String(trip.id).startsWith('sample-')||trip.sample)return null;
+ if(!Array.isArray(trip.days)||!trip.days.length)return null;
+ trip.days=trip.days.slice(0,90).map((d,i)=>({
+  ...d,
+  label:d.label||((i+1)+'일차'),
+  date:d.date||'',
+  cityIndex:Number.isInteger(d.cityIndex)?d.cityIndex:0,
+  transfer:(d.transfer&&typeof d.transfer==='object'&&!Array.isArray(d.transfer))?d.transfer:{},
+  places:Array.isArray(d.places)?d.places:[]
+ }));
+ trip.sample=false;
+ ensureTripCities(trip);
+ return trip;
+}
+function loadLocalTrips(){
+ sampleTrips.forEach(t=>{ensureTripCities(t);pristineSampleSnapshots.set(t.id,tripSnapshot(t));});
+ let savedHashes={};
+ try{
+  const raw=JSON.parse(storageGet(TRIPS_BACKUP_KEY)||'[]');
+  const list=Array.isArray(raw)?raw:(Array.isArray(raw.trips)?raw.trips:[]);
+  if(raw&&!Array.isArray(raw)&&raw.savedHashes&&typeof raw.savedHashes==='object')savedHashes=raw.savedHashes;
+  myTrips=list.map(t=>normalizeLoadedTrip(t,t&&t.id)).filter(Boolean);
+ }catch(e){myTrips=[];}
+ syncDisplayedTrips();
+ myTrips.forEach(t=>{
+  const snapshot=tripSnapshot(t);
+  lastSeenSnapshots.set(t.id,snapshot);
+  if(savedHashes[t.id]===snapshotHash(snapshot))lastSavedSnapshots.set(t.id,snapshot);
+  else dirtyTripIds.add(t.id);
+ });
+ if(myTrips.length){
+  activeTrip=myTrips[0];daysData=activeTrip.days;current=0;
+  setSaveStatus('저장된 여행 불러오는 중…');
+ }
+ renderTripList();updatePlannerHeader();
+}
+function convertSampleToMyTrip(sample){
+ const copy=serializeTrip(sample);
+ copy.id='trip-'+(window.crypto&&crypto.randomUUID?crypto.randomUUID():newRandomId());
+ copy.sample=false;copy.badge='내 여행';
+ delete copy.subOverride;delete copy.metaOverride;
+ // 예시 원본은 pristine 상태로 되돌려 다음에도 예시로 쓸 수 있게 한다.
+ const idx=sampleTrips.findIndex(t=>t.id===sample.id);
+ if(idx>=0&&pristineSampleSnapshots.has(sample.id)){
+  sampleTrips[idx]=JSON.parse(pristineSampleSnapshots.get(sample.id));
+  ensureTripCities(sampleTrips[idx]);
+ }
+ myTrips.unshift(copy);syncDisplayedTrips();
+ activeTrip=copy;daysData=copy.days;
+ current=Math.min(current,Math.max(0,daysData.length-1));
+ ensureTripCities(copy);
+ renderTripList();updatePlannerHeader();
+ return copy;
+}
+function schedulePersistActiveTrip(){
+ let trip=activeTrip;
+ if(!trip)return;
+ if(trip.sample){
+  const pristine=pristineSampleSnapshots.get(trip.id);
+  if(!pristine||tripSnapshot(trip)===pristine)return;
+  trip=convertSampleToMyTrip(trip);
+ }
+ const snapshot=tripSnapshot(trip);
+ if(lastSeenSnapshots.get(trip.id)===snapshot&&!dirtyTripIds.has(trip.id))return;
+ lastSeenSnapshots.set(trip.id,snapshot);
+ dirtyTripIds.add(trip.id);
+ writeTripsBackup();
+ setSaveStatus('저장 중…');
+ clearTimeout(saveTimers.get(trip.id));
+ saveTimers.set(trip.id,setTimeout(()=>saveTripToServer(trip.id),800));
+}
+async function saveTripToServer(id,options={}){
+ clearTimeout(saveTimers.get(id));saveTimers.delete(id);
+ if(deletedTripIds.has(id)){dirtyTripIds.delete(id);return true;}
+ const trip=myTrips.find(t=>t.id===id);
+ if(!trip){dirtyTripIds.delete(id);return true;}
+ const data=serializeTrip(trip);
+ const snapshot=JSON.stringify(data);
+ try{
+  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(id),{
+   method:'PUT',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({owner:getOwnerToken(),data}),
+   keepalive:!!options.keepalive
+  });
+  if(!res.ok)throw new Error('save '+res.status);
+  if(deletedTripIds.has(id)){
+   // 삭제와 겹친 저장이 여행을 되살렸으면 곧바로 다시 지운다.
+   setPendingDeletes([...pendingDeletes(),id]);
+   retryPendingDeletes();
+   return true;
+  }
+  lastSavedSnapshots.set(id,snapshot);
+  writeTripsBackup();
+  const now=myTrips.find(t=>t.id===id);
+  if(now&&tripSnapshot(now)===snapshot)dirtyTripIds.delete(id);
+  else if(now)schedulePersistActiveTrip();
+  if(!dirtyTripIds.size&&!saveTimers.size)setSaveStatus('저장됨');
+  return true;
+ }catch(e){
+  console.warn('[routepang] 여행 서버 저장 실패 — 로컬 백업 유지',e);
+  setSaveStatus('이 기기에 저장됨 · 연결되면 다시 저장해요');
+  return false;
+ }
+}
+async function retryPendingDeletes(){
+ const ids=pendingDeletes();
+ if(!ids.length)return;
+ const remaining=[];
+ for(const id of ids){
+  try{
+   const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(id)+'?owner='+encodeURIComponent(getOwnerToken()),{method:'DELETE'});
+   if(!res.ok&&res.status!==404)remaining.push(id);
+  }catch(e){remaining.push(id);}
+ }
+ setPendingDeletes(remaining);
+}
+async function loadTripsFromServer(){
+ getOwnerToken();
+ try{
+  const res=await fetch(API_BASE+'/api/trips?owner='+encodeURIComponent(getOwnerToken()));
+  if(!res.ok)throw new Error('load '+res.status);
+  const payload=await res.json();
+  const deletedIds=new Set([...pendingDeletes(),...deletedTripIds]);
+  const serverTrips=(Array.isArray(payload.trips)?payload.trips:[])
+   .map(row=>normalizeLoadedTrip(row&&row.data,row&&row.id))
+   .filter(t=>t&&!deletedIds.has(t.id));
+  const serverById=new Map(serverTrips.map(t=>[t.id,t]));
+  const merged=[];
+  const seen=new Set();
+  // 로컬에서 방금 만든/고친 여행이 서버 응답보다 최신일 수 있어 로컬 dirty를 우선한다.
+  myTrips.forEach(local=>{
+   const server=serverById.get(local.id);
+   if(server&&!dirtyTripIds.has(local.id)){
+    merged.push(server);
+    lastSavedSnapshots.set(server.id,tripSnapshot(server));
+    lastSeenSnapshots.set(server.id,tripSnapshot(server));
+    dirtyTripIds.delete(server.id);
+   }else{
+    merged.push(local);
+    if(server)lastSavedSnapshots.set(local.id,tripSnapshot(server));
+   }
+   seen.add(local.id);
+  });
+  serverTrips.forEach(server=>{
+   if(seen.has(server.id))return;
+   merged.push(server);
+   lastSavedSnapshots.set(server.id,tripSnapshot(server));
+   lastSeenSnapshots.set(server.id,tripSnapshot(server));
+  });
+  const activeId=activeTrip&&activeTrip.id;
+  myTrips=merged;syncDisplayedTrips();
+  if(activeId&&myTrips.some(t=>t.id===activeId)){
+   activeTrip=myTrips.find(t=>t.id===activeId);daysData=activeTrip.days;
+   current=Math.min(current,Math.max(0,daysData.length-1));
+  }else if(myTrips.length&&!userOpenedTrip){
+   activeTrip=myTrips[0];daysData=activeTrip.days;current=0;
+  }
+  writeTripsBackup();renderTripList();updatePlannerHeader();
+  if(document.querySelector('#screen-planner').classList.contains('active'))render();
+  retryPendingDeletes();
+  if(dirtyTripIds.size){
+   setSaveStatus('저장 중…');
+   [...dirtyTripIds].forEach(id=>{
+    clearTimeout(saveTimers.get(id));
+    saveTimers.set(id,setTimeout(()=>saveTripToServer(id),800));
+   });
+  }else if(myTrips.length)setSaveStatus('저장됨');
+ }catch(e){
+  console.warn('[routepang] 여행 목록 서버 조회 실패 — 로컬 백업 사용',e);
+  if(myTrips.length){
+   setSaveStatus('이 기기에 저장됨 · 연결되면 다시 저장해요');
+   [...dirtyTripIds].forEach(id=>{
+    clearTimeout(saveTimers.get(id));
+    saveTimers.set(id,setTimeout(()=>saveTripToServer(id),800));
+   });
+  }
+ }
+}
+async function deleteTrip(id,event){
+ if(event){event.preventDefault();event.stopPropagation();}
+ const trip=myTrips.find(t=>t.id===id);
+ if(!trip)return;
+ if(!confirm('“'+tripDisplayTitle(trip)+'” 여행을 삭제할까요?'))return;
+ deletedTripIds.add(id);
+ clearTimeout(saveTimers.get(id));saveTimers.delete(id);
+ dirtyTripIds.delete(id);lastSeenSnapshots.delete(id);lastSavedSnapshots.delete(id);
+ myTrips=myTrips.filter(t=>t.id!==id);syncDisplayedTrips();
+ writeTripsBackup();
+ if(activeTrip&&activeTrip.id===id){
+  activeTrip=trips[0];daysData=activeTrip.days;current=0;mapFitPending=true;mapOverview=false;
+  updatePlannerHeader();
+  if(document.querySelector('#screen-planner').classList.contains('active'))render();
+ }
+ renderTripList();
+ setSaveStatus('저장 중…');
+ try{
+  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(id)+'?owner='+encodeURIComponent(getOwnerToken()),{method:'DELETE'});
+  if(!res.ok&&res.status!==404)throw new Error('delete '+res.status);
+  setPendingDeletes(pendingDeletes().filter(x=>x!==id));
+  setSaveStatus(myTrips.length?'저장됨':'');
+ }catch(e){
+  console.warn('[routepang] 여행 서버 삭제 실패 — 재시도 예약',e);
+  setPendingDeletes([...pendingDeletes(),id]);
+  setSaveStatus('이 기기에서는 삭제됐어요 · 연결되면 서버에서도 지워요');
+ }
+}
+window.addEventListener('online',()=>{
+ retryPendingDeletes();
+ [...dirtyTripIds].forEach(id=>saveTripToServer(id));
+});
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden'){
+  writeTripsBackup();
+  [...dirtyTripIds].forEach(id=>saveTripToServer(id,{keepalive:true}));
+ }
+});
+loadLocalTrips();
+
 async function initGoogleMaps(){
  try{
   const res=await fetch(API_BASE+'/api/config');
@@ -1227,6 +1522,7 @@ function render(options={}){
  if(mapsReady&&gmap){renderMap(options);}
  else if(pins&&d.places.length){pins.style.display='';const lats=d.places.map(p=>p.lat),lngs=d.places.map(p=>p.lng);const la0=Math.min(...lats),la1=Math.max(...lats),ln0=Math.min(...lngs),ln1=Math.max(...lngs);pins.innerHTML=d.places.map((p,i)=>{const x=ln1>ln0?12+76*(p.lng-ln0)/(ln1-ln0):50;const y=la1>la0?82-64*(p.lat-la0)/(la1-la0):50;return `<div class="map-pin" style="left:${x}%;top:${y}%">${i+1}</div>`}).join('')}
  else if(pins){pins.innerHTML='';}
+ schedulePersistActiveTrip();
 }
 function selectDay(i){current=i;mapOverview=false;mapFitPending=true;closePoiCard();applyLocationBias();render()}
 
@@ -1340,6 +1636,7 @@ document.querySelector('#searchBtn').onclick=()=>{const el=document.querySelecto
 document.querySelector('#aiBtn').onclick=()=>openAiModal();
 updatePlannerHeader();renderTripList();render();
 initGoogleMaps();
+loadTripsFromServer();
 let __resizeTimer=null;window.addEventListener('resize',()=>{clearTimeout(__resizeTimer);__resizeTimer=setTimeout(()=>{if(mapsReady&&gmap&&document.querySelector('#screen-planner').classList.contains('active')){google.maps.event.trigger(gmap,'resize');renderMap();}},200)});
 
 const regionCities={'유럽':['바르셀로나','파리','로마','프라하','런던','리스본'],'동남아':['방콕','다낭','발리','싱가포르','호치민','치앙마이'],'일본':['도쿄','오사카','후쿠오카','교토','삿포로','오키나와'],'호주':['시드니','멜버른','브리즈번','퍼스','골드코스트','케언스']};
@@ -1438,9 +1735,9 @@ function createTrip(){
   days.push({label:(i+1)+'일차',date:`${d.getMonth()+1}월 ${d.getDate()}일`,dateISO:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),cityIndex:cityIndexByDay[i]||0,transfer:{},places:[]});
  }
  const first=cities[0];
- const trip={id:'trip-'+Date.now(),city:first.name,cities,region:first.country||first.region||'',country:first.country||'',center:first.center||CITY_CENTERS[first.name]||null,group,start,end,badge:'새 여행',photoClass:'generic',days};
+ const trip={id:'trip-'+(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(16).slice(2)),city:first.name,cities,region:first.country||first.region||'',country:first.country||'',center:first.center||CITY_CENTERS[first.name]||null,group,start,end,badge:'새 여행',photoClass:'generic',days};
  ensureTripCities(trip);
- trips.unshift(trip);
+ myTrips.unshift(trip);syncDisplayedTrips();
  renderTripList();
  openTrip(trip.id);
 }
