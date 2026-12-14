@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-50';
+window.__RP_BUILD='2026-12-14-51';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -3206,6 +3206,7 @@ async function runAiFillDay(){
     pace:selectedPace,
     mustVisit:mustVisitText,
     avoid:(document.querySelector('#aiAvoid').value||'').trim(),
+    extraRequest:(document.querySelector('#aiExtraRequest')?.value||'').trim(),
     existingPlaces:day.places.map(p=>p.name)
    })
   });
@@ -3481,6 +3482,7 @@ function showScreen(name){
 <div class="field-label">일정 속도</div><div class="city-grid" id="aiPaceGrid"></div>
 <div class="field-label">꼭 가고 싶은 곳</div><input class="text-input" id="aiMustVisit" placeholder="예: 사그라다 파밀리아, 꿀대구 맛집">
 <div class="field-label">피하고 싶은 것</div><input class="text-input" id="aiAvoid" placeholder="예: 해산물, 너무 이른 아침 일정">
+<div class="field-label">추가적인 요청사항이 있으시다면 말씀해주세요</div><textarea class="text-input" id="aiExtraRequest" rows="3" maxlength="500" placeholder="예: 부모님과 함께라 많이 걷지 않게, 야경을 꼭 보고 싶어요" style="resize:vertical;min-height:72px"></textarea>
 <div class="ai-status" id="aiStatus" aria-live="polite"></div>
 <button class="primary create-submit" id="aiFillDayBtn" style="margin-top:10px" onclick="runAiFillDay()">AI 1일치 무료 체험으로 채우기</button>
 <button class="soft create-submit" id="aiFillAllBtn" style="margin-top:9px" onclick="aiFillAllComingSoon()">전체 일정 AI 채우기</button>
