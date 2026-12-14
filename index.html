@@ -1090,7 +1090,7 @@ async function handlePay() {
 
   try {
     // 서버에 주문 사전 등록
-    const res = await fetch('https://planpang-server-production.up.railway.app/api/order/create', {
+    const res = await fetch('https://planpang-server-production-9341132d.up.railway.app/api/order/create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dest, style, group, days, startDate, endDate, memo, email })
@@ -1116,8 +1116,8 @@ async function handlePay() {
       orderName: `플랜팡 여행일정 (${dest} ${days}일)`,
       customerName: group,
       customerEmail: email,
-      successUrl: 'https://planpang-server-production.up.railway.app/api/payment/success',
-      failUrl: 'https://planpang-server-production.up.railway.app/api/payment/fail',
+      successUrl: 'https://planpang-server-production-9341132d.up.railway.app/api/payment/success',
+      failUrl: 'https://planpang-server-production-9341132d.up.railway.app/api/payment/fail',
     });
 
   } catch (err) {
