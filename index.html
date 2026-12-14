@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-33';
+window.__RP_BUILD='2026-12-14-34';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -454,11 +454,15 @@ window.__RP_BUILD='2026-12-14-33';
 // 뒤로가기를 눌렀을 때 빈 단계가 남지 않게 한다. 그때 발생하는 popstate는
 // rpHistSuppress로 무시한다. 로그인 리다이렉트는 전체 페이지 이동이라
 // 스택이 새로 시작되고, #login_token 해시 정리는 replaceState라 충돌 없다.
-let rpHistStack=[];      // 열린 레이어 순서: 'planner'|'poi'|'search'|'modal:<id>'
+let rpHistStack=[];      // 열린 레이어 순서: 'planner'|'poi'|'search'|'modal:<id>'|'menu:planner'|'menu:place'|'ac:<key>'
+// 확정 규칙(디폴트): 모든 창·메뉴·카드는 바깥 클릭과 왼쪽 스와이프/뒤로가기로 닫힌다.
+// 새 팝업/메뉴를 만들 때도 열 때 rpHistPush, 닫을 때 rpHistClose를 붙이는 것이 기본이다.
+let rpHistOpenedAt={};   // 레이어가 열린 시각 (여는 클릭이 바깥 클릭으로 오인돼 바로 닫히는 것 방지)
 let rpHistSuppress=0;    // 수동 닫기로 소비한 항목의 popstate 무시 횟수
 let rpHistPopping=false; // popstate로 닫는 중 (항목 소비를 다시 하지 않는다)
 let rpSwipeFiredAt=0;    // 가장자리 제스처가 방금 닫았는지 (중복 popstate 방지)
 function rpHistPush(layer){
+ rpHistOpenedAt[layer]=Date.now();
  const i=rpHistStack.indexOf(layer);
  if(i>=0){ // 이미 열려 있으면 다시 쌓지 않고 맨 위로만 올린다 (카드 재렌더 등)
   rpHistStack.splice(i,1);rpHistStack.push(layer);return;
@@ -469,7 +473,7 @@ function rpHistPush(layer){
 function rpHistClose(layer){
  const i=rpHistStack.indexOf(layer);
  if(i<0)return;
- rpHistStack.splice(i,1);
+ rpHistStack.splice(i,1);delete rpHistOpenedAt[layer];
  if(rpHistPopping)return; // popstate가 이미 항목을 소비했다
  rpHistSuppress++;
  try{history.back();}catch(e){rpHistSuppress--;}
@@ -477,6 +481,9 @@ function rpHistClose(layer){
 function rpCloseLayer(layer){
  if(layer==='poi'){closePoiCard();return;}
  if(layer==='search'){closeSearchResults();return;}
+ if(layer==='menu:planner'){closePlannerMenu();return;}
+ if(layer==='menu:place'){closePlaceMenus();return;}
+ if(layer.startsWith('ac:')){closeAutocomplete(layer.slice(3));return;}
  if(layer==='planner'){showScreen('home');return;}
  if(layer.startsWith('modal:')){
   const id=layer.slice(6);
@@ -1613,12 +1620,16 @@ function attachCustomAutocomplete(opts){
   key:opts.key,input,dropdown,
   composing:false,timer:null,seq:0,predictions:[],pendingRender:null,
   sessionToken:null,sessionStartedAt:0,blurTimer:null,
-  hideDropdown(){dropdown.hidden=true;},
+  hideDropdown(){dropdown.hidden=true;rpHistClose('ac:'+opts.key);},
+  showDropdown(){
+   Object.values(autocompleteControllers).forEach(c=>{if(c!==ctrl)c.hideDropdown();});
+   dropdown.hidden=false;rpHistPush('ac:'+opts.key);
+  },
   refresh(){if(mapsReady&&input.value.trim()&&!ctrl.composing&&!imeComposing)scheduleFetch();},
   clear(){
    clearTimeout(ctrl.timer);ctrl.seq++;ctrl.predictions=[];ctrl.pendingRender=null;
    ctrl.sessionToken=null;ctrl.sessionStartedAt=0;
-   input.value='';dropdown.hidden=true;dropdown.innerHTML='';
+   input.value='';ctrl.hideDropdown();dropdown.innerHTML='';
   }
  };
  autocompleteControllers[opts.key]=ctrl;
@@ -1639,7 +1650,7 @@ function attachCustomAutocomplete(opts){
     btn.addEventListener('click',()=>selectPrediction(Number(btn.dataset.acIndex)));
    });
   }
-  dropdown.hidden=false;
+  ctrl.showDropdown();
  }
  async function fetchSuggestions(query){
   const mySeq=++ctrl.seq;
@@ -1676,7 +1687,7 @@ function attachCustomAutocomplete(opts){
    console.warn('[routepang] 자동완성 조회 실패',e);
    if(!ctrl.composing&&!imeComposing){
     dropdown.innerHTML='<div class="ac-note">자동완성을 불러오지 못했어요. 검색 버튼으로 찾을 수 있어요.</div>';
-    dropdown.hidden=false;
+    ctrl.showDropdown();
    }
   }
  }
@@ -1685,7 +1696,7 @@ function attachCustomAutocomplete(opts){
   if(ctrl.composing||imeComposing)return; // 조합 중에는 요청하지 않는다
   const query=input.value.trim();
   if(!query){
-   ctrl.seq++;ctrl.predictions=[];dropdown.hidden=true;
+   ctrl.seq++;ctrl.predictions=[];ctrl.hideDropdown();
    if(opts.onInput)opts.onInput();
    return;
   }
@@ -1698,7 +1709,7 @@ function attachCustomAutocomplete(opts){
  async function selectPrediction(i){
   const pred=ctrl.predictions[i];
   if(!pred)return;
-  dropdown.hidden=true;
+  ctrl.hideDropdown();
   try{
    await opts.onSelect(pred);
   }catch(e){
@@ -1730,18 +1741,25 @@ function attachCustomAutocomplete(opts){
  });
  input.addEventListener('keydown',e=>{
   if(e.key!=='Enter'||e.isComposing||ctrl.composing||imeComposing)return;
-  if(opts.onEnter){e.preventDefault();dropdown.hidden=true;opts.onEnter();}
+  if(opts.onEnter){e.preventDefault();ctrl.hideDropdown();opts.onEnter();}
  });
  input.addEventListener('focus',()=>{
   clearTimeout(ctrl.blurTimer);
-  if(input.value.trim()&&ctrl.predictions.length&&!ctrl.composing)dropdown.hidden=false;
+  if(input.value.trim()&&ctrl.predictions.length&&!ctrl.composing)ctrl.showDropdown();
  });
  input.addEventListener('blur',()=>{
   // 드롭다운 클릭이 먼저 처리되도록 잠깐 기다렸다 닫는다.
   clearTimeout(ctrl.blurTimer);
-  ctrl.blurTimer=setTimeout(()=>{dropdown.hidden=true;},220);
+  ctrl.blurTimer=setTimeout(()=>{ctrl.hideDropdown();},220);
  });
  return ctrl;
+}
+function closeAutocomplete(key){
+ const ctrl=autocompleteControllers[key];
+ if(ctrl)ctrl.hideDropdown();else rpHistClose('ac:'+key);
+}
+function closeAllAutocomplete(){
+ Object.values(autocompleteControllers).forEach(c=>c.hideDropdown());
 }
 function attachAutocomplete(){
  const input=document.querySelector('#searchInput');
@@ -2349,12 +2367,13 @@ function refreshTravelTimes(){
  render();
 }
 function render(options={}){
+ closePlaceMenus(); // 타임라인을 다시 그리면 열린 장소 메뉴 DOM이 사라지므로 히스토리 항목부터 소비
  ensureTripCities(activeTrip);
  renderDays(); const d=daysData[current];const city=dayCity(activeTrip,current);
  updatePlannerHeader();
  document.querySelector('#dayTitle').textContent=d.label+' · '+city.name+' 동선';
  document.querySelector('#routeMeta').textContent=d.places.length?d.places.length+'곳 · 지도에서 확인 중':'아직 장소가 없어요';
- const placeCardHtml=(p,i)=>`<article class="place"><div class="num">${i+1}</div><a class="place-main" href="${esc(googlePlaceUrl(p))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기"><h3>${esc(p.name)}</h3><div class="meta">${esc(p.meta)}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}<span class="tag ${p.cls}">${esc(p.tag)}</span></a><div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button></div><div class="place-menu" role="menu" hidden><button type="button" role="menuitem" onclick="movePlace(${i},-1)">위로 이동</button><button type="button" role="menuitem" onclick="movePlace(${i},1)">아래로 이동</button><button type="button" role="menuitem" class="danger" onclick="removePlace(${i})">삭제</button></div></article>`;
+ const placeCardHtml=(p,i)=>`<article class="place"><div class="num">${i+1}</div><a class="place-main" href="${esc(googlePlaceUrl(p))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기"><h3>${esc(p.name)}</h3><div class="meta">${esc(p.meta)}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}<span class="tag ${p.cls}">${esc(p.tag)}</span></a><div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button></div><div class="place-menu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},-1)">위로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},1)">아래로 이동</button><button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();removePlace(${i})">삭제</button></div></article>`;
  const placesHtml=d.places.length?d.places.map((p,i)=>`<div class="place-drag-wrap" data-drag-item>${placeCardHtml(p,i)}${i<d.places.length-1?travelLineHtml(d,p,d.places[i+1],i):''}</div>`).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색해서 추가해보세요.<br>추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
  document.querySelector('#timeline').innerHTML=transferCardHtml()+placesHtml;
  // 이동 카드(도시 간)는 드래그 대상이 아니고 항상 맨 위에 고정된다.
@@ -2465,22 +2484,51 @@ function reorderPlace(from,to){
 }
 function movePlace(i,dir){reorderPlace(i,i+dir)}
 function removePlace(i){daysData[current].places.splice(i,1);render();renderTripList()}
+function closePlaceMenus(){
+ document.querySelectorAll('.place-menu').forEach(m=>m.hidden=true);
+ rpHistClose('menu:place');
+}
+function closePlannerMenu(){
+ const menu=document.querySelector('#plannerMenu');if(menu)menu.hidden=true;
+ rpHistClose('menu:planner');
+}
 function togglePlaceMenu(event){
  event.stopPropagation();
  const article=event.currentTarget.closest('.place');
  const menu=article?article.querySelector('.place-menu'):null;
- document.querySelectorAll('.place-menu').forEach(m=>{if(m!==menu)m.hidden=true;});
- if(menu)menu.hidden=!menu.hidden;
+ const wasOpen=!!(menu&&!menu.hidden);
+ closePlannerMenu();closeAllAutocomplete();closePlaceMenus();
+ if(menu&&!wasOpen){menu.hidden=false;rpHistPush('menu:place');}
 }
 function togglePlannerMenu(event){
  event.stopPropagation();
  const menu=document.querySelector('#plannerMenu');
- if(menu)menu.hidden=!menu.hidden;
+ const wasOpen=!!(menu&&!menu.hidden);
+ closePlaceMenus();closeAllAutocomplete();closePlannerMenu();
+ if(menu&&!wasOpen){menu.hidden=false;rpHistPush('menu:planner');}
 }
-function closePlannerMenu(){const menu=document.querySelector('#plannerMenu');if(menu)menu.hidden=true;}
+// 바깥 클릭 닫기 (디폴트 규칙): 가장 위에 열린 레이어 하나만, 그 바깥을 눌렀을 때 닫는다.
+// 여는 클릭 자체는 rpHistOpenedAt 가드로 제외하고, 지도 클릭은 지도 리스너가 처리한다.
 document.addEventListener('click',e=>{
- if(!e.target.closest||!e.target.closest('.planner-tools'))closePlannerMenu();
- if(!e.target.closest||!e.target.closest('.place'))document.querySelectorAll('.place-menu').forEach(m=>m.hidden=true);
+ const layer=rpHistStack[rpHistStack.length-1];
+ if(!layer||layer==='planner')return;
+ if(Date.now()-(rpHistOpenedAt[layer]||0)<100)return;
+ const t=e.target;
+ if(!t||!t.closest)return;
+ if(layer.startsWith('modal:')){
+  if(t.id===layer.slice(6))rpCloseLayer(layer); // 배경(바깥) 클릭만 닫는다
+  return;
+ }
+ let inside=false;
+ if(layer==='poi')inside=!!t.closest('#poiCard,#placeSearch,.cat-bar,#map');
+ else if(layer==='search')inside=!!t.closest('#searchResults,#placeSearch,.cat-bar,#map');
+ else if(layer==='menu:planner')inside=!!t.closest('#plannerMenu,.planner-menu-btn');
+ else if(layer==='menu:place')inside=!!t.closest('.place-menu,.place-menu-btn');
+ else if(layer.startsWith('ac:')){
+  const ctrl=autocompleteControllers[layer.slice(3)];
+  inside=!!(ctrl&&ctrl.input.closest('.search')&&t.closest('.search')===ctrl.input.closest('.search'));
+ }
+ if(!inside)rpCloseLayer(layer);
 });
 function goMyLocation(){
  if(!navigator.geolocation||!mapsReady||!gmap)return;
@@ -2826,22 +2874,14 @@ async function runAiFillDay(){
  const EDGE=32,THRESHOLD=48;
  let swipe=null,lastFiredAt=0;
  function closeTopmost(){
-  const poi=document.querySelector('#poiCard');
-  if(poi&&!poi.hidden){closePoiCard();return true;}
-  const results=document.querySelector('#searchResults');
-  if(results&&!results.hidden){closeSearchResults();return true;}
-  const modal=document.querySelector('.modal-backdrop.active');
-  if(modal){
-   const closers={aiModal:closeAiModal,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,deleteTripModal:closeDeleteTripModal};
-   const close=closers[modal.id];
-   if(close)close();else modal.classList.remove('active');
-   return true; // AI 실행 중처럼 닫히지 않은 경우에도 뒤 화면으로 넘어가지 않는다
-  }
+  // 히스토리 스택 맨 위 레이어부터 닫는다 (메뉴·자동완성·카드·목록·모달 공통 규칙).
+  const layer=rpHistStack[rpHistStack.length-1];
+  if(layer){rpCloseLayer(layer);return true;} // AI 실행 중처럼 닫히지 않은 경우에도 뒤 화면으로 넘어가지 않는다
   if(document.querySelector('#screen-planner.active')){showScreen('home');return true;}
   return false;
  }
  function isExcluded(target){
-  return !!(target&&target.closest&&target.closest('[data-drag-handle],#sheetHandle,.seg-boundary,.days,.cat-bar,input,textarea,select,.ac-dropdown'));
+  return !!(target&&target.closest&&target.closest('[data-drag-handle],#sheetHandle,.seg-boundary,.days,.cat-bar'));
  }
  function startSwipe(source,id,x,y,target){
   const device=document.querySelector('.device');
@@ -2918,7 +2958,7 @@ function showScreen(name){
 }
 </script>
 
-<div class="modal-backdrop" id="aiModal"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>AI에게 맡기기 전에</h2><p>취향을 알려주면 동선과 맛집을 더 잘 맞춰드릴게요. AI 1일치 무료 체험부터 볼 수 있어요.</p></div><button class="icon" onclick="closeAiModal()">×</button></div>
+<div class="modal-backdrop" id="aiModal" onclick="if(event.target===this)closeAiModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>AI에게 맡기기 전에</h2><p>취향을 알려주면 동선과 맛집을 더 잘 맞춰드릴게요. AI 1일치 무료 체험부터 볼 수 있어요.</p></div><button class="icon" onclick="closeAiModal()">×</button></div>
 <div class="field-label">여행 스타일</div><div class="city-grid" id="aiStyleGrid"></div>
 <div class="field-label">일정 속도</div><div class="city-grid" id="aiPaceGrid"></div>
 <div class="field-label">꼭 가고 싶은 곳</div><input class="text-input" id="aiMustVisit" placeholder="예: 사그라다 파밀리아, 꿀대구 맛집">
@@ -2928,22 +2968,22 @@ function showScreen(name){
 <button class="soft create-submit" id="aiFillAllBtn" style="margin-top:9px" onclick="aiFillAllComingSoon()">전체 일정 AI 채우기</button>
 </div></div>
 
-<div class="modal-backdrop" id="calendarModal"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="calendarTitle">날짜 선택</h2><p id="calendarHint">날짜를 선택해주세요.</p></div><button class="icon" onclick="closeCalendar()">×</button></div>
+<div class="modal-backdrop" id="calendarModal" onclick="if(event.target===this)closeCalendar()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="calendarTitle">날짜 선택</h2><p id="calendarHint">날짜를 선택해주세요.</p></div><button class="icon" onclick="closeCalendar()">×</button></div>
 <div class="calendar-head"><b id="calendarMonth"></b><div class="calendar-nav"><button class="icon" onclick="moveMonth(-1)">‹</button><button class="icon" onclick="moveMonth(1)">›</button></div></div>
 <div class="weekdays"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div><div class="calendar-grid" id="calendarGrid"></div>
 <button class="primary create-submit" style="margin-top:20px" onclick="closeCalendar()">선택 완료</button></div></div>
 
-<div class="modal-backdrop" id="dayCityModal"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="dayCityTitle">날짜 도시 선택</h2><p id="dayCityHint"></p></div><button class="icon" onclick="closeDayCityModal()">×</button></div>
+<div class="modal-backdrop" id="dayCityModal" onclick="if(event.target===this)closeDayCityModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="dayCityTitle">날짜 도시 선택</h2><p id="dayCityHint"></p></div><button class="icon" onclick="closeDayCityModal()">×</button></div>
 <div id="dayCityOptions"></div>
 <button class="soft create-submit" style="margin-top:14px" type="button" onclick="openAddCityModal(editingDayIndex)">+ 새 도시 추가해서 이 날짜에 적용</button>
 </div></div>
 
-<div class="modal-backdrop" id="addCityModal"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>도시 추가</h2><p>여행에 도시를 추가하면 날짜별로 배정할 수 있어요.</p></div><button class="icon" onclick="closeAddCityModal()">×</button></div>
+<div class="modal-backdrop" id="addCityModal" onclick="if(event.target===this)closeAddCityModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>도시 추가</h2><p>여행에 도시를 추가하면 날짜별로 배정할 수 있어요.</p></div><button class="icon" onclick="closeAddCityModal()">×</button></div>
 <div class="search" id="plannerCitySearchWrap" style="margin:0 0 12px"><input id="plannerCitySearch" placeholder="전 세계 도시 검색 (예: 프라하, 리옹)" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
 <div class="field-label">현재 여행 도시</div><div class="create-hint">≡를 끌어서 이동 순서를 바꾸면 날짜 배정도 새 순서대로 다시 나뉘어요. 넣어둔 장소는 그대로 남아요.</div><div id="plannerCurrentCities"></div><div class="field-label">인기 도시</div><div class="city-grid" id="plannerCityChips"></div>
 </div></div>
 
-<div class="modal-backdrop" id="transferModal"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="transferTitle">도시 이동</h2><p>아는 만큼만 적어두면 돼요. 전부 선택 입력이에요.</p></div><button class="icon" onclick="closeTransferModal()">×</button></div>
+<div class="modal-backdrop" id="transferModal" onclick="if(event.target===this)closeTransferModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="transferTitle">도시 이동</h2><p>아는 만큼만 적어두면 돼요. 전부 선택 입력이에요.</p></div><button class="icon" onclick="closeTransferModal()">×</button></div>
 <div class="form-grid">
  <div class="form-field"><label>이동 수단</label><select id="transferMode"><option>기차</option><option>버스</option><option>비행기</option><option>렌트카</option><option>페리</option><option>기타</option></select></div>
  <div class="form-field"><label>편명 (선택)</label><input id="transferCode" placeholder="예: TGV 6210"></div>
