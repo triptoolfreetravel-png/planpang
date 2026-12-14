@@ -83,6 +83,26 @@
   .search{position:relative;z-index:900;align-items:stretch}
   .search gmp-place-autocomplete{flex:1;min-width:0;width:100%;color-scheme:light;color:var(--ink);border:1px solid var(--line);border-radius:14px;background-color:#fbfcfe;overflow:visible}
   .search gmp-place-autocomplete:focus-within{border-color:var(--blue);background:#fff}
+
+  /* 384px 폰 프레임: 헤더 한 줄 고정 */
+  header{flex-wrap:nowrap;white-space:nowrap}
+  header>*{flex-shrink:0}
+  .app header{gap:6px;padding:42px 10px 10px}
+  .app header .back-btn{padding:7px 8px;font-size:13px;white-space:nowrap}
+  .app header .logo{font-size:17px;gap:6px;white-space:nowrap}
+  .app header .logo-mark{width:26px;height:26px;border-radius:9px;font-size:15px}
+  .app header .ghost,.app header .primary{padding:8px 9px;font-size:13px;white-space:nowrap}
+  .app header .spacer{flex:1;min-width:2px}
+  /* 이동 배지를 지도 버튼 아래 줄로 분리해 겹침 방지 */
+  .map-actions{top:12px;right:12px;gap:6px;white-space:nowrap}
+  .map-actions button{padding:8px 10px;font-size:13px;white-space:nowrap}
+  .route-summary{top:60px;left:12px;bottom:auto;gap:6px;white-space:nowrap}
+  .route-summary .pill{padding:7px 10px;font-size:12px;white-space:nowrap}
+  /* 검색 포커스 시 시트 확장: 드롭다운이 프레임 안에 다 보이게 */
+  aside{transition:max-height .25s ease}
+  aside.searching{max-height:92%;z-index:950}
+  aside.searching .hero{display:none}
+  aside.searching .search{margin-top:4px}
 </style>
 </head>
 <body>
@@ -111,7 +131,7 @@
     <div class="trip-title-wrap"><div class="trip-title">바르셀로나 3일</div><div class="trip-sub">유럽 · 친구들과 · 12월 14일–16일</div></div>
     <div class="spacer"></div>
     <button class="ghost">공유</button>
-    <button class="primary" onclick="openAiModal()">AI로 채우기</button>
+    <button class="primary" onclick="openAiModal()">AI 채우기</button>
   </header>
   <main>
     <aside>
@@ -246,6 +266,7 @@ async function attachAutocomplete(){
   try{el.placeholder='장소, 맛집, 관광지 검색';}catch(e){}
   autocomplete=el;
   if(oldInput)oldInput.replaceWith(el);else wrap.prepend(el);
+  el.addEventListener('gmp-select',()=>setTimeout(()=>document.querySelector('#screen-planner aside').classList.remove('searching'),350));
   el.addEventListener('gmp-select',async({placePrediction})=>{
    try{
     const place=placePrediction.toPlace();
@@ -279,6 +300,15 @@ function render(){
 function selectDay(i){current=i;render()}
 function movePlace(i,dir){const a=daysData[current].places;const j=i+dir;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];render()}
 function removePlace(i){daysData[current].places.splice(i,1);render()}
+
+const plannerAside=document.querySelector('#screen-planner aside');
+const placeSearchEl=document.querySelector('#placeSearch');
+let searchBlurTimer=null;
+function openSearchSheet(){clearTimeout(searchBlurTimer);plannerAside.classList.add('searching');plannerAside.scrollTop=0}
+function closeSearchSheet(){searchBlurTimer=setTimeout(()=>plannerAside.classList.remove('searching'),300)}
+placeSearchEl.addEventListener('focusin',openSearchSheet);
+placeSearchEl.addEventListener('click',openSearchSheet);
+placeSearchEl.addEventListener('focusout',closeSearchSheet);
 document.querySelector('#searchBtn').onclick=()=>{const el=document.querySelector('#placeAutocomplete')||document.querySelector('#searchInput');if(el)el.focus();if(mapsReady)console.info('[routepang] 검색 결과 목록에서 장소를 선택하면 일정에 추가돼요');};
 document.querySelector('#aiBtn').onclick=()=>openAiModal();
 render();
@@ -336,8 +366,8 @@ function showScreen(name){document.querySelectorAll('.screen').forEach(el=>el.cl
 <div class="field-label">일정 속도</div><div class="city-grid" id="aiPaceGrid"></div>
 <div class="field-label">꼭 가고 싶은 곳</div><input class="text-input" placeholder="예: 사그라다 파밀리아, 꿀대구 맛집">
 <div class="field-label">피하고 싶은 것</div><input class="text-input" placeholder="예: 해산물, 너무 이른 아침 일정">
-<button class="primary create-submit" style="margin-top:22px" onclick="closeAiModal()">무료 1일치 AI로 채우기</button>
-<button class="soft create-submit" style="margin-top:9px" onclick="closeAiModal()">전체 일정 AI로 채우기</button>
+<button class="primary create-submit" style="margin-top:22px" onclick="closeAiModal()">무료 1일치 AI 채우기</button>
+<button class="soft create-submit" style="margin-top:9px" onclick="closeAiModal()">전체 일정 AI 채우기</button>
 </div></div>
 
 <div class="modal-backdrop" id="calendarModal"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="calendarTitle">날짜 선택</h2><p id="calendarHint">날짜를 선택해주세요.</p></div><button class="icon" onclick="closeCalendar()">×</button></div>
