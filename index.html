@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-30';
+window.__RP_BUILD='2026-12-14-31';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -2691,12 +2691,13 @@ async function runAiFillDay(){
 }
 
 // ── 왼쪽 가장자리 스와이프 뒤로가기 (아이폰/갤럭시 제스처 습관) ──
-// 가장자리 24px 안에서 시작해 가로로 충분히 밀 때만 인정해
+// 가장자리 32px 안에서 시작해 가로로 충분히 밀 때만 인정해
 // 지도 패닝·시트 드래그·순서 드래그·날짜 칩 가로 스크롤과 충돌을 줄인다.
+// 모달은 .device 밖에 있으므로 document 캡처 단계에서 듣고,
+// 모바일 브라우저가 스크롤로 가져가 Pointer Events가 취소되는 경우에 대비해
+// touchstart/touchmove/touchend도 함께 처리한다.
 (function(){
- const device=document.querySelector('.device');
- if(!device)return;
- const EDGE=24,THRESHOLD=64;
+ const EDGE=32,THRESHOLD=48;
  let swipe=null,lastFiredAt=0;
  function closeTopmost(){
   const poi=document.querySelector('#poiCard');
@@ -2713,30 +2714,65 @@ async function runAiFillDay(){
   if(document.querySelector('#screen-planner.active')){showScreen('home');return true;}
   return false;
  }
- device.addEventListener('pointerdown',e=>{
-  if(!e.isPrimary){swipe=null;return;}
-  if(e.pointerType==='mouse'&&e.button!==0)return;
-  const rect=device.getBoundingClientRect();
-  if(e.clientX-rect.left>EDGE)return;
-  // 전용 드래그 핸들·입력 요소·가로 스크롤 영역에서 시작한 터치는 그 동작에 양보한다.
-  if(e.target.closest&&e.target.closest('[data-drag-handle],#sheetHandle,.seg-boundary,.days,.cat-bar,input,textarea,select,.ac-dropdown'))return;
-  swipe={id:e.pointerId,startX:e.clientX,startY:e.clientY,fired:false};
- },true);
- device.addEventListener('pointermove',e=>{
-  if(!swipe||e.pointerId!==swipe.id||swipe.fired)return;
-  const dx=e.clientX-swipe.startX,dy=e.clientY-swipe.startY;
-  if(Math.abs(dy)>24&&Math.abs(dy)>=dx){swipe=null;return;} // 세로 움직임이 크면 스크롤/시트 동작으로 본다
-  if(dx>=THRESHOLD&&dx>Math.abs(dy)*1.6){
+ function isExcluded(target){
+  return !!(target&&target.closest&&target.closest('[data-drag-handle],#sheetHandle,.seg-boundary,.days,.cat-bar,input,textarea,select,.ac-dropdown'));
+ }
+ function startSwipe(source,id,x,y,target){
+  const device=document.querySelector('.device');
+  const left=device?device.getBoundingClientRect().left:0;
+  if(x-left>EDGE||x<left||isExcluded(target))return;
+  const now=Date.now();
+  // 같은 터치에서 pointer와 touch가 함께 들어오면 하나의 제스처로 합친다.
+  if(swipe&&now-swipe.startedAt<600&&Math.abs(x-swipe.startX)<40&&Math.abs(y-swipe.startY)<40){
+   swipe.sources.add(source);swipe.ids[source]=id;return;
+  }
+  swipe={sources:new Set([source]),ids:{[source]:id},startX:x,startY:y,startedAt:now,fired:false,claimed:false};
+ }
+ function moveSwipe(source,id,x,y,e){
+  if(!swipe||swipe.ids[source]!==id||swipe.fired)return;
+  const dx=x-swipe.startX,dy=y-swipe.startY;
+  if(!swipe.claimed&&Math.abs(dy)>24&&Math.abs(dy)>=dx){swipe=null;return;} // 세로 움직임이 크면 스크롤/시트 동작으로 본다
+  // 가로 의도가 보이면 브라우저 스크롤·기본 뒤로가기와 지도 패닝이 가져가지 않게 막는다.
+  if(dx>14&&dx>Math.abs(dy)){
+   swipe.claimed=true;
+   if(e.cancelable)e.preventDefault();
+   e.stopPropagation();
+  }
+  if(dx>=THRESHOLD&&dx>Math.abs(dy)*1.4){
    swipe.fired=true;
    lastFiredAt=Date.now();
+   if(e.cancelable)e.preventDefault();
+   e.stopPropagation();
    closeTopmost();
   }
+ }
+ function endSwipe(source,id){
+  if(!swipe||swipe.ids[source]!==id)return;
+  swipe.sources.delete(source);delete swipe.ids[source];
+  if(!swipe.sources.size)swipe=null;
+ }
+ document.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary)return;
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  startSwipe('pointer',e.pointerId,e.clientX,e.clientY,e.target);
  },true);
- const endSwipe=e=>{if(swipe&&e.pointerId===swipe.id)swipe=null;};
- device.addEventListener('pointerup',endSwipe,true);
- device.addEventListener('pointercancel',endSwipe,true);
+ document.addEventListener('pointermove',e=>moveSwipe('pointer',e.pointerId,e.clientX,e.clientY,e),true);
+ document.addEventListener('pointerup',e=>endSwipe('pointer',e.pointerId),true);
+ document.addEventListener('pointercancel',e=>endSwipe('pointer',e.pointerId),true);
+ document.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1)return;
+  const t=e.changedTouches[0];
+  startSwipe('touch',t.identifier,t.clientX,t.clientY,e.target);
+ },{capture:true,passive:true});
+ document.addEventListener('touchmove',e=>{
+  const t=[...e.changedTouches].find(t=>swipe&&swipe.ids.touch===t.identifier);
+  if(t)moveSwipe('touch',t.identifier,t.clientX,t.clientY,e);
+ },{capture:true,passive:false});
+ const endTouch=e=>{[...e.changedTouches].forEach(t=>endSwipe('touch',t.identifier));};
+ document.addEventListener('touchend',endTouch,true);
+ document.addEventListener('touchcancel',endTouch,true);
  // 제스처 직후 따라오는 클릭이 아래 버튼/링크를 누르지 않게 막는다.
- device.addEventListener('click',e=>{
+ document.addEventListener('click',e=>{
   if(Date.now()-lastFiredAt<400){e.preventDefault();e.stopPropagation();}
  },true);
 })();
