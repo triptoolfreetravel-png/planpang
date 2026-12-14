@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-4';
+window.__RP_BUILD='2026-12-14-7';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -99,6 +99,7 @@ window.__RP_BUILD='2026-12-14-4';
   .cal-day{height:42px;border:0;border-radius:13px;background:#f8fafc;font-weight:900;color:var(--ink)}.cal-day.empty{background:transparent}.cal-day.selected{background:var(--blue);color:#fff}.cal-day.in-range{background:var(--blue-soft);color:var(--blue)}.cal-day:disabled{background:#f1f5f9;color:#c3cad4;cursor:not-allowed;text-decoration:line-through}
   #mapPins{pointer-events:none}.gm-style img{max-width:none}
   .search{position:relative;z-index:900;align-items:stretch}
+  #citySearchWrap{position:relative;z-index:900}
   .search gmp-place-autocomplete{flex:1;min-width:0;width:100%;color-scheme:light;color:var(--ink);border:1px solid var(--line);border-radius:14px;background-color:#fbfcfe;overflow:visible}
   .search gmp-place-autocomplete:focus-within{border-color:var(--blue);background:#fff}
 
@@ -118,6 +119,8 @@ window.__RP_BUILD='2026-12-14-4';
   .map-actions button{padding:8px 10px;font-size:13px;white-space:nowrap}
   .route-summary{top:60px;left:12px;bottom:auto;gap:6px;white-space:nowrap}
   .route-summary .pill{padding:7px 10px;font-size:12px;white-space:nowrap}
+  /* 줌 +/- 버튼: 이동 배지 아래, 하단 시트 위쪽에 보이게 */
+  #map .gm-bundled-control{margin-top:104px!important}
   /* 검색 포커스 시 시트 확장: 드롭다운이 프레임 안에 다 보이게 */
   aside{transition:max-height .25s ease}
   aside.searching{max-height:92%;z-index:950}
@@ -125,6 +128,22 @@ window.__RP_BUILD='2026-12-14-4';
   aside.searching .search{margin-top:4px}
   .empty-state{position:relative;border:1px dashed #cbd5e1;border-radius:var(--radius);padding:22px 16px;text-align:center;color:var(--muted);line-height:1.6;background:#fbfcfe}
   .empty-state b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+  .place-rating{color:#b45309;font-size:13px;font-weight:800;margin-top:2px}
+  .poi-card{position:absolute;z-index:850;left:10px;right:10px;bottom:calc(52% + 18px);max-height:40%;overflow:auto;background:rgba(255,255,255,.98);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:14px 16px}
+  .poi-card[hidden]{display:none}
+  .poi-photo{width:100%;height:110px;object-fit:cover;border-radius:14px;margin-bottom:10px;display:block}
+  .poi-head{display:flex;align-items:flex-start;gap:10px}
+  .poi-head h3{margin:0;font-size:18px;line-height:1.25;flex:1}
+  .poi-close{flex-shrink:0}
+  .poi-rating{color:#b45309;font-weight:900;margin-top:4px;font-size:14px}
+  .poi-addr,.poi-hours{color:var(--muted);font-size:13px;line-height:1.5;margin-top:3px}
+  .poi-review{border-top:1px solid var(--line);padding:9px 0 2px;margin-top:9px}
+  .poi-review b{font-size:13px}
+  .poi-review .poi-review-meta{color:#b45309;font-size:12px;font-weight:800;margin-left:6px}
+  .poi-review p{margin:4px 0 0;color:#3f4a5a;font-size:13px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .poi-add{width:100%;margin-top:12px;padding:13px;border-radius:14px;font-size:15px}
+  .poi-add[disabled]{opacity:.55}
+  .poi-note{color:var(--muted);font-size:13px;line-height:1.5;margin-top:8px}
   .trip-photo.generic{background-image:linear-gradient(135deg,rgba(37,99,235,.55),rgba(15,157,114,.55))}
 </style>
 </head>
@@ -141,7 +160,7 @@ window.__RP_BUILD='2026-12-14-4';
 <section id="screen-create" class="screen"><div class="create">
   <button class="back-btn" onclick="showScreen('home')">‹ 내 여행</button>
   <h1>어디로 떠나세요?</h1><p class="sub">도시와 날짜만 정하면 지도에서 바로 동선을 짤 수 있어요. 나중에 언제든 바꿀 수 있습니다.</p>
-  <div class="field-label">도시</div><div class="search" style="margin:0 0 12px"><input id="citySearch" placeholder="도시 검색 (예: 바르셀로나, 오사카)" oninput="renderCreate()"></div><div class="city-grid" id="cityGrid"><button class="city active">바르셀로나</button><button class="city ">파리</button><button class="city ">로마</button><button class="city ">프라하</button><button class="city ">런던</button><button class="city ">리스본</button><button class="city ">방콕</button><button class="city ">다낭</button><button class="city ">발리</button><button class="city ">싱가포르</button><button class="city ">호치민</button><button class="city ">치앙마이</button></div>
+  <div class="field-label">도시</div><div class="search" id="citySearchWrap" style="margin:0 0 12px"><input id="citySearch" placeholder="전 세계 도시 검색 (예: 드레스덴, 오사카)" oninput="renderCreate()"></div><div class="city-grid" id="cityGrid"><button class="city active">바르셀로나</button><button class="city ">파리</button><button class="city ">로마</button><button class="city ">프라하</button><button class="city ">런던</button><button class="city ">리스본</button><button class="city ">방콕</button><button class="city ">다낭</button><button class="city ">발리</button><button class="city ">싱가포르</button><button class="city ">호치민</button><button class="city ">치앙마이</button></div>
   <div class="field-label">여행 날짜</div><div class="date-grid"><div class="date-box"><label>출발</label><button class="date-button" id="startDateBtn" onclick="openCalendar('start')">12월 14일</button><input type="hidden" id="startDate" value="2026-12-14"></div><div class="date-box"><label>도착</label><button class="date-button" id="endDateBtn" onclick="openCalendar('end')">12월 16일</button><input type="hidden" id="endDate" value="2026-12-16"></div></div>
   <div class="field-label">누구와 가세요?</div><div class="city-grid" id="groupGrid"><button class="city ">혼자</button><button class="city ">연인과</button><button class="city active">친구들과</button><button class="city ">가족과</button><button class="city ">부모님과</button><button class="city ">아이와</button></div><input class="text-input" id="groupText" placeholder="직접 입력 (예: 엄마와 둘이, 친구 4명)">
     <div class="summary" id="createSummary"><b>바르셀로나 3일 여행</b><br><span>친구들과<br>직접 짜는 동선은 전부 무료예요</span></div>
@@ -182,7 +201,8 @@ window.__RP_BUILD='2026-12-14-4';
     <section class="map-wrap">
       <div id="map"></div><div id="mapPins"></div>
       <div class="map-card"><b>오늘 동선이 한눈에 보여요</b><span>핀을 누르면 장소 정보를 보고, 일정 순서를 바꾸면 지도 선도 바로 따라 움직입니다.</span></div>
-      <div class="map-actions"><button class="ghost">내 위치</button><button class="ghost">전체 보기</button></div>
+      <div class="map-actions"><button class="ghost">내 위치</button><button class="ghost" onclick="fitAllPlaces()">전체 보기</button></div>
+      <div class="poi-card" id="poiCard" hidden></div>
       <div class="route-summary"><span class="pill">도보 중심</span><span class="pill">이동 약 1시간 20분</span></div>
     </section>
   </main>
@@ -192,7 +212,7 @@ const sampleBarcelonaDays=[
  {label:'1일차',date:'12월 14일',places:[
   {name:'사그라다 파밀리아',meta:'09:30 · 예약 권장 · 도보 18분',tag:'관광지',cls:'view',lat:41.4036,lng:2.1744},
   {name:'카사 바트요',meta:'12:00 · 그라시아 거리 산책',tag:'관광지',cls:'view',lat:41.3917,lng:2.1649},
-  {name:'Cervecería Catalana',meta:'13:30 · 타파스 점심 · 평점 4.5',tag:'맛집',cls:'food',lat:41.3925,lng:2.1618},
+  {name:'Cervecería Catalana',meta:'13:30 · 타파스 점심',tag:'맛집',cls:'food',lat:41.3925,lng:2.1618,rating:4.5},
   {name:'고딕 지구',meta:'16:00 · 골목 산책과 카페',tag:'산책',cls:'',lat:41.3825,lng:2.1760}]},
  {label:'2일차',date:'12월 15일',places:[
   {name:'구엘 공원',meta:'09:00 · 오전 입장 추천',tag:'관광지',cls:'view',lat:41.4145,lng:2.1527},
@@ -225,7 +245,10 @@ const trips=[
 let activeTrip=trips[0];
 let daysData=activeTrip.days;
 let current=0;
-function tripCenter(t){return CITY_CENTERS[t.city]||{lat:41.3874,lng:2.1686,zoom:12}}
+// 전체 동선 맞춤(fitBounds)은 여행/날짜 전환과 '전체 보기' 때만 한다.
+// 그 외 render에서는 사용자가 확대·이동한 지도 상태를 그대로 유지한다.
+let mapFitPending=true;
+function tripCenter(t){return t.center||CITY_CENTERS[t.city]||{lat:41.3874,lng:2.1686,zoom:12}}
 function fmtRange(t){
  if(!t.start||!t.end)return t.subOverride||'';
  const a=new Date(t.start+'T00:00:00'),b=new Date(t.end+'T00:00:00');
@@ -253,7 +276,7 @@ function renderTripList(){
 }
 function openTrip(id){
  const t=trips.find(x=>x.id===id)||trips[0];
- activeTrip=t;daysData=t.days;current=0;
+ activeTrip=t;daysData=t.days;current=0;mapFitPending=true;
  updatePlannerHeader();applyLocationBias();render();showScreen('planner');
 }
 function applyLocationBias(){
@@ -265,7 +288,7 @@ function applyLocationBias(){
 // ── Google Maps (실제 지도) ──────────────────────────────
 // 키는 서버 /api/config에서 받아온다. 키가 없거나 로드 실패 시 가짜 핀 화면으로 폴백.
 const API_BASE='https://planpang-server-production-9341132d.up.railway.app';
-let gmap=null,gmarkers=[],gpolyline=null,ginfo=null,mapsReady=false,autocomplete=null;
+let gmap=null,gmarkers=[],gpolyline=null,ginfo=null,mapsReady=false,autocomplete=null,cityAutocomplete=null;
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function initGoogleMaps(){
  try{
@@ -282,7 +305,7 @@ async function initGoogleMaps(){
    document.head.appendChild(sc);
   });
   mapsReady=true;
-  attachAutocomplete();
+  attachAutocomplete();attachCityAutocomplete();
   if(document.querySelector('#screen-planner').classList.contains('active'))ensureGoogleMap();
   render();
  }catch(e){console.warn('[routepang] Google Maps 초기화 실패 — 폴백 지도 사용',e);}
@@ -293,14 +316,31 @@ function ensureGoogleMap(){
   gmap=new google.maps.Map(document.querySelector('#map'),{
    center:{lat:tripCenter(activeTrip).lat,lng:tripCenter(activeTrip).lng},zoom:tripCenter(activeTrip).zoom||12,
    mapTypeControl:false,streetViewControl:false,fullscreenControl:false,
-   zoomControl:true,gestureHandling:'greedy',maxZoom:16
+   zoomControl:true,zoomControlOptions:{position:google.maps.ControlPosition.LEFT_TOP},
+   gestureHandling:'greedy',maxZoom:20
   });
   ginfo=new google.maps.InfoWindow();
+  gmap.addListener('click',e=>{
+   if(!e.placeId)return; // 지도 빈 곳 클릭은 무시
+   e.stop(); // 구글 기본 정보창 대신 우리 카드 표시
+   openPoiCard(e.placeId,e.latLng);
+  });
  }
  google.maps.event.trigger(gmap,'resize');
  renderMap();
 }
-function renderMap(){
+function fitAllPlaces(){mapFitPending=true;renderMap();}
+function panToPlaceVisible(p,bottomPad){
+ // 핀이 하단 시트에 가려지지 않도록, 시트 높이의 절반만큼 중심을 아래로 옮겨 이동한다. 줌은 바꾸지 않는다.
+ const target=new google.maps.LatLng(p.lat,p.lng);
+ const proj=gmap.getProjection();
+ if(!proj||!bottomPad){gmap.panTo(target);return;}
+ const point=proj.fromLatLngToPoint(target);
+ const scale=Math.pow(2,gmap.getZoom()||12);
+ point.y+=(bottomPad/2)/scale;
+ gmap.panTo(proj.fromPointToLatLng(point));
+}
+function renderMap(options={}){
  if(!mapsReady||!gmap)return;
  const pins=document.querySelector('#mapPins');if(pins)pins.style.display='none';
  gmarkers.forEach(m=>m.setMap(null));gmarkers=[];
@@ -327,20 +367,116 @@ function renderMap(){
  }
  const mapEl0=document.querySelector('#map'),sheet0=document.querySelector('#screen-planner aside');
  const bottomPad0=mapEl0?Math.min((sheet0?sheet0.offsetHeight:0)+28,Math.round(mapEl0.clientHeight*0.66)):70;
- if(!places.length){
-  // 장소가 없어도 선택한 도시가 시트 위 영역에 보이게 중심 이동
-  const c=tripCenter(activeTrip);
-  gmap.setCenter({lat:c.lat,lng:c.lng});gmap.setZoom(c.zoom||12);
-  const latDelta=0.045,lngDelta=0.06/Math.max(0.35,Math.cos(c.lat*Math.PI/180));
-  const b=new google.maps.LatLngBounds({lat:c.lat-latDelta,lng:c.lng-lngDelta},{lat:c.lat+latDelta,lng:c.lng+lngDelta});
-  gmap.fitBounds(b,{top:76,right:44,bottom:bottomPad0,left:44});
- }else{
-  const bounds=new google.maps.LatLngBounds();
-  places.forEach(p=>bounds.extend({lat:p.lat,lng:p.lng}));
-  // 하단 일정 시트에 핀이 가려지지 않게 시트 높이만큼 아래 패딩을 준다
-  gmap.fitBounds(bounds,{top:76,right:44,bottom:bottomPad0,left:44});
+ const plannerVisible=document.querySelector('#screen-planner').classList.contains('active')&&mapEl0&&mapEl0.clientHeight>0;
+ if(options.focusPlace){
+  // 장소 추가: 줌/중심을 멋대로 리셋하지 않는다.
+  if(options.firstPlace){
+   // 빈 일정의 첫 장소는 그 장소 중심으로 적당히 확대해서 보여준다.
+   if((gmap.getZoom()||12)<16)gmap.setZoom(16);
+   panToPlaceVisible(options.focusPlace,bottomPad0);
+  }else{
+   const bounds=gmap.getBounds();
+   const target=new google.maps.LatLng(options.focusPlace.lat,options.focusPlace.lng);
+   // 현재 화면 밖일 때만 부드럽게 이동하고, 줌은 유지한다.
+   if(!bounds||!bounds.contains(target))panToPlaceVisible(options.focusPlace,bottomPad0);
+  }
+  mapFitPending=false;
+ }else if(mapFitPending&&plannerVisible){
+  // 여행/날짜 전환, '전체 보기'에서만 전체 동선에 맞춘다.
+  // 화면이 숨겨진 동안에는 소비하지 않고, 지도 화면에 들어온 뒤 적용한다.
+  if(!places.length){
+   // 장소가 없어도 선택한 도시가 시트 위 영역에 보이게 중심 이동
+   const c=tripCenter(activeTrip);
+   gmap.setCenter({lat:c.lat,lng:c.lng});gmap.setZoom(c.zoom||12);
+   const latDelta=0.045,lngDelta=0.06/Math.max(0.35,Math.cos(c.lat*Math.PI/180));
+   const b=new google.maps.LatLngBounds({lat:c.lat-latDelta,lng:c.lng-lngDelta},{lat:c.lat+latDelta,lng:c.lng+lngDelta});
+   gmap.fitBounds(b,{top:76,right:44,bottom:bottomPad0,left:44});
+  }else{
+   const bounds=new google.maps.LatLngBounds();
+   places.forEach(p=>bounds.extend({lat:p.lat,lng:p.lng}));
+   // 하단 일정 시트에 핀이 가려지지 않게 시트 높이만큼 아래 패딩을 준다
+   gmap.fitBounds(bounds,{top:76,right:44,bottom:bottomPad0,left:44});
+  }
+  mapFitPending=false;
+ }
+ // 그 외의 render(순서 변경·삭제·리사이즈 등)는 핀/동선만 갱신하고 줌과 중심을 유지한다.
+}
+
+// ── 지도 POI 클릭 카드 (리뷰/평점 + 일정 추가) ──────────
+const poiCache=new Map(); // placeId -> 정규화된 장소 정보 (리뷰 재조회 비용 절감)
+let currentPoi=null;
+function poiAlreadyAdded(poi){
+ return daysData[current].places.some(p=>(poi.placeId&&p.placeId===poi.placeId)||(p.name===poi.name&&Math.abs(p.lat-poi.lat)<1e-6&&Math.abs(p.lng-poi.lng)<1e-6));
+}
+function renderPoiCard(poi,note){
+ const card=document.querySelector('#poiCard');if(!card)return;
+ currentPoi=poi;
+ const added=poiAlreadyAdded(poi);
+ const stars=poi.rating?`★ ${Number(poi.rating).toFixed(1)}${poi.userRatingCount?` · 리뷰 ${Number(poi.userRatingCount).toLocaleString()}개`:''}`:'평점 정보가 없어요';
+ const reviews=(poi.reviews||[]).slice(0,3).map(r=>`<div class="poi-review"><b>${esc(r.author||'구글 리뷰')}</b>${r.rating?`<span class="poi-review-meta">★ ${Number(r.rating).toFixed(1)}</span>`:''}${r.when?`<span class="poi-review-meta" style="color:var(--muted)">${esc(r.when)}</span>`:''}${r.text?`<p>${esc(r.text)}</p>`:''}</div>`).join('');
+ card.innerHTML=`
+  ${poi.photoUrl?`<img class="poi-photo" src="${esc(poi.photoUrl)}" alt="">`:''}
+  <div class="poi-head"><h3>${esc(poi.name)}</h3><button class="icon poi-close" title="닫기" onclick="closePoiCard()">×</button></div>
+  <div class="poi-rating">${esc(stars)}</div>
+  ${poi.address?`<div class="poi-addr">${esc(poi.address)}</div>`:''}
+  ${poi.todayHours?`<div class="poi-hours">오늘 ${esc(poi.todayHours)}</div>`:''}
+  ${reviews}
+  ${note?`<div class="poi-note">${esc(note)}</div>`:''}
+  <button class="primary poi-add" ${added?'disabled':''} onclick="addPoiToItinerary()">${added?'이미 일정에 추가됨 ✓':daysData[current].label+' 일정에 추가'}</button>`;
+ card.hidden=false;
+}
+function closePoiCard(){const card=document.querySelector('#poiCard');if(card)card.hidden=true;currentPoi=null;}
+function addPoiToItinerary(){
+ if(!currentPoi||poiAlreadyAdded(currentPoi))return;
+ const poi=currentPoi;
+ const wasEmpty=daysData[current].places.length===0;
+ const newPlace={name:poi.name,meta:poi.address||'지도에서 저장한 장소',tag:'저장됨',cls:'',lat:poi.lat,lng:poi.lng,placeId:poi.placeId||'',address:poi.address||'',rating:poi.rating||null,userRatingCount:poi.userRatingCount||null};
+ daysData[current].places.push(newPlace);
+ render({focusPlace:newPlace,firstPlace:wasEmpty});
+ renderPoiCard(poi); // 버튼을 '이미 일정에 추가됨'으로 갱신
+}
+async function openPoiCard(placeId,latLng){
+ const aside=document.querySelector('#screen-planner aside');
+ if(aside)aside.classList.remove('searching');
+ const fallback={name:'선택한 장소',address:'',rating:null,userRatingCount:null,photoUrl:'',reviews:[],todayHours:'',placeId,lat:latLng?latLng.lat():tripCenter(activeTrip).lat,lng:latLng?latLng.lng():tripCenter(activeTrip).lng};
+ if(poiCache.has(placeId)){renderPoiCard(poiCache.get(placeId));return;}
+ renderPoiCard(fallback,'장소 정보를 불러오는 중이에요…');
+ try{
+  const {Place}=await google.maps.importLibrary('places');
+  const place=new Place({id:placeId});
+  // 리뷰·사진·영업시간은 비용 등급이 높아 클릭했을 때만 조회한다.
+  await place.fetchFields({fields:['displayName','formattedAddress','location','id','rating','userRatingCount','photos','reviews','regularOpeningHours']});
+  let photoUrl='';
+  try{if(place.photos&&place.photos.length)photoUrl=place.photos[0].getURI({maxWidth:800,maxHeight:450});}catch(e){}
+  let todayHours='';
+  try{
+   const desc=place.regularOpeningHours&&place.regularOpeningHours.weekdayDescriptions;
+   if(desc&&desc.length===7)todayHours=desc[(new Date().getDay()+6)%7].replace(/^[^:]+:\s*/,'');
+  }catch(e){}
+  const poi={
+   name:place.displayName||fallback.name,
+   address:place.formattedAddress||'',
+   rating:place.rating||null,
+   userRatingCount:place.userRatingCount||null,
+   photoUrl,todayHours,
+   reviews:(place.reviews||[]).slice(0,3).map(r=>({
+    author:(r.authorAttribution&&r.authorAttribution.displayName)||'구글 리뷰',
+    rating:r.rating||null,
+    text:typeof r.text==='string'?r.text:((r.text&&r.text.text)||''),
+    when:r.relativePublishTimeDescription||''
+   })),
+   placeId:place.id||placeId,
+   lat:place.location?place.location.lat():fallback.lat,
+   lng:place.location?place.location.lng():fallback.lng
+  };
+  poiCache.set(placeId,poi);
+  if(currentPoi&&currentPoi.placeId===placeId)renderPoiCard(poi);
+ }catch(e){
+  console.warn('[routepang] POI 상세 조회 실패',e);
+  if(currentPoi&&currentPoi.placeId===placeId)renderPoiCard(fallback,'리뷰를 불러오지 못했어요. 그래도 일정에는 추가할 수 있어요.');
  }
 }
+
 async function attachAutocomplete(){
  if(!mapsReady||autocomplete||!google.maps.places)return;
  try{
@@ -357,34 +493,65 @@ async function attachAutocomplete(){
   el.addEventListener('gmp-select',async({placePrediction})=>{
    try{
     const place=placePrediction.toPlace();
-    await place.fetchFields({fields:['displayName','formattedAddress','location','id','rating']});
+    await place.fetchFields({fields:['displayName','formattedAddress','location','id','rating','userRatingCount']});
     if(!place.location){console.info('[routepang] 좌표 없는 장소 선택 — 추가하지 않음');return;}
-    const rating=place.rating?' · 평점 '+place.rating:'';
-    daysData[current].places.push({
+    const wasEmpty=daysData[current].places.length===0;
+    const newPlace={
      name:place.displayName||'저장한 장소',
-     meta:(place.formattedAddress||'저장한 장소')+rating,
+     meta:place.formattedAddress||'저장한 장소',
      tag:'저장됨',cls:'',
      lat:place.location.lat(),lng:place.location.lng(),
-     placeId:place.id||'',address:place.formattedAddress||''
-    });
+     placeId:place.id||'',address:place.formattedAddress||'',
+     rating:place.rating||null,userRatingCount:place.userRatingCount||null
+    };
+    daysData[current].places.push(newPlace);
     try{el.value='';}catch(e){}
-    render();
+    render({focusPlace:newPlace,firstPlace:wasEmpty});
    }catch(e){console.warn('[routepang] 장소 정보 가져오기 실패',e);}
   });
  }catch(e){console.warn('[routepang] 장소 검색 초기화 실패 — 검색 없이 지도만 사용',e);}
 }
+
+async function attachCityAutocomplete(){
+ if(!mapsReady||cityAutocomplete||!google.maps.places)return;
+ try{
+  const {PlaceAutocompleteElement}=await google.maps.importLibrary('places');
+  const oldInput=document.querySelector('#citySearch');
+  if(!oldInput||!PlaceAutocompleteElement)return;
+  const el=new PlaceAutocompleteElement();
+  el.id='cityAutocomplete';
+  try{el.placeholder='전 세계 도시 검색 (예: 드레스덴, 오사카)';}catch(e){}
+  try{el.includedPrimaryTypes=['locality','sublocality','administrative_area_level_1','administrative_area_level_2'];}catch(e){console.info('[routepang] 도시 타입 제한 설정 실패',e);}
+  cityAutocomplete=el;
+  oldInput.replaceWith(el);
+  el.addEventListener('gmp-select',async({placePrediction})=>{
+   try{
+    const place=placePrediction.toPlace();
+    await place.fetchFields({fields:['displayName','formattedAddress','location','id','addressComponents']});
+    if(!place.location){console.info('[routepang] 좌표 없는 도시 선택 — 적용하지 않음');return;}
+    const countryComp=(place.addressComponents||[]).find(c=>(c.types||[]).includes('country'));
+    selectedCity=place.displayName||selectedCity;
+    selectedCountry=countryComp?(countryComp.longText||countryComp.shortText||''):'';
+    selectedCityCenter={lat:place.location.lat(),lng:place.location.lng(),zoom:12};
+    selectedRegion=selectedCountry||selectedRegion;
+    try{el.value=selectedCity;}catch(e){}
+    renderCreate();
+   }catch(e){console.warn('[routepang] 도시 정보 가져오기 실패',e);}
+  });
+ }catch(e){console.warn('[routepang] 도시 검색 초기화 실패 — 인기 도시 칩으로 선택',e);}
+}
 function renderDays(){document.querySelector('#days').innerHTML=daysData.map((d,i)=>`<button class="day ${i===current?'active':''}" onclick="selectDay(${i})"><b>${d.label}</b><span>${d.date}</span></button>`).join('')}
-function render(){
+function render(options={}){
  renderDays(); const d=daysData[current];
  document.querySelector('#dayTitle').textContent=d.label+' 동선';
  document.querySelector('#routeMeta').textContent=d.places.length?d.places.length+'곳 · 지도에서 확인 중':'아직 장소가 없어요';
- document.querySelector('#timeline').innerHTML=d.places.length?d.places.map((p,i)=>`<article class="place"><div class="num">${i+1}</div><div><h3>${esc(p.name)}</h3><div class="meta">${esc(p.meta)}</div><span class="tag ${p.cls}">${esc(p.tag)}</span></div><div class="actions"><button class="icon" title="위로" onclick="movePlace(${i},-1)">↑</button><button class="icon" title="아래로" onclick="movePlace(${i},1)">↓</button><button class="icon" title="삭제" onclick="removePlace(${i})">×</button></div></article>`).join(''):`<div class="empty-state"><b>${esc(activeTrip.city)} ${esc(d.label)}은 아직 비어 있어요</b>위 검색창에서 장소를 검색해서 추가해보세요.<br>추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
+ document.querySelector('#timeline').innerHTML=d.places.length?d.places.map((p,i)=>`<article class="place"><div class="num">${i+1}</div><div><h3>${esc(p.name)}</h3><div class="meta">${esc(p.meta)}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}<span class="tag ${p.cls}">${esc(p.tag)}</span></div><div class="actions"><button class="icon" title="위로" onclick="movePlace(${i},-1)">↑</button><button class="icon" title="아래로" onclick="movePlace(${i},1)">↓</button><button class="icon" title="삭제" onclick="removePlace(${i})">×</button></div></article>`).join(''):`<div class="empty-state"><b>${esc(activeTrip.city)} ${esc(d.label)}은 아직 비어 있어요</b>위 검색창에서 장소를 검색해서 추가해보세요.<br>추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
  const pins=document.querySelector('#mapPins');
- if(mapsReady&&gmap){renderMap();}
+ if(mapsReady&&gmap){renderMap(options);}
  else if(pins&&d.places.length){pins.style.display='';const lats=d.places.map(p=>p.lat),lngs=d.places.map(p=>p.lng);const la0=Math.min(...lats),la1=Math.max(...lats),ln0=Math.min(...lngs),ln1=Math.max(...lngs);pins.innerHTML=d.places.map((p,i)=>{const x=ln1>ln0?12+76*(p.lng-ln0)/(ln1-ln0):50;const y=la1>la0?82-64*(p.lat-la0)/(la1-la0):50;return `<div class="map-pin" style="left:${x}%;top:${y}%">${i+1}</div>`}).join('')}
  else if(pins){pins.innerHTML='';}
 }
-function selectDay(i){current=i;render()}
+function selectDay(i){current=i;mapFitPending=true;render()}
 function movePlace(i,dir){const a=daysData[current].places;const j=i+dir;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];render()}
 function removePlace(i){daysData[current].places.splice(i,1);render()}
 
@@ -404,6 +571,7 @@ let __resizeTimer=null;window.addEventListener('resize',()=>{clearTimeout(__resi
 
 const regionCities={'유럽':['바르셀로나','파리','로마','프라하','런던','리스본'],'동남아':['방콕','다낭','발리','싱가포르','호치민','치앙마이'],'일본':['도쿄','오사카','후쿠오카','교토','삿포로','오키나와'],'호주':['시드니','멜버른','브리즈번','퍼스','골드코스트','케언스']};
 let selectedRegion='유럽',selectedCity='바르셀로나',selectedGroup='친구들과',selectedStyle='맛집 중심';
+let selectedCityCenter=null,selectedCountry='';
 
 
 let calendarTarget='start',calendarCursor=new Date(2026,11,1);
@@ -430,11 +598,12 @@ function syncDates(){const start=document.querySelector('#startDate'),end=docume
 function tripDays(){const a=new Date(document.querySelector('#startDate').value),b=new Date(document.querySelector('#endDate').value);return Math.max(1,Math.round((b-a)/86400000)+1)}
 function renderCreate(){
  const q=(document.querySelector('#citySearch')?.value||'').trim();const allCities=Object.entries(regionCities).flatMap(([r,cities])=>cities.map(c=>({r,c})));const visible=q?allCities.filter(x=>x.c.includes(q)):allCities.slice(0,12);
- document.querySelector('#cityGrid').innerHTML=visible.length?visible.map(x=>`<button class="city ${x.c===selectedCity?'active':''}" onclick="selectedRegion='${x.r}';selectedCity='${x.c}';renderCreate()">${x.c}</button>`).join(''):'<div style="grid-column:1/-1;color:var(--muted);padding:12px 2px">검색 결과가 없어요. 다른 도시명을 입력해보세요.</div>';
+ const customChip=selectedCityCenter&&!visible.some(x=>x.c===selectedCity)?`<button class="city active">${esc(selectedCity)}</button>`:'';
+ document.querySelector('#cityGrid').innerHTML=customChip+(visible.length?visible.map(x=>`<button class="city ${x.c===selectedCity&&!selectedCityCenter?'active':''}" onclick="selectedRegion='${x.r}';selectedCity='${x.c}';selectedCityCenter=null;selectedCountry='';renderCreate()">${x.c}</button>`).join(''):(customChip?'':'<div style="grid-column:1/-1;color:var(--muted);padding:12px 2px">검색 결과가 없어요. 다른 도시명을 입력해보세요.</div>'));
  document.querySelector('#groupGrid').innerHTML=['혼자','연인과','친구들과','가족과','부모님과','아이와'].map(g=>`<button class="city ${g===selectedGroup?'active':''}" onclick="selectedGroup='${g}';renderCreate()">${g}</button>`).join('');
- const d=tripDays();document.querySelector('#createSummary').innerHTML=`<b>${selectedCity} ${d}일 여행</b><br><span>${selectedGroup}<br>직접 짜는 동선은 전부 무료예요</span>`;
+ const d=tripDays();document.querySelector('#createSummary').innerHTML=`<b>${esc(selectedCity)} ${d}일 여행</b><br><span>${esc([selectedCountry,selectedGroup].filter(Boolean).join(' · '))}<br>직접 짜는 동선은 전부 무료예요</span>`;
 }
-function selectRegion(r){selectedRegion=r;selectedCity=regionCities[r][0];renderCreate()}
+function selectRegion(r){selectedRegion=r;selectedCity=regionCities[r][0];selectedCityCenter=null;selectedCountry='';renderCreate()}
 function createTrip(){
  const start=document.querySelector('#startDate').value,end=document.querySelector('#endDate').value;
  const group=(document.querySelector('#groupText').value||'').trim()||selectedGroup;
@@ -445,7 +614,8 @@ function createTrip(){
   const d=new Date(startDate.getFullYear(),startDate.getMonth(),startDate.getDate()+i);
   days.push({label:(i+1)+'일차',date:`${d.getMonth()+1}월 ${d.getDate()}일`,places:[]});
  }
- const trip={id:'trip-'+Date.now(),city:selectedCity,region:selectedRegion,group,start,end,badge:'새 여행',photoClass:'generic',days};
+ const center=selectedCityCenter||CITY_CENTERS[selectedCity]||null;
+ const trip={id:'trip-'+Date.now(),city:selectedCity,region:selectedCountry||selectedRegion,country:selectedCountry,center,group,start,end,badge:'새 여행',photoClass:'generic',days};
  trips.unshift(trip);
  renderTripList();
  openTrip(trip.id);
