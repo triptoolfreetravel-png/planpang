@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-31';
+window.__RP_BUILD='2026-12-14-32';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -426,6 +426,65 @@ window.__RP_BUILD='2026-12-14-31';
   </main>
 </div></section>
 <script>
+
+// ── 히스토리 연동 뒤로가기 ──────────────────────────────
+// 모바일 브라우저의 가장자리 스와이프는 브라우저 자체 뒤로가기 제스처가
+// 가져가는 경우가 많아, 카드/목록/모달/플래너가 열릴 때 가짜 히스토리
+// 항목을 쌓아 popstate로 가장 위의 것부터 닫는다.
+// X 버튼·바깥 클릭으로 닫으면 history.back()으로 쌓인 항목을 소비해
+// 뒤로가기를 눌렀을 때 빈 단계가 남지 않게 한다. 그때 발생하는 popstate는
+// rpHistSuppress로 무시한다. 로그인 리다이렉트는 전체 페이지 이동이라
+// 스택이 새로 시작되고, #login_token 해시 정리는 replaceState라 충돌 없다.
+let rpHistStack=[];      // 열린 레이어 순서: 'planner'|'poi'|'search'|'modal:<id>'
+let rpHistSuppress=0;    // 수동 닫기로 소비한 항목의 popstate 무시 횟수
+let rpHistPopping=false; // popstate로 닫는 중 (항목 소비를 다시 하지 않는다)
+let rpSwipeFiredAt=0;    // 가장자리 제스처가 방금 닫았는지 (중복 popstate 방지)
+function rpHistPush(layer){
+ const i=rpHistStack.indexOf(layer);
+ if(i>=0){ // 이미 열려 있으면 다시 쌓지 않고 맨 위로만 올린다 (카드 재렌더 등)
+  rpHistStack.splice(i,1);rpHistStack.push(layer);return;
+ }
+ rpHistStack.push(layer);
+ try{history.pushState({rp:rpHistStack.length},'');}catch(e){}
+}
+function rpHistClose(layer){
+ const i=rpHistStack.indexOf(layer);
+ if(i<0)return;
+ rpHistStack.splice(i,1);
+ if(rpHistPopping)return; // popstate가 이미 항목을 소비했다
+ rpHistSuppress++;
+ try{history.back();}catch(e){rpHistSuppress--;}
+}
+function rpCloseLayer(layer){
+ if(layer==='poi'){closePoiCard();return;}
+ if(layer==='search'){closeSearchResults();return;}
+ if(layer==='planner'){showScreen('home');return;}
+ if(layer.startsWith('modal:')){
+  const id=layer.slice(6);
+  const closers={aiModal:closeAiModal,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,deleteTripModal:closeDeleteTripModal};
+  const close=closers[id];
+  if(close)close();
+  else{const m=document.getElementById(id);if(m)m.classList.remove('active');rpHistClose(layer);}
+ }
+}
+window.addEventListener('popstate',()=>{
+ if(rpHistSuppress>0){rpHistSuppress--;return;}
+ if(!rpHistStack.length)return; // 쌓인 게 없으면 브라우저 기본 뒤로가기
+ if(Date.now()-rpSwipeFiredAt<800){
+  // 가장자리 제스처가 이미 닫았는데 브라우저 제스처까지 겹친 경우:
+  // 소비된 항목을 다시 쌓아 다음 뒤로가기가 정상 동작하게 한다.
+  try{history.pushState({rp:rpHistStack.length},'');}catch(e){}
+  return;
+ }
+ const layer=rpHistStack[rpHistStack.length-1];
+ if(layer==='modal:aiModal'&&typeof aiFillRunning!=='undefined'&&aiFillRunning){
+  // AI 실행 중에는 모달을 닫지 않고 항목을 다시 쌓아 제자리에 머문다.
+  try{history.pushState({rp:rpHistStack.length},'');}catch(e){}
+  return;
+ }
+ rpHistPopping=true;
+ try{rpCloseLayer(layer);}finally{rpHistPopping=false;}
+});
 const sampleBarcelonaDays=[
  {label:'1일차',date:'12월 14일',places:[
   {name:'사그라다 파밀리아',meta:'09:30 · 예약 권장 · 도보 18분',tag:'관광지',cls:'view',lat:41.4036,lng:2.1744},
@@ -991,7 +1050,7 @@ function requestDeleteTrip(id,event){
  if(nameEl)nameEl.textContent='“'+tripDisplayTitle(trip)+'”';
  const modal=document.querySelector('#deleteTripModal');
  if(modal){
-  modal.classList.add('active');
+  modal.classList.add('active');rpHistPush('modal:deleteTripModal');
   const cancel=document.querySelector('#deleteTripCancel');
   if(cancel)setTimeout(()=>cancel.focus(),0);
  }else{
@@ -1004,6 +1063,7 @@ function closeDeleteTripModal(){
  pendingDeleteTripId=null;
  const modal=document.querySelector('#deleteTripModal');
  if(modal)modal.classList.remove('active');
+ rpHistClose('modal:deleteTripModal');
 }
 function confirmDeleteTrip(){
  const id=pendingDeleteTripId;
@@ -1290,6 +1350,7 @@ function closeSearchResults(){
  if(panel)panel.hidden=true;
  searchResultsData=[];searchResultPlaces=[];
  clearSearchMarkers();
+ rpHistClose('search');
 }
 function normalizeSearchPlace(place,center){
  if(!place||!place.location)return null;
@@ -1313,7 +1374,7 @@ function renderSearchResults(title,items,note){
   return `<div class="sr-item"><span class="sr-num">${i+1}</span><button class="sr-main" type="button" onclick="previewSearchResult(${i})"><b>${esc(it.name)}</b><div class="sr-meta">${esc(meta)} <span class="sr-open" id="sr-open-${i}"></span></div>${it.address?`<div class="sr-addr">${esc(it.address)}</div>`:''}</button><a class="sr-map-link" href="${esc(mapUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">구글지도에서 보기 ↗</a></div>`;
  }).join('');
  panel.innerHTML=`<div class="sr-head"><b>${esc(title)}</b><span class="sr-sub">번호 핀과 같은 장소예요</span><button class="icon poi-close" title="닫기" onclick="closeSearchResults()">×</button></div>${note?`<div class="sr-note">${esc(note)}</div>`:''}${rows}`;
- panel.hidden=false;
+ panel.hidden=false;rpHistPush('search');
  panel.scrollTop=0;
  // 검색 시트가 펼쳐져 있으면 지도가 가려지므로 원래 비율로 접고 핀을 보여준다.
  const aside=document.querySelector('#screen-planner aside');
@@ -1442,9 +1503,9 @@ function renderPoiCard(poi,note){
   ${reviews}
   ${note?`<div class="poi-note">${esc(note)}</div>`:''}
   <button class="primary poi-add" ${added?'disabled':''} onclick="addPoiToItinerary()">${added?'이미 일정에 추가됨 ✓':daysData[current].label+' 일정에 추가'}</button>`;
- card.hidden=false;
+ card.hidden=false;rpHistPush('poi');
 }
-function closePoiCard(){const card=document.querySelector('#poiCard');if(card)card.hidden=true;currentPoi=null;}
+function closePoiCard(){const card=document.querySelector('#poiCard');if(card)card.hidden=true;currentPoi=null;rpHistClose('poi');}
 function addPoiToItinerary(){
  if(!currentPoi||poiAlreadyAdded(currentPoi))return;
  const poi=currentPoi;
@@ -2029,7 +2090,7 @@ function openSegmentModal(index){
  document.querySelector('#segmentMemo').value=settings.memo||'';
  document.querySelector('#segmentHidden').checked=!!settings.hidden;
  syncSegmentCustomMode();
- document.querySelector('#segmentModal').classList.add('active');
+ document.querySelector('#segmentModal').classList.add('active');rpHistPush('modal:segmentModal');
 }
 function syncSegmentCustomMode(){
  const custom=document.querySelector('#segmentMode').value==='custom';
@@ -2038,6 +2099,7 @@ function syncSegmentCustomMode(){
 function closeSegmentModal(){
  editingSegmentIndex=null;
  document.querySelector('#segmentModal').classList.remove('active');
+ rpHistClose('modal:segmentModal');
 }
 function saveSegmentSettings(settings){
  const day=daysData[current];if(!day||editingSegmentIndex===null)return;
@@ -2280,9 +2342,9 @@ function openDayCityModal(i){
  document.querySelector('#dayCityTitle').textContent=d.label+' 도시 선택';
  document.querySelector('#dayCityHint').textContent='이 날짜의 지도와 장소 검색 기준이 선택한 도시로 바뀌어요. 이미 넣은 장소는 그대로 남아요.';
  document.querySelector('#dayCityOptions').innerHTML=activeTrip.cities.map((c,ci)=>`<div class="city-option-wrap"><button class="city-option ${d.cityIndex===ci?'active':''}" type="button" onclick="assignDayCity(${ci})"><span>${esc(c.name)}</span><small>${esc(c.country||c.region||'')}</small>${d.cityIndex===ci?'<b>선택됨</b>':''}</button><button class="city-option-delete" type="button" title="도시 삭제" aria-label="${esc(c.name)} 삭제" ${activeTrip.cities.length<=1?'disabled':''} onclick="event.stopPropagation();removeTripCity(${ci})">삭제</button></div>`).join('');
- document.querySelector('#dayCityModal').classList.add('active');
+ document.querySelector('#dayCityModal').classList.add('active');rpHistPush('modal:dayCityModal');
 }
-function closeDayCityModal(){document.querySelector('#dayCityModal').classList.remove('active')}
+function closeDayCityModal(){document.querySelector('#dayCityModal').classList.remove('active');rpHistClose('modal:dayCityModal')}
 function assignDayCity(ci){
  daysData[editingDayIndex].cityIndex=ci;
  closeDayCityModal();
@@ -2308,9 +2370,9 @@ function openAddCityModal(forDayIndex=null){
  addCityForDayIndex=forDayIndex;
  closeDayCityModal();
  renderPlannerCityChips();
- document.querySelector('#addCityModal').classList.add('active');
+ document.querySelector('#addCityModal').classList.add('active');rpHistPush('modal:addCityModal');
 }
-function closeAddCityModal(){document.querySelector('#addCityModal').classList.remove('active');addCityForDayIndex=null;}
+function closeAddCityModal(){document.querySelector('#addCityModal').classList.remove('active');addCityForDayIndex=null;rpHistClose('modal:addCityModal');}
 function renderPlannerCityChips(){
  ensureTripCities(activeTrip);
  const cur=document.querySelector('#plannerCurrentCities');
@@ -2344,9 +2406,9 @@ function openTransferModal(){
  document.querySelector('#transferArrTime').value=t.arrTime||'';
  document.querySelector('#transferFrom').value=t.from||'';
  document.querySelector('#transferTo').value=t.to||'';
- document.querySelector('#transferModal').classList.add('active');
+ document.querySelector('#transferModal').classList.add('active');rpHistPush('modal:transferModal');
 }
-function closeTransferModal(){document.querySelector('#transferModal').classList.remove('active')}
+function closeTransferModal(){document.querySelector('#transferModal').classList.remove('active');rpHistClose('modal:transferModal')}
 function saveTransfer(){
  daysData[current].transfer={
   mode:document.querySelector('#transferMode').value,
@@ -2468,8 +2530,8 @@ function toggleChipCity(name,region){
 let calendarTarget='start',calendarCursor=new Date(2026,11,1);
 function fmtDate(v){const d=new Date(v+'T00:00:00');return `${d.getMonth()+1}월 ${d.getDate()}일`}
 function isoDate(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function openCalendar(target){calendarTarget=target;const base=new Date(document.querySelector(target==='start'?'#startDate':'#endDate').value+'T00:00:00');calendarCursor=new Date(base.getFullYear(),base.getMonth(),1);renderCalendar();document.querySelector('#calendarModal').classList.add('active')}
-function closeCalendar(){document.querySelector('#calendarModal').classList.remove('active')}
+function openCalendar(target){calendarTarget=target;const base=new Date(document.querySelector(target==='start'?'#startDate':'#endDate').value+'T00:00:00');calendarCursor=new Date(base.getFullYear(),base.getMonth(),1);renderCalendar();document.querySelector('#calendarModal').classList.add('active');rpHistPush('modal:calendarModal')}
+function closeCalendar(){document.querySelector('#calendarModal').classList.remove('active');rpHistClose('modal:calendarModal')}
 function moveMonth(n){calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()+n,1);renderCalendar()}
 function renderCalendar(){
  const startVal=document.querySelector('#startDate').value,endVal=document.querySelector('#endDate').value;
@@ -2576,9 +2638,9 @@ function openAiModal(){
  renderAiOptions();
  const st=document.querySelector('#aiStatus');if(st)delete st.dataset.keep;
  refreshAiModalState();
- document.querySelector('#aiModal').classList.add('active');
+ document.querySelector('#aiModal').classList.add('active');rpHistPush('modal:aiModal');
 }
-function closeAiModal(){if(aiFillRunning)return;document.querySelector('#aiModal').classList.remove('active')}
+function closeAiModal(){if(aiFillRunning)return;document.querySelector('#aiModal').classList.remove('active');rpHistClose('modal:aiModal')}
 function aiFillAllComingSoon(){
  const st=document.querySelector('#aiStatus');if(st)st.dataset.keep='1';
  setAiStatus(currentUser?'전체 일정 AI 채우기는 준비 중이에요. 먼저 AI 1일치 무료 체험으로 맛보세요.':'전체 일정 AI 채우기는 준비 중이에요. AI 무료 체험은 로그인 후 쓸 수 있어요.');
@@ -2740,7 +2802,7 @@ async function runAiFillDay(){
   }
   if(dx>=THRESHOLD&&dx>Math.abs(dy)*1.4){
    swipe.fired=true;
-   lastFiredAt=Date.now();
+   lastFiredAt=Date.now();rpSwipeFiredAt=lastFiredAt;
    if(e.cancelable)e.preventDefault();
    e.stopPropagation();
    closeTopmost();
@@ -2776,7 +2838,20 @@ async function runAiFillDay(){
   if(Date.now()-lastFiredAt<400){e.preventDefault();e.stopPropagation();}
  },true);
 })();
-function showScreen(name){if(name==='home')renderTripList();if(name==='create')resetCreateCities();document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));document.querySelector('#screen-'+name).classList.add('active');window.scrollTo(0,0);if(name==='planner'){setTimeout(()=>{ensureGoogleMap();render()},80)}}
+function showScreen(name){
+ if(name!=='planner'&&rpHistStack.includes('planner')){
+  // 플래너를 떠날 때는 위에 떠 있는 카드/목록부터 정리하고 플래너 항목도 소비한다.
+  // popstate로 돌아온 경우(rpHistPopping)에는 항목이 이미 소비돼 있어 다시 소비하지 않는다.
+  if(!rpHistPopping){closePoiCard();closeSearchResults();}
+  rpHistClose('planner');
+ }
+ if(name==='home')renderTripList();
+ if(name==='create')resetCreateCities();
+ document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));
+ document.querySelector('#screen-'+name).classList.add('active');
+ window.scrollTo(0,0);
+ if(name==='planner'){rpHistPush('planner');setTimeout(()=>{ensureGoogleMap();render()},80)}
+}
 </script>
 
 <div class="modal-backdrop" id="aiModal"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>AI에게 맡기기 전에</h2><p>취향을 알려주면 동선과 맛집을 더 잘 맞춰드릴게요. AI 1일치 무료 체험부터 볼 수 있어요.</p></div><button class="icon" onclick="closeAiModal()">×</button></div>
