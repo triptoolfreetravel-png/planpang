@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-48';
+window.__RP_BUILD='2026-12-14-49';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -2854,7 +2854,7 @@ syncDates();
 
 let selectedPace='적당히';
 function renderAiOptions(){
- document.querySelector('#aiStyleGrid').innerHTML=['맛집 중심','관광 중심','여유롭게','사진 스팟','쇼핑 중심','현지처럼'].map(g=>`<button class="city ${g===selectedStyle?'active':''}" onclick="selectedStyle='${g}';renderAiOptions()">${g}</button>`).join('');
+ document.querySelector('#aiStyleGrid').innerHTML=['맛집 중심','관광 중심','사진 스팟','쇼핑 중심','현지처럼'].map(g=>`<button class="city ${g===selectedStyle?'active':''}" onclick="selectedStyle='${g}';renderAiOptions()">${g}</button>`).join('');
  document.querySelector('#aiPaceGrid').innerHTML=['여유롭게','적당히','알차게'].map(g=>`<button class="city ${g===selectedPace?'active':''}" onclick="selectedPace='${g}';renderAiOptions()">${g}</button>`).join('');
 }
 let aiFillRunning=false;
