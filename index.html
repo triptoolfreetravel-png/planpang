@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-10';
+window.__RP_BUILD='2026-12-14-11';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -88,7 +88,7 @@ window.__RP_BUILD='2026-12-14-10';
   .city-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.city{border:1px solid var(--line);background:#fff;border-radius:999px;padding:11px 6px;font-weight:900}.city.active{background:var(--ink);color:#fff;border-color:var(--ink)}
   .date-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.date-box{border:1px solid var(--line);border-radius:16px;padding:12px}.date-box label{display:block;font-size:12px;color:var(--muted);font-weight:900;margin-bottom:6px}.date-box input{width:100%;border:0;outline:0;font-weight:900;color:var(--ink);background:transparent}
   .summary{margin:24px 0 14px;background:#f8fafc;border:1px solid var(--line);border-radius:18px;padding:16px;line-height:1.6}.summary b{font-size:17px}.summary span{color:var(--muted)}
-  .create-submit{width:100%;padding:16px;border-radius:16px;font-size:16px}
+  .create-submit{width:100%;padding:16px;border-radius:16px;font-size:16px}.create-submit:disabled{opacity:.45;cursor:not-allowed}
 
   .text-input{width:100%;border:1px solid var(--line);border-radius:14px;padding:13px 14px;outline:none;margin-top:9px;background:#fbfcfe}.text-input:focus{border-color:var(--blue);background:#fff}
   .modal-backdrop{display:none;position:absolute;inset:0;z-index:2000;background:rgba(23,32,42,.45);align-items:flex-end}.modal-backdrop.active{display:flex}.modal{background:#fff;width:100%;border-radius:28px 28px 0 0;padding:22px 20px 26px;max-height:88%;overflow:auto}.modal h2{margin:0 0 8px;font-size:24px;letter-spacing:-.04em}.modal p{color:var(--muted);line-height:1.6;margin:0 0 18px}.modal .field-label{margin-top:18px}
@@ -199,11 +199,11 @@ window.__RP_BUILD='2026-12-14-10';
 <section id="screen-create" class="screen"><div class="create">
   <button class="back-btn" onclick="showScreen('home')">‹ 내 여행</button>
   <h1>어디로 떠나세요?</h1><p class="sub">도시와 날짜만 정하면 지도에서 바로 동선을 짤 수 있어요. 나중에 언제든 바꿀 수 있습니다.</p>
-  <div class="field-label">도시 <span style="color:var(--muted);font-size:13px">여러 개 추가 가능</span></div><div class="create-hint">파리 → 리옹 → 니스처럼 이동 순서대로 추가해보세요. ≡를 끌어서 순서를 바꿀 수 있고, 날짜 배정은 지도 화면에서 바꿀 수 있어요.</div><div class="selected-cities" id="selectedCities"></div><div class="search" id="citySearchWrap" style="margin:0 0 12px"><input id="citySearch" placeholder="도시 검색해서 추가 (예: 리옹, 드레스덴)" oninput="renderCreate()"></div><div class="city-grid" id="cityGrid"><button class="city active">바르셀로나</button><button class="city ">파리</button><button class="city ">로마</button><button class="city ">프라하</button><button class="city ">런던</button><button class="city ">리스본</button><button class="city ">방콕</button><button class="city ">다낭</button><button class="city ">발리</button><button class="city ">싱가포르</button><button class="city ">호치민</button><button class="city ">치앙마이</button></div>
+  <div class="field-label">도시 <span style="color:var(--muted);font-size:13px">여러 개 추가 가능</span></div><div class="create-hint">가고 싶은 도시를 검색해서 추가해보세요. 여러 도시도 순서대로 넣을 수 있어요.</div><div class="selected-cities" id="selectedCities"><div class="empty-state" style="padding:14px"><b>아직 도시가 없어요</b>검색하거나 아래 인기 도시를 눌러 추가해보세요.</div></div><div class="search" id="citySearchWrap" style="margin:0 0 12px"><input id="citySearch" placeholder="도시 검색해서 추가 (예: 리옹, 드레스덴)" oninput="renderCreate()"></div><div class="city-grid" id="cityGrid"><button class="city">바르셀로나</button><button class="city ">파리</button><button class="city ">로마</button><button class="city ">프라하</button><button class="city ">런던</button><button class="city ">리스본</button><button class="city ">방콕</button><button class="city ">다낭</button><button class="city ">발리</button><button class="city ">싱가포르</button><button class="city ">호치민</button><button class="city ">치앙마이</button></div>
   <div class="field-label">여행 날짜</div><div class="date-grid"><div class="date-box"><label>출발</label><button class="date-button" id="startDateBtn" onclick="openCalendar('start')">12월 14일</button><input type="hidden" id="startDate" value="2026-12-14"></div><div class="date-box"><label>도착</label><button class="date-button" id="endDateBtn" onclick="openCalendar('end')">12월 16일</button><input type="hidden" id="endDate" value="2026-12-16"></div></div>
   <div class="field-label">누구와 가세요?</div><div class="city-grid" id="groupGrid"><button class="city ">혼자</button><button class="city ">연인과</button><button class="city active">친구들과</button><button class="city ">가족과</button><button class="city ">부모님과</button><button class="city ">아이와</button></div><input class="text-input" id="groupText" placeholder="직접 입력 (예: 엄마와 둘이, 친구 4명)">
-    <div class="summary" id="createSummary"><b>바르셀로나 3일 여행</b><br><span>친구들과<br>직접 짜는 동선은 전부 무료예요</span></div>
-  <button class="primary create-submit" onclick="createTrip()">지도에서 동선 짜기</button>
+    <div class="summary" id="createSummary"><b>도시를 추가해주세요</b><br><span>가고 싶은 도시를 검색해서 추가해보세요. 여러 도시도 순서대로 넣을 수 있어요.<br>직접 짜는 동선은 전부 무료예요</span></div>
+  <button class="primary create-submit" id="createTripBtn" onclick="createTrip()" disabled>지도에서 동선 짜기</button>
   <div class="fine">직접 짜는 건 전부 무료예요. 짜기 어려울 때만 AI 도움을 받을 수 있어요.</div>
 </div></section>
 <section id="screen-planner" class="screen"><div class="app">
@@ -885,12 +885,19 @@ initGoogleMaps();
 let __resizeTimer=null;window.addEventListener('resize',()=>{clearTimeout(__resizeTimer);__resizeTimer=setTimeout(()=>{if(mapsReady&&gmap&&document.querySelector('#screen-planner').classList.contains('active')){google.maps.event.trigger(gmap,'resize');renderMap();}},200)});
 
 const regionCities={'유럽':['바르셀로나','파리','로마','프라하','런던','리스본'],'동남아':['방콕','다낭','발리','싱가포르','호치민','치앙마이'],'일본':['도쿄','오사카','후쿠오카','교토','삿포로','오키나와'],'호주':['시드니','멜버른','브리즈번','퍼스','골드코스트','케언스']};
-let selectedRegion='유럽',selectedCity='바르셀로나',selectedGroup='친구들과',selectedStyle='맛집 중심';
+let selectedRegion='',selectedCity='',selectedGroup='친구들과',selectedStyle='맛집 중심';
 let selectedCityCenter=null,selectedCountry='';
-let selectedCities=[cityEntry('바르셀로나',{region:'유럽'})];
+let selectedCities=[];
 function syncSelectedCityCompat(){
  const first=selectedCities[0];
- if(first){selectedCity=first.name;selectedCountry=first.country||'';selectedRegion=first.region||selectedRegion;selectedCityCenter=first.center&&!CITY_CENTERS[first.name]?first.center:null;}
+ if(first){selectedCity=first.name;selectedCountry=first.country||'';selectedRegion=first.region||'';selectedCityCenter=first.center&&!CITY_CENTERS[first.name]?first.center:null;}
+ else{selectedCity='';selectedCountry='';selectedRegion='';selectedCityCenter=null;}
+}
+function resetCreateCities(){
+ selectedCities=[];syncSelectedCityCompat();
+ const input=document.querySelector('#citySearch');if(input)input.value='';
+ if(cityAutocomplete)cityAutocomplete.value='';
+ renderCreate();
 }
 function addSelectedCity(entry){
  if(!selectedCities.some(c=>c.name===entry.name))selectedCities.push(entry);
@@ -944,8 +951,14 @@ function renderCreate(){
  document.querySelector('#cityGrid').innerHTML=visible.length?visible.map(x=>`<button class="city ${selectedCities.some(c=>c.name===x.c)?'active':''}" type="button" onclick="toggleChipCity('${x.c}','${x.r}')">${x.c}</button>`).join(''):'<div style="grid-column:1/-1;color:var(--muted);padding:12px 2px">인기 도시에는 없어요. 위 검색으로 전 세계 도시를 추가할 수 있어요.</div>';
  document.querySelector('#groupGrid').innerHTML=['혼자','연인과','친구들과','가족과','부모님과','아이와'].map(g=>`<button class="city ${g===selectedGroup?'active':''}" type="button" onclick="selectedGroup='${g}';renderCreate()">${g}</button>`).join('');
  const d=tripDays();
+ const createBtn=document.querySelector('#createTripBtn');
+ if(createBtn)createBtn.disabled=!selectedCities.length;
+ if(!selectedCities.length){
+  document.querySelector('#createSummary').innerHTML='<b>도시를 추가해주세요</b><br><span>가고 싶은 도시를 검색해서 추가해보세요. 여러 도시도 순서대로 넣을 수 있어요.<br>직접 짜는 동선은 전부 무료예요</span>';
+  return;
+ }
  const counts=allocateDays(d,selectedCities.length);
- const route=selectedCities.map(c=>c.name).join(' → ')||'도시를 추가해주세요';
+ const route=selectedCities.map(c=>c.name).join(' → ');
  const split=selectedCities.map((c,i)=>counts[i]?c.name+' '+counts[i]+'일':c.name+' 0일').join(' · ');
  document.querySelector('#createSummary').innerHTML=`<b>${esc(route)} ${d}일 여행</b><br><span>${esc(split)}<br>${esc(selectedGroup)} · 날짜 배정은 지도에서 바꿀 수 있어요<br>직접 짜는 동선은 전부 무료예요</span>`;
 }
@@ -982,7 +995,7 @@ function renderAiOptions(){
 }
 function openAiModal(){renderAiOptions();document.querySelector('#aiModal').classList.add('active')}
 function closeAiModal(){document.querySelector('#aiModal').classList.remove('active')}
-function showScreen(name){if(name==='home')renderTripList();document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));document.querySelector('#screen-'+name).classList.add('active');window.scrollTo(0,0);if(name==='planner'){setTimeout(()=>{ensureGoogleMap();render()},80)}}
+function showScreen(name){if(name==='home')renderTripList();if(name==='create')resetCreateCities();document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));document.querySelector('#screen-'+name).classList.add('active');window.scrollTo(0,0);if(name==='planner'){setTimeout(()=>{ensureGoogleMap();render()},80)}}
 </script>
 
 <div class="modal-backdrop" id="aiModal"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>AI에게 맡기기 전에</h2><p>취향을 알려주면 동선과 맛집을 더 잘 맞춰드릴게요. 무료 1일치부터 볼 수 있어요.</p></div><button class="icon" onclick="closeAiModal()">×</button></div>
