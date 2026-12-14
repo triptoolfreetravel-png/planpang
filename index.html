@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-26';
+window.__RP_BUILD='2026-12-14-27';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -261,6 +261,17 @@ window.__RP_BUILD='2026-12-14-26';
   .confirm-actions button{min-height:52px;border-radius:15px;font-size:16px;font-weight:900;touch-action:manipulation;cursor:pointer}
   .confirm-cancel{border:1px solid var(--line);background:#fff;color:var(--ink)}
   .confirm-delete{border:0;background:#dc2626;color:#fff}
+
+  /* 지도/일정 시트 높이 드래그 조절 */
+  #screen-planner aside{height:var(--sheet-h,52%);max-height:none;display:flex;flex-direction:column;overflow:hidden;padding:0 14px 12px;transition:height .25s ease}
+  #screen-planner aside.sheet-dragging{transition:none}
+  #screen-planner aside.searching{height:92%;max-height:none}
+  .sheet-handle{flex:0 0 auto;height:26px;margin:0 -14px;padding:9px 0 7px;display:grid;place-items:center;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#fff;z-index:5}
+  .sheet-handle:before{content:"";width:46px;height:5px;border-radius:999px;background:#cbd5e1;transition:background .15s ease,width .15s ease}
+  .sheet-handle:hover:before,.sheet-handle:active:before,.sheet-handle:focus-visible:before{background:var(--blue);width:58px}
+  .sheet-handle:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+  .sheet-scroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .poi-card{bottom:min(calc(var(--sheet-h,52%) + 18px),calc(52% + 18px))}
 </style>
 </head>
 <body>
@@ -293,6 +304,8 @@ window.__RP_BUILD='2026-12-14-26';
   </header>
   <main>
     <aside>
+      <div class="sheet-handle" id="sheetHandle" role="slider" tabindex="0" aria-label="일정 창 높이 조절" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="85" aria-valuenow="52" title="끌어서 지도와 일정 창 비율 조절"></div>
+      <div class="sheet-scroll" id="sheetScroll">
       <section class="hero">
         <h1>지도에서 바로 짜는<br>나만의 여행 동선</h1>
         <p>장소를 검색해 저장하면 날짜별 동선이 자동으로 이어져요. 어렵다면 AI가 먼저 채워드릴게요.</p>
@@ -314,6 +327,7 @@ window.__RP_BUILD='2026-12-14-26';
         <p>직접 짜기 어려울 때만 AI가 동선과 맛집을 채워드려요.</p>
         <button class="soft" onclick="openAiModal()">AI 도움 받기</button>
       </section>
+      </div>
     </aside>
     <section class="map-wrap">
       <div id="map"></div><div id="mapPins"></div>
@@ -419,7 +433,7 @@ function attachDragList(container,onReorder){
    const centers=rects.map(r=>r.top+r.height/2);
    const minDy=rects[0].top-rects[from].top;
    const maxDy=rects[rects.length-1].bottom-rects[from].bottom;
-   const scrollEl=container.closest('.create,.modal,aside');
+   const scrollEl=container.closest('.sheet-scroll,.create,.modal,aside');
    const startY=e.clientY;
    const startScroll=scrollEl?scrollEl.scrollTop:0;
    let target=from;
@@ -1059,7 +1073,7 @@ function renderMap(options={}){
  const pins=document.querySelector('#mapPins');if(pins)pins.style.display='none';
  clearMapOverlays();
  const mapEl0=document.querySelector('#map'),sheet0=document.querySelector('#screen-planner aside');
- const bottomPad0=mapEl0?Math.min((sheet0?sheet0.offsetHeight:0)+28,Math.round(mapEl0.clientHeight*0.66)):70;
+ const bottomPad0=mapEl0?Math.min((sheet0?sheet0.offsetHeight:0)+28,Math.round(mapEl0.clientHeight*0.82)):70;
  const plannerVisible=document.querySelector('#screen-planner').classList.contains('active')&&mapEl0&&mapEl0.clientHeight>0;
  if(options.focusPlace)mapOverview=false;
  if(mapOverview&&plannerVisible){renderOverviewMap(bottomPad0);return;}
@@ -1903,9 +1917,56 @@ function movePlace(i,dir){reorderPlace(i,i+dir)}
 function removePlace(i){daysData[current].places.splice(i,1);render();renderTripList()}
 
 const plannerAside=document.querySelector('#screen-planner aside');
+const sheetScroll=document.querySelector('#sheetScroll');
+const sheetHandle=document.querySelector('#sheetHandle');
+const SHEET_SNAPS=[25,52,85];
+let sheetRatio=52;
+try{const savedSheetRatio=Number(localStorage.getItem('rp-sheet-ratio'));if(SHEET_SNAPS.includes(savedSheetRatio))sheetRatio=savedSheetRatio;}catch(e){}
+function applySheetRatio(ratio){
+ sheetRatio=Math.max(20,Math.min(85,ratio));
+ document.documentElement.style.setProperty('--sheet-h',sheetRatio+'%');
+ if(sheetHandle)sheetHandle.setAttribute('aria-valuenow',String(Math.round(sheetRatio)));
+}
+function snapSheetRatio(){
+ const snapped=SHEET_SNAPS.reduce((best,v)=>Math.abs(v-sheetRatio)<Math.abs(best-sheetRatio)?v:best,SHEET_SNAPS[0]);
+ applySheetRatio(snapped);
+ try{localStorage.setItem('rp-sheet-ratio',String(snapped));}catch(e){}
+}
+applySheetRatio(sheetRatio);
+if(sheetHandle){
+ let sheetDrag=null;
+ sheetHandle.addEventListener('pointerdown',e=>{
+  const mainEl=plannerAside.closest('main');
+  if(!mainEl||plannerAside.classList.contains('searching'))return;
+  e.preventDefault();
+  sheetDrag={id:e.pointerId,startY:e.clientY,startRatio:plannerAside.offsetHeight/mainEl.clientHeight*100,mainHeight:mainEl.clientHeight};
+  plannerAside.classList.add('sheet-dragging');
+  try{sheetHandle.setPointerCapture(e.pointerId);}catch(err){}
+ });
+ sheetHandle.addEventListener('pointermove',e=>{
+  if(!sheetDrag||e.pointerId!==sheetDrag.id)return;
+  e.preventDefault();
+  applySheetRatio(sheetDrag.startRatio+(sheetDrag.startY-e.clientY)/sheetDrag.mainHeight*100);
+ });
+ const endSheetDrag=e=>{
+  if(!sheetDrag||e.pointerId!==sheetDrag.id)return;
+  sheetDrag=null;
+  plannerAside.classList.remove('sheet-dragging');
+  snapSheetRatio();
+ };
+ sheetHandle.addEventListener('pointerup',endSheetDrag);
+ sheetHandle.addEventListener('pointercancel',endSheetDrag);
+ sheetHandle.addEventListener('keydown',e=>{
+  if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;
+  e.preventDefault();
+  const idx=SHEET_SNAPS.reduce((best,v,i)=>Math.abs(v-sheetRatio)<Math.abs(SHEET_SNAPS[best]-sheetRatio)?i:best,0);
+  applySheetRatio(SHEET_SNAPS[Math.max(0,Math.min(SHEET_SNAPS.length-1,idx+(e.key==='ArrowUp'?1:-1)))]);
+  try{localStorage.setItem('rp-sheet-ratio',String(sheetRatio));}catch(err){}
+ });
+}
 const placeSearchEl=document.querySelector('#placeSearch');
 let searchBlurTimer=null;
-function openSearchSheet(){clearTimeout(searchBlurTimer);plannerAside.classList.add('searching');plannerAside.scrollTop=0}
+function openSearchSheet(){clearTimeout(searchBlurTimer);plannerAside.classList.add('searching');if(sheetScroll)sheetScroll.scrollTop=0;plannerAside.scrollTop=0}
 function closeSearchSheet(){searchBlurTimer=setTimeout(()=>plannerAside.classList.remove('searching'),300)}
 placeSearchEl.addEventListener('focusin',openSearchSheet);
 placeSearchEl.addEventListener('click',openSearchSheet);
