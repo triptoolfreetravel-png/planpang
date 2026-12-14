@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-36';
+window.__RP_BUILD='2026-12-14-37';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -390,7 +390,7 @@ window.__RP_BUILD='2026-12-14-36';
 <section id="screen-splash" class="screen active"><div class="splash"><div class="splash-card"><div class="splash-logo">⌖</div><h1>루트팡</h1><p>잠시만 기다려주세요</p></div></div></section>
 <section id="screen-login" class="screen"><div class="phone-shell"><div class="auth"><div class="auth-logo"><span class="logo-mark">⌖</span><b style="font-size:22px">루트팡</b></div><h1>여행을 저장하려면<br>한 번만 로그인해요</h1><p>내 여행, 저장한 장소, AI가 채워준 동선을 기기가 바뀌어도 그대로 이어볼 수 있어요.</p><button class="login-btn kakao" type="button" onclick="startLogin('kakao')">카카오로 시작하기</button><button class="login-btn google" type="button" onclick="startLogin('google')">Google로 시작하기</button><div class="auth-status" id="authStatus" aria-live="polite"></div><button class="login-btn guest" onclick="showScreen('home')">내 여행으로 돌아가기</button><div class="fine">둘러보기에서도 이 브라우저에는 여행이 저장돼요.<br>AI 무료 체험은 로그인 후 쓸 수 있어요.</div></div></div></section>
 <section id="screen-home" class="screen"><div class="phone-shell"><div class="home"><div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>루트팡</div><div class="avatar" id="accountAvatar">?</div></div><h1>내 여행</h1><p class="sub">준비 중인 여행과 다녀온 추억이 여기에 쌓여요.</p><div class="account-bar" id="accountBar"></div><div class="save-status" aria-live="polite"></div><button class="create-card" onclick="showScreen('create')"><b>+ 새 여행 만들기</b><span>도시와 날짜만 정하면 지도에서 바로 동선을 짤 수 있어요.</span></button>
-<div id="tripList"><button class="trip-card" onclick="openTrip('sample-osaka')"><div class="trip-photo osaka"><span class="badge">예시 · 4일 동선</span></div><div class="trip-body"><h3>오사카 4일 예시</h3><p>12월 18일–21일 · 친구들과</p><div class="trip-meta"><span>장소 18곳</span><span>보기 전용</span><span>복사해서 내 여행으로</span></div></div></button></div><div class="trip-body"><h3>오사카 먹방 여행</h3><p>지난 여행 · 사진과 장소 14곳 저장됨</p><div class="trip-meta"><span>추억 보기</span><span>맛집 6곳</span><span>다시 가기</span></div></div></button></div>
+<div id="tripList"></div>
 </div><nav class="bottom-nav"><button class="active"><i>⌖</i>내 여행</button><button onclick="showScreen('planner')"><i>🗺</i>지도</button><button><i>✦</i>AI 추천</button><button type="button" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
 
 <section id="screen-create" class="screen"><div class="create">
@@ -558,7 +558,7 @@ const CITY_CENTERS={
 const sampleTrips=[
  {id:'sample-osaka',city:'오사카',region:'일본',country:'일본',group:'친구들과',start:'2026-12-18',end:'2026-12-21',badge:'4일 동선',photoClass:'osaka',sample:true,title:'오사카 4일 예시',metaOverride:['장소 18곳','보기 전용','복사해서 내 여행으로'],days:sampleOsakaDays}
 ];
-const SAMPLE_HIDDEN_KEY='routepang.sampleOsaka.hidden.v1';
+const SAMPLE_HIDDEN_KEY='routepang.sampleOsaka.hidden.v2';
 function sampleHidden(){return storageGet(SAMPLE_HIDDEN_KEY)==='1';}
 function hideSampleTrip(event){
  if(event){event.preventDefault();event.stopPropagation();}
@@ -719,6 +719,7 @@ function updatePlannerHeader(){
  if(aiInput&&aiInput.dataset.city!==city.name){aiInput.value='근처 '+city.name+' 맛집 알려줘';aiInput.dataset.city=city.name;}
 }
 function renderTripList(){
+ syncDisplayedTrips();
  const wrap=document.querySelector('#tripList');if(!wrap)return;
  const note=sampleHidden()?'':(myTrips.length?'<p class="sample-note">아래 예시는 동선 보기 전용이에요. 복사하면 내 여행으로 만들어 수정할 수 있어요.</p>':'<p class="sample-note">아직 만든 여행이 없어 오사카 예시를 보여드려요. 동선만 둘러보고, 마음에 들면 복사해서 내 여행으로 만들어보세요.</p>');
  wrap.innerHTML=note+trips.map(t=>{
