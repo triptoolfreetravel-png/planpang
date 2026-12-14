@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-22';
+window.__RP_BUILD='2026-12-14-23';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -234,6 +234,17 @@ window.__RP_BUILD='2026-12-14-22';
   .travel-line [data-travel-text]{flex:1;min-width:0;word-break:keep-all}
   .travel-line .travel-expected{color:var(--muted);font-weight:700;white-space:nowrap}
   .travel-line .travel-arrow{flex:0 0 auto;align-self:center;color:#94a3b8;font-size:16px;font-weight:900;line-height:1}
+  .travel-line-wrap{display:flex;align-items:stretch;gap:6px;margin:1px 0 1px 47px}
+  .travel-line-wrap .travel-line{flex:1;min-width:0;margin:0}
+  .travel-edit{flex:0 0 auto;width:38px;border:1px solid #e2e8f0;background:#fff;border-radius:14px;color:#64748b;font-size:15px;font-weight:900;cursor:pointer}
+  .travel-edit:hover{border-color:#bfdbfe;background:var(--blue-soft);color:var(--blue)}
+  .travel-hidden-line{width:100%;border:1px dashed #cbd5e1;background:transparent;border-radius:14px;padding:7px 10px;color:#94a3b8;font-size:12px;font-weight:800;cursor:pointer;text-align:center}
+  .travel-hidden-line:hover{border-color:#93c5fd;color:var(--blue);background:var(--blue-soft)}
+  .travel-manual-badge{color:var(--blue);font-weight:900;white-space:nowrap}
+  .travel-tools-actions{display:flex;gap:6px;flex:none}
+  .travel-hide-toggle{border:1px solid var(--line);background:#fff;color:#64748b;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:900;white-space:nowrap;cursor:pointer}
+  .segment-hide-row{display:flex;align-items:center;gap:9px;margin-top:18px;padding:13px 14px;border:1px solid var(--line);border-radius:15px;font-weight:850;color:#465364;cursor:pointer}
+  .segment-hide-row input{width:19px;height:19px;accent-color:var(--blue)}
   .save-status{min-height:18px;margin:-14px 0 14px;color:var(--muted);font-size:12px;font-weight:800}
   .planner-tools .save-status{min-height:0;margin:0;flex-shrink:0}
   .sample-note{color:var(--muted);font-size:13px;line-height:1.55;margin:0 0 4px}
@@ -286,7 +297,7 @@ window.__RP_BUILD='2026-12-14-22';
       <div class="chips"><button class="chip active">전체</button><button class="chip">맛집</button><button class="chip">카페</button><button class="chip">관광지</button><button class="chip">쇼핑</button></div>
       <div class="planner-tools"><button class="soft" type="button" onclick="openAddCityModal()">+ 도시 추가</button><span class="tools-hint">구간 경계를 끌면 날짜 배정이 바뀌어요</span><span class="save-status" aria-live="polite"></span></div><div class="city-bar" id="cityBar"></div><div class="days" id="days"></div>
       <div class="section-head"><h2 id="dayTitle">1일차 동선</h2><span id="routeMeta">4곳 · 약 5.2km</span></div>
-      <div class="travel-tools" id="travelTools" hidden><span id="travelBasis">현지 오전 8시 출발 기준 예상</span><button class="travel-refresh" id="travelRefreshBtn" type="button" onclick="refreshTravelTimes()">실시간으로 다시 계산</button></div>
+      <div class="travel-tools" id="travelTools" hidden><span id="travelBasis">현지 오전 8시 출발 기준 예상</span><span class="travel-tools-actions"><button class="travel-hide-toggle" id="travelHideToggleBtn" type="button" onclick="toggleDayTravelHidden()">이동칸 숨기기</button><button class="travel-refresh" id="travelRefreshBtn" type="button" onclick="refreshTravelTimes()">실시간으로 다시 계산</button></span></div>
       <div class="timeline" id="timeline"></div>
       <section class="ai">
         <h2>AI에게 물어보기</h2>
@@ -696,6 +707,7 @@ function normalizeLoadedTrip(data,id){
   places:Array.isArray(d.places)?d.places:[]
  }));
  trip.sample=false;
+ if(!trip.travelSegments||typeof trip.travelSegments!=='object'||Array.isArray(trip.travelSegments))trip.travelSegments={};
  ensureTripCities(trip);
  return trip;
 }
@@ -1486,13 +1498,120 @@ function googleDirectionsUrl(a,b,mode){
  if(b.placeId)params.set('destination_place_id',b.placeId);
  return 'https://www.google.com/maps/dir/?'+params.toString();
 }
-function travelLineHtml(day,a,b){
- if(!travelSegmentEligible(a,b))return '';
+const TRAVEL_MANUAL_MODES={
+ walk:{label:'도보',icon:'🚶',directions:'walking'},
+ transit:{label:'대중교통',icon:'🚇',directions:'transit'},
+ taxi:{label:'택시',icon:'🚕',directions:'driving'},
+ private:{label:'전용차량',icon:'🚐',directions:'driving'},
+ rental:{label:'렌트카',icon:'🚗',directions:'driving'},
+ custom:{label:'직접 입력',icon:'✎',directions:'transit'}
+};
+function travelSegmentKey(a,b){return placeTravelId(a)+'->'+placeTravelId(b);}
+function travelSegmentSettings(a,b){
+ if(!activeTrip||!activeTrip.travelSegments||typeof activeTrip.travelSegments!=='object'||Array.isArray(activeTrip.travelSegments))return {};
+ return activeTrip.travelSegments[travelSegmentKey(a,b)]||{};
+}
+function isManualTravel(settings){return !!(settings&&settings.mode&&settings.mode!=='auto'&&TRAVEL_MANUAL_MODES[settings.mode]);}
+function manualTravelText(settings){
+ const mode=TRAVEL_MANUAL_MODES[settings.mode]||TRAVEL_MANUAL_MODES.custom;
+ const label=settings.mode==='custom'&&settings.customMode?settings.customMode:mode.label;
+ const parts=[mode.icon+' '+label+(Number.isFinite(Number(settings.minutes))&&Number(settings.minutes)>0?' '+formatTravelMinutes(Number(settings.minutes)):'')];
+ if(settings.memo)parts.push(settings.memo);
+ return parts.join(' · ');
+}
+function travelLineHtml(day,a,b,index){
+ const settings=travelSegmentSettings(a,b);
+ const manual=isManualTravel(settings);
+ if(!travelSegmentEligible(a,b)&&!manual&&!settings.hidden)return '';
+ if(settings.hidden){
+  return `<div class="travel-line-wrap"><button class="travel-hidden-line" type="button" onclick="unhideTravelSegment(${index})" title="이동 정보 다시 보이기">이동 정보 숨김 · 눌러서 보이기</button></div>`;
+ }
  const basis=travelBasisFor(day,current);day._travelBasisKey=basis.key;
  const walkKey=travelCacheKey(day,a,b,'WALKING',basis.key);
  const transitKey=travelCacheKey(day,a,b,'TRANSIT',basis.key);
  const drivingKey=travelCacheKey(day,a,b,'DRIVING',basis.key);
- return `<a class="travel-line" href="${esc(googleDirectionsUrl(a,b,'transit'))}" target="_blank" rel="noopener" data-travel-walk="${esc(walkKey)}" data-travel-transit="${esc(transitKey)}" data-travel-driving="${esc(drivingKey)}" data-directions-transit="${esc(googleDirectionsUrl(a,b,'transit'))}" data-directions-walking="${esc(googleDirectionsUrl(a,b,'walking'))}" data-directions-driving="${esc(googleDirectionsUrl(a,b,'driving'))}" title="구글지도에서 길찾기 열기"><span data-travel-text>이동 시간 계산 중…</span><span class="travel-arrow">›</span></a>`;
+ const directionsMode=manual?TRAVEL_MANUAL_MODES[settings.mode].directions:'transit';
+ const text=manual?esc(manualTravelText(settings))+' <span class="travel-manual-badge">(직접 입력)</span>':'이동 시간 계산 중…';
+ return `<div class="travel-line-wrap"><a class="travel-line" href="${esc(googleDirectionsUrl(a,b,directionsMode))}" target="_blank" rel="noopener" data-manual="${manual?'1':''}" data-travel-walk="${esc(walkKey)}" data-travel-transit="${esc(transitKey)}" data-travel-driving="${esc(drivingKey)}" data-directions-transit="${esc(googleDirectionsUrl(a,b,'transit'))}" data-directions-walking="${esc(googleDirectionsUrl(a,b,'walking'))}" data-directions-driving="${esc(googleDirectionsUrl(a,b,'driving'))}" title="구글지도에서 길찾기 열기"><span data-travel-text>${text}</span><span class="travel-arrow">›</span></a><button class="travel-edit" type="button" onclick="openSegmentModal(${index})" title="이동수단 직접 입력" aria-label="${esc(a.name)}에서 ${esc(b.name)} 이동수단 편집">✎</button></div>`;
+}
+let editingSegmentIndex=null;
+function openSegmentModal(index){
+ const day=daysData[current];if(!day)return;
+ const a=day.places[index],b=day.places[index+1];if(!a||!b)return;
+ editingSegmentIndex=index;
+ const settings=travelSegmentSettings(a,b);
+ document.querySelector('#segmentTitle').textContent=a.name+' → '+b.name;
+ document.querySelector('#segmentMode').value=isManualTravel(settings)?settings.mode:'auto';
+ document.querySelector('#segmentCustomMode').value=settings.customMode||'';
+ document.querySelector('#segmentMinutes').value=Number.isFinite(Number(settings.minutes))&&Number(settings.minutes)>0?settings.minutes:'';
+ document.querySelector('#segmentMemo').value=settings.memo||'';
+ document.querySelector('#segmentHidden').checked=!!settings.hidden;
+ syncSegmentCustomMode();
+ document.querySelector('#segmentModal').classList.add('active');
+}
+function syncSegmentCustomMode(){
+ const custom=document.querySelector('#segmentMode').value==='custom';
+ document.querySelector('#segmentCustomModeWrap').hidden=!custom;
+}
+function closeSegmentModal(){
+ editingSegmentIndex=null;
+ document.querySelector('#segmentModal').classList.remove('active');
+}
+function saveSegmentSettings(settings){
+ const day=daysData[current];if(!day||editingSegmentIndex===null)return;
+ const a=day.places[editingSegmentIndex],b=day.places[editingSegmentIndex+1];if(!a||!b)return;
+ if(!activeTrip.travelSegments||typeof activeTrip.travelSegments!=='object'||Array.isArray(activeTrip.travelSegments))activeTrip.travelSegments={};
+ const key=travelSegmentKey(a,b);
+ if(!settings||(!isManualTravel(settings)&&!settings.hidden))delete activeTrip.travelSegments[key];
+ else activeTrip.travelSegments[key]=settings;
+ closeSegmentModal();
+ render();
+}
+function saveSegmentModal(){
+ const mode=document.querySelector('#segmentMode').value;
+ const minutes=parseInt(document.querySelector('#segmentMinutes').value,10);
+ saveSegmentSettings({
+  mode,
+  customMode:document.querySelector('#segmentCustomMode').value.trim(),
+  minutes:Number.isFinite(minutes)&&minutes>0?minutes:null,
+  memo:document.querySelector('#segmentMemo').value.trim(),
+  hidden:document.querySelector('#segmentHidden').checked
+ });
+}
+function resetSegmentToAuto(){
+ const hidden=document.querySelector('#segmentHidden').checked;
+ saveSegmentSettings(hidden?{mode:'auto',hidden:true}:null);
+}
+function unhideTravelSegment(index){
+ const day=daysData[current];if(!day)return;
+ const a=day.places[index],b=day.places[index+1];if(!a||!b)return;
+ const settings={...travelSegmentSettings(a,b),hidden:false};
+ if(!activeTrip.travelSegments)activeTrip.travelSegments={};
+ const key=travelSegmentKey(a,b);
+ if(isManualTravel(settings))activeTrip.travelSegments[key]=settings;
+ else delete activeTrip.travelSegments[key];
+ render();
+}
+function dayTravelPairs(){
+ const day=daysData[current];if(!day)return [];
+ const pairs=[];
+ for(let i=0;i<day.places.length-1;i++){
+  const a=day.places[i],b=day.places[i+1],settings=travelSegmentSettings(a,b);
+  if(travelSegmentEligible(a,b)||isManualTravel(settings)||settings.hidden)pairs.push({a,b,settings,index:i});
+ }
+ return pairs;
+}
+function toggleDayTravelHidden(){
+ const pairs=dayTravelPairs();if(!pairs.length)return;
+ const hide=!pairs.every(({settings})=>settings.hidden);
+ if(!activeTrip.travelSegments)activeTrip.travelSegments={};
+ pairs.forEach(({a,b,settings})=>{
+  const next={...settings,hidden:hide};
+  const key=travelSegmentKey(a,b);
+  if(isManualTravel(next)||next.hidden)activeTrip.travelSegments[key]=next;
+  else delete activeTrip.travelSegments[key];
+ });
+ render();
 }
 function travelResultText(entry,icon,label){
  if(!entry||entry.status==='loading')return null;
@@ -1500,6 +1619,7 @@ function travelResultText(entry,icon,label){
  return null;
 }
 function paintTravelLine(el){
+ if(el.dataset.manual)return;
  const walk=travelCache.get(el.dataset.travelWalk);
  const transit=travelCache.get(el.dataset.travelTransit);
  const driving=travelCache.get(el.dataset.travelDriving);
@@ -1545,7 +1665,8 @@ function currentTravelSegments(){
  const segments=[];
  for(let i=0;i<day.places.length-1;i++){
   const a=day.places[i],b=day.places[i+1];
-  if(travelSegmentEligible(a,b))segments.push({day,a,b,basis:travelBasisFor(day,current)});
+  const settings=travelSegmentSettings(a,b);
+  if(travelSegmentEligible(a,b)&&!settings.hidden&&!isManualTravel(settings))segments.push({day,a,b,basis:travelBasisFor(day,current)});
  }
  return segments;
 }
@@ -1553,11 +1674,15 @@ function updateTravelTools(){
  const tools=document.querySelector('#travelTools');
  if(!tools)return;
  const segments=currentTravelSegments();
- tools.hidden=segments.length===0;
+ const pairs=dayTravelPairs();
+ tools.hidden=pairs.length===0;
+ const hideBtn=document.querySelector('#travelHideToggleBtn');
+ if(hideBtn)hideBtn.textContent=pairs.length&&pairs.every(({settings})=>settings.hidden)?'이동칸 보이기':'이동칸 숨기기';
  const basis=document.querySelector('#travelBasis');
  if(basis)basis.textContent=travelBasisFor(daysData[current],current).label;
  const btn=document.querySelector('#travelRefreshBtn');
  if(!btn)return;
+ btn.hidden=segments.length===0;
  const loading=segments.some(({day,a,b,basis})=>['WALKING','DRIVING','TRANSIT'].some(mode=>{
   const entry=travelCache.get(travelCacheKey(day,a,b,mode,basis.key));
   return !entry||entry.status==='loading';
@@ -1651,7 +1776,7 @@ function render(options={}){
  document.querySelector('#dayTitle').textContent=d.label+' · '+city.name+' 동선';
  document.querySelector('#routeMeta').textContent=d.places.length?d.places.length+'곳 · 지도에서 확인 중':'아직 장소가 없어요';
  const placeCardHtml=(p,i)=>`<article class="place"><div class="num">${i+1}</div><div><h3>${esc(p.name)}</h3><div class="meta">${esc(p.meta)}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}<span class="tag ${p.cls}">${esc(p.tag)}</span></div><div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="icon" type="button" title="위로" aria-label="${esc(p.name)} 위로" onclick="movePlace(${i},-1)">↑</button><button class="icon" type="button" title="아래로" aria-label="${esc(p.name)} 아래로" onclick="movePlace(${i},1)">↓</button><button class="icon" type="button" title="삭제" aria-label="${esc(p.name)} 삭제" onclick="removePlace(${i})">×</button></div></article>`;
- const placesHtml=d.places.length?d.places.map((p,i)=>`<div class="place-drag-wrap" data-drag-item>${placeCardHtml(p,i)}${i<d.places.length-1?travelLineHtml(d,p,d.places[i+1]):''}</div>`).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색해서 추가해보세요.<br>추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
+ const placesHtml=d.places.length?d.places.map((p,i)=>`<div class="place-drag-wrap" data-drag-item>${placeCardHtml(p,i)}${i<d.places.length-1?travelLineHtml(d,p,d.places[i+1],i):''}</div>`).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색해서 추가해보세요.<br>추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
  document.querySelector('#timeline').innerHTML=transferCardHtml()+placesHtml;
  // 이동 카드(도시 간)는 드래그 대상이 아니고 항상 맨 위에 고정된다.
  attachDragList(document.querySelector('#timeline'),reorderPlace);
@@ -2071,6 +2196,19 @@ function showScreen(name){if(name==='home')renderTripList();if(name==='create')r
  <div class="form-field"><label>도착역/공항</label><input id="transferTo" placeholder="예: 리옹 파르디유역"></div>
 </div>
 <button class="primary create-submit" style="margin-top:20px" type="button" onclick="saveTransfer()">저장하기</button>
+</div></div>
+
+
+<div class="modal-backdrop" id="segmentModal" onclick="if(event.target===this)closeSegmentModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="segmentTitle">이동 구간</h2><p>전용차량처럼 정해진 이동 방법이 있으면 직접 적어둘 수 있어요.</p></div><button class="icon" type="button" onclick="closeSegmentModal()">×</button></div>
+<div class="form-grid">
+ <div class="form-field"><label>이동수단</label><select id="segmentMode" onchange="syncSegmentCustomMode()"><option value="auto">자동 계산</option><option value="walk">도보</option><option value="transit">대중교통</option><option value="taxi">택시</option><option value="private">전용차량</option><option value="rental">렌트카</option><option value="custom">직접 입력</option></select></div>
+ <div class="form-field"><label>예상 시간 (분)</label><input id="segmentMinutes" type="number" min="1" max="1440" inputmode="numeric" placeholder="예: 35"></div>
+ <div class="form-field" id="segmentCustomModeWrap" hidden><label>이동수단 이름</label><input id="segmentCustomMode" placeholder="예: 호텔 셔틀, 페리"></div>
+ <div class="form-field"><label>메모</label><input id="segmentMemo" placeholder="예: 기사님 미팅, 차량 번호"></div>
+</div>
+<label class="segment-hide-row"><input id="segmentHidden" type="checkbox"><span>이 이동칸 숨기기</span></label>
+<button class="primary create-submit" style="margin-top:18px" type="button" onclick="saveSegmentModal()">저장하기</button>
+<button class="soft create-submit" style="margin-top:9px" type="button" onclick="resetSegmentToAuto()">자동 계산으로 되돌리기</button>
 </div></div>
 
 <div class="modal-backdrop" id="deleteTripModal" role="dialog" aria-modal="true" aria-labelledby="deleteTripTitle" onclick="if(event.target===this)closeDeleteTripModal()"><div class="modal confirm-modal"><h2 id="deleteTripTitle">이 여행을 삭제할까요?</h2><p><span class="confirm-trip-name" id="deleteTripName"></span> 여행과 저장한 장소가 삭제돼요.</p><div class="confirm-actions"><button class="confirm-cancel" id="deleteTripCancel" type="button" onclick="closeDeleteTripModal()">취소</button><button class="confirm-delete" type="button" onclick="confirmDeleteTrip()">삭제</button></div></div></div>
