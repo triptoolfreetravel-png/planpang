@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-18';
+window.__RP_BUILD='2026-12-14-19';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -234,7 +234,14 @@ window.__RP_BUILD='2026-12-14-18';
   .planner-tools .save-status{min-height:0;margin:0;flex-shrink:0}
   .sample-note{color:var(--muted);font-size:13px;line-height:1.55;margin:0 0 4px}
   .trip-card{position:relative;display:block;cursor:pointer}
-  .trip-delete{position:absolute;right:12px;top:12px;z-index:2;border:1px solid #fecaca;background:rgba(255,255,255,.95);color:#dc2626;border-radius:999px;padding:7px 10px;font-size:12px;font-weight:900;box-shadow:0 6px 16px rgba(23,32,42,.12)}
+  .trip-delete{position:absolute;right:10px;top:10px;z-index:3;min-width:64px;min-height:44px;border:1px solid #fecaca;background:rgba(255,255,255,.97);color:#dc2626;border-radius:999px;padding:10px 14px;font-size:13px;font-weight:900;box-shadow:0 6px 16px rgba(23,32,42,.14);touch-action:manipulation;cursor:pointer}
+
+  .confirm-modal{text-align:left}
+  .confirm-modal .confirm-trip-name{font-weight:900;color:var(--ink)}
+  .confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+  .confirm-actions button{min-height:52px;border-radius:15px;font-size:16px;font-weight:900;touch-action:manipulation;cursor:pointer}
+  .confirm-cancel{border:1px solid var(--line);background:#fff;color:var(--ink)}
+  .confirm-delete{border:0;background:#dc2626;color:#fff}
 </style>
 </head>
 <body>
@@ -496,7 +503,7 @@ function renderTripList(){
   card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openTrip(card.dataset.openTrip);}});
  });
  wrap.querySelectorAll('[data-delete-trip]').forEach(btn=>{
-  btn.addEventListener('click',e=>deleteTrip(btn.dataset.deleteTrip,e));
+  btn.addEventListener('click',e=>requestDeleteTrip(btn.dataset.deleteTrip,e));
  });
 }
 let userOpenedTrip=false;
@@ -753,11 +760,38 @@ async function loadTripsFromServer(){
   }
  }
 }
-async function deleteTrip(id,event){
+let pendingDeleteTripId=null;
+function requestDeleteTrip(id,event){
  if(event){event.preventDefault();event.stopPropagation();}
  const trip=myTrips.find(t=>t.id===id);
  if(!trip)return;
- if(!confirm('“'+tripDisplayTitle(trip)+'” 여행을 삭제할까요?'))return;
+ pendingDeleteTripId=id;
+ const nameEl=document.querySelector('#deleteTripName');
+ if(nameEl)nameEl.textContent='“'+tripDisplayTitle(trip)+'”';
+ const modal=document.querySelector('#deleteTripModal');
+ if(modal){
+  modal.classList.add('active');
+  const cancel=document.querySelector('#deleteTripCancel');
+  if(cancel)setTimeout(()=>cancel.focus(),0);
+ }else{
+  // 모달을 찾지 못하는 비정상 상황에서도 삭제가 막히지 않게 한다.
+  pendingDeleteTripId=null;
+  performDeleteTrip(id);
+ }
+}
+function closeDeleteTripModal(){
+ pendingDeleteTripId=null;
+ const modal=document.querySelector('#deleteTripModal');
+ if(modal)modal.classList.remove('active');
+}
+function confirmDeleteTrip(){
+ const id=pendingDeleteTripId;
+ closeDeleteTripModal();
+ if(id)performDeleteTrip(id);
+}
+async function performDeleteTrip(id){
+ const trip=myTrips.find(t=>t.id===id);
+ if(!trip)return;
  deletedTripIds.add(id);
  clearTimeout(saveTimers.get(id));saveTimers.delete(id);
  dirtyTripIds.delete(id);lastSeenSnapshots.delete(id);lastSavedSnapshots.delete(id);
@@ -1788,6 +1822,8 @@ function showScreen(name){if(name==='home')renderTripList();if(name==='create')r
 </div>
 <button class="primary create-submit" style="margin-top:20px" type="button" onclick="saveTransfer()">저장하기</button>
 </div></div>
+
+<div class="modal-backdrop" id="deleteTripModal" role="dialog" aria-modal="true" aria-labelledby="deleteTripTitle" onclick="if(event.target===this)closeDeleteTripModal()"><div class="modal confirm-modal"><h2 id="deleteTripTitle">이 여행을 삭제할까요?</h2><p><span class="confirm-trip-name" id="deleteTripName"></span> 여행과 저장한 장소가 삭제돼요.</p><div class="confirm-actions"><button class="confirm-cancel" id="deleteTripCancel" type="button" onclick="closeDeleteTripModal()">취소</button><button class="confirm-delete" type="button" onclick="confirmDeleteTrip()">삭제</button></div></div></div>
 </div>
 </body>
 </html>
