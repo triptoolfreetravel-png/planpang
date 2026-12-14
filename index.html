@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-14-13';
+window.__RP_BUILD='2026-12-14-14';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -217,6 +217,14 @@ window.__RP_BUILD='2026-12-14-13';
   .day.active{border-color:var(--blue);background:var(--blue);color:#fff}
   .day.active span,.day.active .day-city{color:rgba(255,255,255,.88)}
   .section-head{margin:8px 0 8px}
+  .travel-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0 8px;color:var(--muted);font-size:12px;font-weight:700}
+  .travel-tools[hidden]{display:none}
+  .travel-refresh{border:1px solid var(--line);background:#fff;color:var(--blue);border-radius:999px;padding:6px 10px;font-size:12px;font-weight:900;white-space:nowrap}
+  .travel-refresh[disabled]{opacity:.55;cursor:wait}
+  .travel-line{position:relative;z-index:1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-3px 0 -3px 47px;padding:7px 10px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:999px;color:#526174;font-size:12.5px;font-weight:800;line-height:1.35;text-decoration:none}
+  .travel-line:hover{border-color:#bfdbfe;background:var(--blue-soft);color:var(--blue)}
+  .travel-line .travel-expected{color:var(--muted);font-weight:700}
+  .travel-line .travel-arrow{color:#94a3b8;font-weight:900}
 </style>
 </head>
 <body>
@@ -257,6 +265,7 @@ window.__RP_BUILD='2026-12-14-13';
       <div class="chips"><button class="chip active">전체</button><button class="chip">맛집</button><button class="chip">카페</button><button class="chip">관광지</button><button class="chip">쇼핑</button></div>
       <div class="planner-tools"><button class="soft" type="button" onclick="openAddCityModal()">+ 도시 추가</button><span class="tools-hint">구간 경계를 끌면 날짜 배정이 바뀌어요</span></div><div class="city-bar" id="cityBar"></div><div class="days" id="days"></div>
       <div class="section-head"><h2 id="dayTitle">1일차 동선</h2><span id="routeMeta">4곳 · 약 5.2km</span></div>
+      <div class="travel-tools" id="travelTools" hidden><span id="travelBasis">현지 오전 8시 출발 기준 예상</span><button class="travel-refresh" id="travelRefreshBtn" type="button" onclick="refreshTravelTimes()">실시간으로 다시 계산</button></div>
       <div class="timeline" id="timeline"></div>
       <section class="ai">
         <h2>AI에게 물어보기</h2>
@@ -321,10 +330,10 @@ let current=0;
 // 그 외 render에서는 사용자가 확대·이동한 지도 상태를 그대로 유지한다.
 let mapFitPending=true;
 let mapOverview=false;
-function cityEntry(name,extra={}){return {name,country:extra.country||'',region:extra.region||'',center:extra.center||CITY_CENTERS[name]||null}}
+function cityEntry(name,extra={}){return {name,country:extra.country||'',region:extra.region||'',center:extra.center||CITY_CENTERS[name]||null,utcOffsetMinutes:Number.isFinite(extra.utcOffsetMinutes)?extra.utcOffsetMinutes:null}}
 function ensureTripCities(t){
  if(!Array.isArray(t.cities)||!t.cities.length)t.cities=[cityEntry(t.city||'바르셀로나',{country:t.country||'',region:t.region||'',center:t.center||null})];
- t.cities=t.cities.map(c=>typeof c==='string'?cityEntry(c):cityEntry(c.name,{country:c.country,region:c.region,center:c.center}));
+ t.cities=t.cities.map(c=>typeof c==='string'?cityEntry(c):cityEntry(c.name,{country:c.country,region:c.region,center:c.center,utcOffsetMinutes:c.utcOffsetMinutes}));
  t.days.forEach(d=>{if(!Number.isInteger(d.cityIndex)||d.cityIndex<0||d.cityIndex>=t.cities.length)d.cityIndex=0;if(!d.transfer)d.transfer={};});
  if(!t.city)t.city=t.cities[0].name;
  if(!t.center)t.center=t.cities[0].center;
@@ -482,7 +491,7 @@ async function initGoogleMaps(){
   if(!res.ok)throw new Error('config '+res.status);
   const cfg=await res.json();
   const key=(cfg&&cfg.googleMapsApiKey)||'';
-  if(!key){console.info('[routepang] Google Maps 키 없음 — 폴백 지도 사용');return;}
+  if(!key){travelServiceUnavailable=true;console.info('[routepang] Google Maps 키 없음 — 폴백 지도 사용');render();return;}
   await new Promise((resolve,reject)=>{
    window.__routepangMapsReady=resolve;
    const sc=document.createElement('script');
@@ -494,7 +503,7 @@ async function initGoogleMaps(){
   attachAutocomplete();attachCityAutocomplete();attachPlannerCityAutocomplete();
   if(document.querySelector('#screen-planner').classList.contains('active'))ensureGoogleMap();
   render();
- }catch(e){console.warn('[routepang] Google Maps 초기화 실패 — 폴백 지도 사용',e);}
+ }catch(e){travelServiceUnavailable=true;console.warn('[routepang] Google Maps 초기화 실패 — 폴백 지도 사용',e);render();}
 }
 function ensureGoogleMap(){
  if(!mapsReady||!window.google||!google.maps)return;
@@ -649,7 +658,7 @@ function addPoiToItinerary(){
  if(!currentPoi||poiAlreadyAdded(currentPoi))return;
  const poi=currentPoi;
  const wasEmpty=daysData[current].places.length===0;
- const newPlace={name:poi.name,meta:poi.address||'지도에서 저장한 장소',tag:'저장됨',cls:'',lat:poi.lat,lng:poi.lng,placeId:poi.placeId||'',address:poi.address||'',rating:poi.rating||null,userRatingCount:poi.userRatingCount||null};
+ const newPlace={name:poi.name,meta:poi.address||'지도에서 저장한 장소',tag:'저장됨',cls:'',lat:poi.lat,lng:poi.lng,placeId:poi.placeId||'',address:poi.address||'',rating:poi.rating||null,userRatingCount:poi.userRatingCount||null,cityName:dayCity(activeTrip,current).name,utcOffsetMinutes:Number.isFinite(poi.utcOffsetMinutes)?poi.utcOffsetMinutes:null};
  daysData[current].places.push(newPlace);
  render({focusPlace:newPlace,firstPlace:wasEmpty});
  renderPoiCard(poi); // 버튼을 '이미 일정에 추가됨'으로 갱신
@@ -664,7 +673,7 @@ async function openPoiCard(placeId,latLng){
   const {Place}=await google.maps.importLibrary('places');
   const place=new Place({id:placeId});
   // 리뷰·사진·영업시간은 비용 등급이 높아 클릭했을 때만 조회한다.
-  await place.fetchFields({fields:['displayName','formattedAddress','location','id','rating','userRatingCount','photos','reviews','regularOpeningHours']});
+  await place.fetchFields({fields:['displayName','formattedAddress','location','id','rating','userRatingCount','photos','reviews','regularOpeningHours','utcOffsetMinutes']});
   let photoUrl='';
   try{if(place.photos&&place.photos.length)photoUrl=place.photos[0].getURI({maxWidth:800,maxHeight:450});}catch(e){}
   let todayHours='';
@@ -684,7 +693,7 @@ async function openPoiCard(placeId,latLng){
     text:typeof r.text==='string'?r.text:((r.text&&r.text.text)||''),
     when:r.relativePublishTimeDescription||''
    })),
-   placeId:place.id||placeId,
+   placeId:place.id||placeId,utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null,
    lat:place.location?place.location.lat():fallback.lat,
    lng:place.location?place.location.lng():fallback.lng
   };
@@ -712,7 +721,7 @@ async function attachAutocomplete(){
   el.addEventListener('gmp-select',async({placePrediction})=>{
    try{
     const place=placePrediction.toPlace();
-    await place.fetchFields({fields:['displayName','formattedAddress','location','id','rating','userRatingCount']});
+    await place.fetchFields({fields:['displayName','formattedAddress','location','id','rating','userRatingCount','utcOffsetMinutes']});
     if(!place.location){console.info('[routepang] 좌표 없는 장소 선택 — 추가하지 않음');return;}
     const wasEmpty=daysData[current].places.length===0;
     const newPlace={
@@ -721,7 +730,7 @@ async function attachAutocomplete(){
      tag:'저장됨',cls:'',
      lat:place.location.lat(),lng:place.location.lng(),
      placeId:place.id||'',address:place.formattedAddress||'',
-     rating:place.rating||null,userRatingCount:place.userRatingCount||null
+     rating:place.rating||null,userRatingCount:place.userRatingCount||null,cityName:dayCity(activeTrip,current).name,utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null
     };
     daysData[current].places.push(newPlace);
     try{el.value='';}catch(e){}
@@ -746,11 +755,11 @@ async function attachCityAutocomplete(){
   el.addEventListener('gmp-select',async({placePrediction})=>{
    try{
     const place=placePrediction.toPlace();
-    await place.fetchFields({fields:['displayName','formattedAddress','location','id','addressComponents']});
+    await place.fetchFields({fields:['displayName','formattedAddress','location','id','addressComponents','utcOffsetMinutes']});
     if(!place.location){console.info('[routepang] 좌표 없는 도시 선택 — 적용하지 않음');return;}
     const countryComp=(place.addressComponents||[]).find(c=>(c.types||[]).includes('country'));
     const country=countryComp?(countryComp.longText||countryComp.shortText||''):'';
-    addSelectedCity(cityEntry(place.displayName||'선택한 도시',{country,region:country,center:{lat:place.location.lat(),lng:place.location.lng(),zoom:12}}));
+    addSelectedCity(cityEntry(place.displayName||'선택한 도시',{country,region:country,center:{lat:place.location.lat(),lng:place.location.lng(),zoom:12},utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null}));
     try{el.value='';}catch(e){}
    }catch(e){console.warn('[routepang] 도시 정보 가져오기 실패',e);}
   });
@@ -771,12 +780,12 @@ async function attachPlannerCityAutocomplete(){
   el.addEventListener('gmp-select',async({placePrediction})=>{
    try{
     const place=placePrediction.toPlace();
-    await place.fetchFields({fields:['displayName','formattedAddress','location','id','addressComponents']});
+    await place.fetchFields({fields:['displayName','formattedAddress','location','id','addressComponents','utcOffsetMinutes']});
     if(!place.location)return;
     const countryComp=(place.addressComponents||[]).find(c=>(c.types||[]).includes('country'));
     const country=countryComp?(countryComp.longText||countryComp.shortText||''):'';
     try{el.value='';}catch(e){}
-    addPlannerCity(cityEntry(place.displayName||'선택한 도시',{country,region:country,center:{lat:place.location.lat(),lng:place.location.lng(),zoom:12}}));
+    addPlannerCity(cityEntry(place.displayName||'선택한 도시',{country,region:country,center:{lat:place.location.lat(),lng:place.location.lng(),zoom:12},utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null}));
    }catch(e){console.warn('[routepang] 도시 추가 정보 가져오기 실패',e);}
   });
  }catch(e){console.warn('[routepang] 도시 추가 검색 초기화 실패 — 인기 도시 칩으로 선택',e);}
@@ -875,14 +884,302 @@ function transferCardHtml(){
  const summary=transferSummary(daysData[current].transfer);
  return `<button class="transfer-card" type="button" onclick="openTransferModal()"><b>${esc(prev.name)} → ${esc(city.name)} 이동</b><span>${esc(summary||'기차·버스 등 이동 방법을 직접 입력해보세요')}</span><small>${summary?'눌러서 수정하기':'눌러서 입력하기 · 비워둬도 돼요'}</small></button>`;
 }
+
+// ── 도시 내 이동 시간 (도보/대중교통) ─────────────────────
+// 기본 계산은 여행 날짜 현지 오전 8시 출발 기준이다.
+// 같은 세션 안에서는 메모리 캐시로 같은 구간 중복 호출을 막고,
+// '실시간으로 다시 계산'은 캐시 세대를 바꿔 현재 시각으로 강제 재계산한다.
+let directionsService=null;
+let travelServiceUnavailable=false;
+const travelCache=new Map(); // 세션 메모리 캐시: 구간+수단+계산세대 -> {status,minutes}
+const travelQueue=[];
+let travelActive=0;
+const TRAVEL_MAX_CONCURRENT=2;
+const TRAVEL_MAX_DISTANCE_KM=100;
+const CITY_TIME_ZONES={
+ '바르셀로나':'Europe/Madrid','파리':'Europe/Paris','로마':'Europe/Rome','프라하':'Europe/Prague','런던':'Europe/London','리스본':'Europe/Lisbon',
+ '방콕':'Asia/Bangkok','다낭':'Asia/Ho_Chi_Minh','발리':'Asia/Makassar','싱가포르':'Asia/Singapore','호치민':'Asia/Ho_Chi_Minh','치앙마이':'Asia/Bangkok',
+ '도쿄':'Asia/Tokyo','오사카':'Asia/Tokyo','후쿠오카':'Asia/Tokyo','교토':'Asia/Tokyo','삿포로':'Asia/Tokyo','오키나와':'Asia/Tokyo',
+ '시드니':'Australia/Sydney','멜버른':'Australia/Melbourne','브리즈번':'Australia/Brisbane','퍼스':'Australia/Perth','골드코스트':'Australia/Brisbane','케언스':'Australia/Brisbane',
+ '리옹':'Europe/Paris','니스':'Europe/Paris','드레스덴':'Europe/Berlin','베를린':'Europe/Berlin','뮌헨':'Europe/Berlin','비엔나':'Europe/Vienna','빈':'Europe/Vienna',
+ '부다페스트':'Europe/Budapest','암스테르담':'Europe/Amsterdam','브뤼셀':'Europe/Brussels','취리히':'Europe/Zurich','마드리드':'Europe/Madrid','세비야':'Europe/Madrid',
+ '아테네':'Europe/Athens','이스탄불':'Europe/Istanbul','두바이':'Asia/Dubai','홍콩':'Asia/Hong_Kong','타이베이':'Asia/Taipei','상하이':'Asia/Shanghai','베이징':'Asia/Shanghai'
+};
+const COUNTRY_TIME_ZONES={
+ '프랑스':'Europe/Paris','독일':'Europe/Berlin','스페인':'Europe/Madrid','이탈리아':'Europe/Rome','포르투갈':'Europe/Lisbon','영국':'Europe/London','아일랜드':'Europe/Dublin',
+ '네덜란드':'Europe/Amsterdam','벨기에':'Europe/Brussels','스위스':'Europe/Zurich','오스트리아':'Europe/Vienna','체코':'Europe/Prague','폴란드':'Europe/Warsaw',
+ '헝가리':'Europe/Budapest','크로아티아':'Europe/Zagreb','그리스':'Europe/Athens','튀르키예':'Europe/Istanbul','터키':'Europe/Istanbul','덴마크':'Europe/Copenhagen',
+ '스웨덴':'Europe/Stockholm','노르웨이':'Europe/Oslo','핀란드':'Europe/Helsinki','아이슬란드':'Atlantic/Reykjavik',
+ '일본':'Asia/Tokyo','태국':'Asia/Bangkok','베트남':'Asia/Ho_Chi_Minh','싱가포르':'Asia/Singapore','말레이시아':'Asia/Kuala_Lumpur','필리핀':'Asia/Manila',
+ '인도네시아':'Asia/Jakarta','중국':'Asia/Shanghai','대만':'Asia/Taipei','홍콩':'Asia/Hong_Kong','대한민국':'Asia/Seoul','한국':'Asia/Seoul','인도':'Asia/Kolkata',
+ '아랍에미리트':'Asia/Dubai','카타르':'Asia/Qatar','뉴질랜드':'Pacific/Auckland','이집트':'Africa/Cairo','남아프리카공화국':'Africa/Johannesburg',
+ 'France':'Europe/Paris','Germany':'Europe/Berlin','Spain':'Europe/Madrid','Italy':'Europe/Rome','Portugal':'Europe/Lisbon','United Kingdom':'Europe/London',
+ 'Japan':'Asia/Tokyo','Thailand':'Asia/Bangkok','Vietnam':'Asia/Ho_Chi_Minh','Singapore':'Asia/Singapore','China':'Asia/Shanghai','Taiwan':'Asia/Taipei'
+};
+function multiZoneTimeZone(country,lng){
+ if(!Number.isFinite(lng))return null;
+ if(country==='미국'||country==='United States'){
+  if(lng<-150)return 'America/Anchorage'; if(lng<-114)return 'America/Los_Angeles';
+  if(lng<-104)return 'America/Denver'; if(lng<-87)return 'America/Chicago'; return 'America/New_York';
+ }
+ if(country==='캐나다'||country==='Canada'){
+  if(lng<-120)return 'America/Vancouver'; if(lng<-105)return 'America/Edmonton';
+  if(lng<-90)return 'America/Winnipeg'; if(lng<-75)return 'America/Toronto'; return 'America/Halifax';
+ }
+ if(country==='호주'||country==='Australia'){
+  if(lng<129)return 'Australia/Perth'; if(lng<141)return 'Australia/Adelaide'; return 'Australia/Sydney';
+ }
+ if(country==='브라질'||country==='Brazil')return lng<-60?'America/Manaus':'America/Sao_Paulo';
+ if(country==='멕시코'||country==='Mexico')return lng<-105?'America/Mazatlan':'America/Mexico_City';
+ return null;
+}
+function travelDateParts(day,dayIndex){
+ const iso=day&&day.dateISO;
+ let m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+ if(m)return {year:+m[1],month:+m[2],day:+m[3]};
+ if(activeTrip&&activeTrip.start){
+  m=String(activeTrip.start).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(m){
+   const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]+dayIndex));
+   return {year:d.getUTCFullYear(),month:d.getUTCMonth()+1,day:d.getUTCDate()};
+  }
+ }
+ m=String((day&&day.date)||'').match(/(\d+)월\s*(\d+)일/);
+ const now=new Date();
+ if(m)return {year:now.getFullYear(),month:+m[1],day:+m[2]};
+ return {year:now.getFullYear(),month:now.getMonth()+1,day:now.getDate()};
+}
+function timeZoneOffsetMinutes(timeZone,date){
+ try{
+  const parts=new Intl.DateTimeFormat('en-US',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(date);
+  const v={};parts.forEach(part=>{v[part.type]=part.value;});
+  const asUTC=Date.UTC(+v.year,+v.month-1,+v.day,+v.hour,+v.minute,+v.second);
+  return Math.round((asUTC-date.getTime())/60000);
+ }catch(e){return null;}
+}
+function localEightAmUtc(parts,timeZone,fixedOffsetMinutes){
+ let guess=Date.UTC(parts.year,parts.month-1,parts.day,8,0,0);
+ for(let i=0;i<3;i++){
+  const offset=timeZone?timeZoneOffsetMinutes(timeZone,new Date(guess)):fixedOffsetMinutes;
+  if(!Number.isFinite(offset))break;
+  const next=Date.UTC(parts.year,parts.month-1,parts.day,8,0,0)-offset*60000;
+  if(next===guess)break;
+  guess=next;
+ }
+ return new Date(guess);
+}
+function travelBasisFor(day,dayIndex=current){
+ if(day&&day._travelLiveGeneration){
+  return {key:'live-'+day._travelLiveGeneration,label:day._travelBasisLabel||'실시간 기준 예상',departureTime:new Date(),timeZone:'live'};
+ }
+ const city=dayCity(activeTrip,dayIndex);
+ const center=cityCenterOf(city);
+ const country=city.country||city.region||'';
+ const firstPlace=(day&&day.places||[]).find(hasCoords);
+ const lng=Number.isFinite(center.lng)?center.lng:(firstPlace?Number(firstPlace.lng):NaN);
+ // 알려진 도시/국가 IANA 시간대를 우선해 여행 날짜의 서머타임을 반영한다.
+ // 없으면 Places utcOffsetMinutes, 마지막으로 경도 기반 근사를 쓴다.
+ const timeZone=CITY_TIME_ZONES[city.name]||multiZoneTimeZone(country,lng)||COUNTRY_TIME_ZONES[country]||null;
+ let fixedOffsetMinutes=null;
+ if(!timeZone){
+  if(Number.isFinite(city.utcOffsetMinutes))fixedOffsetMinutes=city.utcOffsetMinutes;
+  else if(firstPlace&&Number.isFinite(firstPlace.utcOffsetMinutes))fixedOffsetMinutes=firstPlace.utcOffsetMinutes;
+  else if(Number.isFinite(lng))fixedOffsetMinutes=Math.max(-720,Math.min(840,Math.round(lng/15)*60));
+  else fixedOffsetMinutes=0;
+ }
+ const parts=travelDateParts(day,dayIndex);
+ let departureTime=localEightAmUtc(parts,timeZone,fixedOffsetMinutes);
+ // 이미 지난 날짜/시각이면 대중교통 계산이 왜곡되지 않도록 다음 현지 오전 8시로 넘긴다.
+ let guard=0;
+ while(departureTime.getTime()<=Date.now()&&guard<370){
+  const next=new Date(Date.UTC(parts.year,parts.month-1,parts.day+1));
+  parts.year=next.getUTCFullYear();parts.month=next.getUTCMonth()+1;parts.day=next.getUTCDate();
+  departureTime=localEightAmUtc(parts,timeZone,fixedOffsetMinutes);
+  guard++;
+ }
+ const zoneKey=timeZone||('utcOffset:'+fixedOffsetMinutes);
+ const dateKey=parts.year+'-'+String(parts.month).padStart(2,'0')+'-'+String(parts.day).padStart(2,'0');
+ return {key:'planned-'+dateKey+'@'+zoneKey,label:'현지 오전 8시 출발 기준 예상',departureTime,timeZone:zoneKey};
+}
+function hasCoords(p){return p&&Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng));}
+function straightDistanceKm(a,b){
+ if(!hasCoords(a)||!hasCoords(b))return Infinity;
+ const rad=x=>Number(x)*Math.PI/180;
+ const dLat=rad(b.lat-a.lat),dLng=rad(b.lng-a.lng);
+ const h=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;
+ return 6371*2*Math.asin(Math.min(1,Math.sqrt(h)));
+}
+function travelSegmentEligible(a,b){
+ if(!hasCoords(a)||!hasCoords(b))return false;
+ if(a.cityName&&b.cityName&&a.cityName!==b.cityName)return false; // 도시 간은 이동 카드 담당
+ return straightDistanceKm(a,b)<=TRAVEL_MAX_DISTANCE_KM;
+}
+function placeTravelId(p){
+ if(p.placeId)return 'id:'+p.placeId;
+ return 'geo:'+Number(p.lat).toFixed(5)+','+Number(p.lng).toFixed(5);
+}
+function travelCacheKey(day,a,b,mode,basisKey){
+ return [basisKey||day._travelBasisKey||'planned',placeTravelId(a),placeTravelId(b),mode].join('|');
+}
+function formatTravelMinutes(minutes){
+ if(!Number.isFinite(minutes))return '';
+ const m=Math.max(1,Math.round(minutes));
+ if(m<60)return m+'분';
+ const h=Math.floor(m/60),rest=m%60;
+ return rest?h+'시간 '+rest+'분':h+'시간';
+}
+function googleDirectionsUrl(a,b,mode){
+ const origin=a.placeId?'place_id:'+a.placeId:Number(a.lat)+','+Number(a.lng);
+ const destination=b.placeId?'place_id:'+b.placeId:Number(b.lat)+','+Number(b.lng);
+ return 'https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(origin)+'&destination='+encodeURIComponent(destination)+'&travelmode='+mode;
+}
+function travelLineHtml(day,a,b){
+ if(!travelSegmentEligible(a,b))return '';
+ const basis=travelBasisFor(day,current);day._travelBasisKey=basis.key;
+ const walkKey=travelCacheKey(day,a,b,'WALKING',basis.key);
+ const transitKey=travelCacheKey(day,a,b,'TRANSIT',basis.key);
+ return `<a class="travel-line" href="${esc(googleDirectionsUrl(a,b,'transit'))}" target="_blank" rel="noopener" data-travel-walk="${esc(walkKey)}" data-travel-transit="${esc(transitKey)}" title="구글지도에서 길찾기 열기"><span data-travel-text>이동 시간 계산 중…</span><span class="travel-arrow">›</span></a>`;
+}
+function travelResultText(entry,icon,label){
+ if(!entry||entry.status==='loading')return null;
+ if(entry.status==='ok')return icon+' '+label+' '+formatTravelMinutes(entry.minutes);
+ return null;
+}
+function paintTravelLine(el){
+ const walk=travelCache.get(el.dataset.travelWalk);
+ const transit=travelCache.get(el.dataset.travelTransit);
+ const textEl=el.querySelector('[data-travel-text]');
+ if(!textEl)return;
+ if(travelServiceUnavailable){
+  textEl.textContent='이동 시간을 불러오지 못했어요';
+  return;
+ }
+ const parts=[
+  travelResultText(walk,'🚶','도보'),
+  travelResultText(transit,'🚇','대중교통')
+ ].filter(Boolean);
+ const loading=(!walk||walk.status==='loading')||(!transit||transit.status==='loading');
+ if(parts.length){
+  textEl.innerHTML=esc(parts.join(' · '))+' <span class="travel-expected">(예상'+(loading?' · 계산 중':'')+')</span>';
+ }else if(loading){
+  textEl.textContent='이동 시간 계산 중…';
+ }else{
+  textEl.textContent='이동 시간 계산 불가';
+ }
+}
+function paintTravelLines(){
+ document.querySelectorAll('.travel-line').forEach(paintTravelLine);
+ updateTravelTools();
+}
+function currentTravelSegments(){
+ const day=daysData[current];
+ if(!day)return [];
+ const segments=[];
+ for(let i=0;i<day.places.length-1;i++){
+  const a=day.places[i],b=day.places[i+1];
+  if(travelSegmentEligible(a,b))segments.push({day,a,b,basis:travelBasisFor(day,current)});
+ }
+ return segments;
+}
+function updateTravelTools(){
+ const tools=document.querySelector('#travelTools');
+ if(!tools)return;
+ const segments=currentTravelSegments();
+ tools.hidden=segments.length===0;
+ const basis=document.querySelector('#travelBasis');
+ if(basis)basis.textContent=travelBasisFor(daysData[current],current).label;
+ const btn=document.querySelector('#travelRefreshBtn');
+ if(!btn)return;
+ const loading=segments.some(({day,a,b,basis})=>['WALKING','TRANSIT'].some(mode=>{
+  const entry=travelCache.get(travelCacheKey(day,a,b,mode,basis.key));
+  return entry&&entry.status==='loading';
+ }));
+ btn.disabled=loading;
+ btn.textContent=loading?'이동 시간 계산 중…':'실시간으로 다시 계산';
+}
+function directionsEndpoint(p){
+ return p.placeId?{placeId:p.placeId}:{lat:Number(p.lat),lng:Number(p.lng)};
+}
+function requestTravelTime(a,b,mode,departureTime){
+ return new Promise(resolve=>{
+  try{
+   if(!directionsService)directionsService=new google.maps.DirectionsService();
+   const request={
+    origin:directionsEndpoint(a),
+    destination:directionsEndpoint(b),
+    travelMode:google.maps.TravelMode[mode]
+   };
+   // 대중교통은 여행 날짜 현지 오전 8시(또는 실시간 재계산 시 현재 시각) 기준이다.
+   // 도보는 출발 시각 옵션이 없어 경로 시간만 계산된다.
+   if(mode==='TRANSIT')request.transitOptions={departureTime:departureTime||new Date()};
+   directionsService.route(request,(result,status)=>{
+    const leg=result&&result.routes&&result.routes[0]&&result.routes[0].legs&&result.routes[0].legs[0];
+    const seconds=leg&&leg.duration&&leg.duration.value;
+    if(status==='OK'&&Number.isFinite(seconds))resolve({status:'ok',minutes:Math.ceil(seconds/60)});
+    else resolve({status:'error',googleStatus:status||'UNKNOWN'});
+   });
+  }catch(e){
+   console.info('[routepang] 이동 시간 계산 실패',e);
+   resolve({status:'error',googleStatus:'EXCEPTION'});
+  }
+ });
+}
+function pumpTravelQueue(){
+ while(travelActive<TRAVEL_MAX_CONCURRENT&&travelQueue.length){
+  const task=travelQueue.shift();
+  // 이미 다른 날짜로 이동했으면 보이지 않는 구간은 계산하지 않는다.
+  if(task.trip!==activeTrip||task.day!==daysData[current]){
+   const entry=travelCache.get(task.key);
+   if(entry&&entry.status==='loading')travelCache.delete(task.key);
+   continue;
+  }
+  travelActive++;
+  requestTravelTime(task.a,task.b,task.mode,task.departureTime).then(entry=>{
+   travelCache.set(task.key,entry);
+  }).catch(()=>{
+   travelCache.set(task.key,{status:'error'});
+  }).finally(()=>{
+   travelActive--;
+   paintTravelLines();
+   pumpTravelQueue();
+  });
+ }
+}
+function scheduleTravelTimes(){
+ updateTravelTools();
+ if(!mapsReady||!window.google||!google.maps||travelServiceUnavailable){paintTravelLines();return;}
+ const day=daysData[current];
+ currentTravelSegments().forEach(({a,b,basis})=>{
+  day._travelBasisKey=basis.key;
+  ['WALKING','TRANSIT'].forEach(mode=>{
+   const key=travelCacheKey(day,a,b,mode,basis.key);
+   if(travelCache.has(key))return;
+   travelCache.set(key,{status:'loading'});
+   travelQueue.push({key,trip:activeTrip,day,a,b,mode,departureTime:basis.departureTime});
+  });
+ });
+ paintTravelLines();
+ pumpTravelQueue();
+}
+function refreshTravelTimes(){
+ const day=daysData[current];
+ if(!day)return;
+ // 캐시 세대를 바꿔 같은 구간도 현재 시각 기준으로 다시 계산한다.
+ day._travelLiveGeneration=(day._travelLiveGeneration||0)+1;
+ const now=new Date();
+ day._travelBasisLabel='실시간 기준 예상 · '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+ render();
+}
 function render(options={}){
  ensureTripCities(activeTrip);
  renderDays(); const d=daysData[current];const city=dayCity(activeTrip,current);
  updatePlannerHeader();
  document.querySelector('#dayTitle').textContent=d.label+' · '+city.name+' 동선';
  document.querySelector('#routeMeta').textContent=d.places.length?d.places.length+'곳 · 지도에서 확인 중':'아직 장소가 없어요';
- const placesHtml=d.places.length?d.places.map((p,i)=>`<article class="place"><div class="num">${i+1}</div><div><h3>${esc(p.name)}</h3><div class="meta">${esc(p.meta)}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}<span class="tag ${p.cls}">${esc(p.tag)}</span></div><div class="actions"><button class="icon" title="위로" onclick="movePlace(${i},-1)">↑</button><button class="icon" title="아래로" onclick="movePlace(${i},1)">↓</button><button class="icon" title="삭제" onclick="removePlace(${i})">×</button></div></article>`).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색해서 추가해보세요.<br>추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
+ const placeCardHtml=(p,i)=>`<article class="place"><div class="num">${i+1}</div><div><h3>${esc(p.name)}</h3><div class="meta">${esc(p.meta)}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}<span class="tag ${p.cls}">${esc(p.tag)}</span></div><div class="actions"><button class="icon" title="위로" onclick="movePlace(${i},-1)">↑</button><button class="icon" title="아래로" onclick="movePlace(${i},1)">↓</button><button class="icon" title="삭제" onclick="removePlace(${i})">×</button></div></article>`;
+ const placesHtml=d.places.length?d.places.map((p,i)=>placeCardHtml(p,i)+(i<d.places.length-1?travelLineHtml(d,p,d.places[i+1]):'')).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색해서 추가해보세요.<br>추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
  document.querySelector('#timeline').innerHTML=transferCardHtml()+placesHtml;
+ scheduleTravelTimes();
  const pins=document.querySelector('#mapPins');
  if(mapsReady&&gmap){renderMap(options);}
  else if(pins&&d.places.length){pins.style.display='';const lats=d.places.map(p=>p.lat),lngs=d.places.map(p=>p.lng);const la0=Math.min(...lats),la1=Math.max(...lats),ln0=Math.min(...lngs),ln1=Math.max(...lngs);pins.innerHTML=d.places.map((p,i)=>{const x=ln1>ln0?12+76*(p.lng-ln0)/(ln1-ln0):50;const y=la1>la0?82-64*(p.lat-la0)/(la1-la0):50;return `<div class="map-pin" style="left:${x}%;top:${y}%">${i+1}</div>`}).join('')}
@@ -1079,7 +1376,7 @@ function createTrip(){
  const group=(document.querySelector('#groupText').value||'').trim()||selectedGroup;
  const total=Math.min(tripDays(),90);
  const startDate=new Date(start+'T00:00:00');
- const cities=selectedCities.map(c=>cityEntry(c.name,{country:c.country,region:c.region,center:c.center}));
+ const cities=selectedCities.map(c=>cityEntry(c.name,{country:c.country,region:c.region,center:c.center,utcOffsetMinutes:c.utcOffsetMinutes}));
  const counts=allocateDays(total,cities.length);
  const cityIndexByDay=[];
  counts.forEach((count,ci)=>{for(let k=0;k<count;k++)cityIndexByDay.push(ci);});
@@ -1087,7 +1384,7 @@ function createTrip(){
  const days=[];
  for(let i=0;i<total;i++){
   const d=new Date(startDate.getFullYear(),startDate.getMonth(),startDate.getDate()+i);
-  days.push({label:(i+1)+'일차',date:`${d.getMonth()+1}월 ${d.getDate()}일`,cityIndex:cityIndexByDay[i]||0,transfer:{},places:[]});
+  days.push({label:(i+1)+'일차',date:`${d.getMonth()+1}월 ${d.getDate()}일`,dateISO:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),cityIndex:cityIndexByDay[i]||0,transfer:{},places:[]});
  }
  const first=cities[0];
  const trip={id:'trip-'+Date.now(),city:first.name,cities,region:first.country||first.region||'',country:first.country||'',center:first.center||CITY_CENTERS[first.name]||null,group,start,end,badge:'새 여행',photoClass:'generic',days};
