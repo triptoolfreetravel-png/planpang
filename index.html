@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-68';
+window.__RP_BUILD='2026-12-15-69';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -639,6 +639,11 @@ window.addEventListener('load',function(){
   .lodging-entry-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
   .lodging-entry-head h3{font-size:14px;margin:0}
   .lodging-entry-head span{color:var(--muted);font-size:11.5px;font-weight:800}
+  .flight-entry{border-top:1px solid var(--line);padding-top:12px}
+  .flight-entry-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .flight-entry-head h3{font-size:14px;margin:0}
+  .flight-entry-head span{color:var(--muted);font-size:11.5px;font-weight:800}
+  .info-empty{border:1px dashed var(--line);border-radius:14px;background:#fbfcfe;color:var(--muted);font-size:12.5px;line-height:1.55;padding:13px 14px}
   .info-amount-note{color:var(--muted);font-size:11.5px;line-height:1.5;margin-top:8px}
   .info-status{min-height:20px;color:var(--blue);font-size:12.5px;font-weight:800;line-height:1.5}
   .info-status.error{color:#dc2626}
@@ -1351,8 +1356,9 @@ function setTripLodgings(trip,lodgings){
  return normalized;
 }
 function tripLodgings(trip=activeTrip){return normalizeLodgings(trip);}
-function emptyFlightLeg(){return {from:'',to:'',flightNo:'',departureDate:'',departureTime:'',arrivalDate:'',arrivalTime:'',amount:null};}
-function emptyFlights(){return {outbound:emptyFlightLeg(),inbound:emptyFlightLeg()};}
+function newFlightId(){return 'flight-'+(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(16).slice(2));}
+function emptyFlightLeg(){return {from:'',to:'',flightNo:'',departureDate:'',departureTime:'',arrivalDate:'',arrivalTime:''};}
+function emptyFlights(){return [];}
 function normalizeFlightLeg(value){
  const leg=value&&typeof value==='object'&&!Array.isArray(value)?value:{};
  return {
@@ -1362,15 +1368,61 @@ function normalizeFlightLeg(value){
   departureDate:validInfoDate(leg.departureDate),
   departureTime:validInfoTime(leg.departureTime),
   arrivalDate:validInfoDate(leg.arrivalDate),
-  arrivalTime:validInfoTime(leg.arrivalTime),
-  amount:cleanInfoAmount(leg.amount)
+  arrivalTime:validInfoTime(leg.arrivalTime)
  };
 }
-function normalizeFlights(value){
- const flights=value&&typeof value==='object'&&!Array.isArray(value)?value:{};
- return {outbound:normalizeFlightLeg(flights.outbound),inbound:normalizeFlightLeg(flights.inbound)};
+function flightLegHasInfo(leg){
+ return !!(leg&&(leg.from||leg.to||leg.flightNo||leg.departureDate||leg.departureTime||leg.arrivalDate||leg.arrivalTime));
 }
-function flightLegHasInfo(leg){return !!(leg&&(leg.from||leg.to||leg.flightNo||leg.departureDate||leg.departureTime||leg.arrivalDate||leg.arrivalTime||leg.amount));}
+function normalizeFlightEntry(value,fallbackId='flight-legacy'){
+ if(!value||typeof value!=='object'||Array.isArray(value))return null;
+ const rawLegs=Array.isArray(value.legs)?value.legs:[];
+ const type=value.type==='roundtrip'||rawLegs.length>1?'roundtrip':'oneway';
+ const legs=rawLegs.slice(0,type==='roundtrip'?2:1).map(normalizeFlightLeg);
+ while(legs.length<(type==='roundtrip'?2:1))legs.push(emptyFlightLeg());
+ return {
+  id:cleanInfoId(value.id,fallbackId),
+  type,
+  amount:cleanInfoAmount(value.amount),
+  legs
+ };
+}
+function flightEntryHasInfo(entry){
+ return !!(entry&&(entry.amount||entry.legs.some(flightLegHasInfo)));
+}
+function normalizeFlights(value){
+ let raw=[];
+ if(Array.isArray(value)){
+  raw=value.slice(0,20).map((item,index)=>normalizeFlightEntry(item,'flight-'+(index+1))).filter(Boolean);
+ }else if(value&&typeof value==='object'){
+  // 예전 가는 편/오는 편 구조를 예약 건 배열로 옮긴다. 두 구간이 모두 있으면
+  // 왕복 한 건으로 묶고, 기존 예산 합계가 바뀌지 않게 두 금액을 합친다.
+  const outbound=value.outbound&&typeof value.outbound==='object'?value.outbound:{};
+  const inbound=value.inbound&&typeof value.inbound==='object'?value.inbound:{};
+  const outLeg=normalizeFlightLeg(outbound),inLeg=normalizeFlightLeg(inbound);
+  const outAmount=cleanInfoAmount(outbound.amount),inAmount=cleanInfoAmount(inbound.amount);
+  const hasOut=flightLegHasInfo(outLeg)||!!outAmount;
+  const hasIn=flightLegHasInfo(inLeg)||!!inAmount;
+  if(hasOut&&hasIn){
+   raw=[normalizeFlightEntry({
+    id:'flight-legacy',type:'roundtrip',
+    amount:cleanInfoAmount((outAmount||0)+(inAmount||0)),
+    legs:[outLeg,inLeg]
+   },'flight-legacy')];
+  }else if(hasOut){
+   raw=[normalizeFlightEntry({id:'flight-legacy-outbound',type:'oneway',amount:outAmount,legs:[outLeg]},'flight-legacy-outbound')];
+  }else if(hasIn){
+   raw=[normalizeFlightEntry({id:'flight-legacy-inbound',type:'oneway',amount:inAmount,legs:[inLeg]},'flight-legacy-inbound')];
+  }
+ }
+ const seen=new Set(),flights=[];
+ raw.forEach(entry=>{
+  let id=entry.id,suffix=2;
+  while(seen.has(id))id=entry.id+'-'+(suffix++);
+  entry.id=id;seen.add(id);flights.push(entry);
+ });
+ return flights;
+}
 function lodgingHasCoords(lodging){return !!(lodging&&Number.isFinite(lodging.lat)&&Number.isFinite(lodging.lng));}
 function sameCityName(a,b){
  const norm=v=>String(v||'').trim().toLowerCase().replace(/\s+/g,'');
@@ -1414,8 +1466,7 @@ function lodgingWithoutAmount(lodging){
  return lodging?{...lodging,amount:null}:null;
 }
 function flightsWithoutAmount(flights){
- const normalized=normalizeFlights(flights);
- return {outbound:{...normalized.outbound,amount:null},inbound:{...normalized.inbound,amount:null}};
+ return normalizeFlights(flights).map(entry=>({...entry,amount:null}));
 }
 function tripFlights(trip=activeTrip){return normalizeFlights(trip&&trip.flights);}
 function canViewTripInfo(trip=activeTrip){
@@ -3215,11 +3266,11 @@ function renderLodgingModal(){
 }
 function openLodgingModal(lodgingId=''){
  if(isSampleReadOnly())return;
- // 정보 탭에서 아직 저장하지 않은 숙소 입력이 있으면 먼저 폼 값을 반영한다.
- if(infoFormDirty&&document.querySelector('[data-lodging-entry]')){
-  const collected=collectLodgingForm({allowBlank:true});
+ // 정보 탭에서 아직 저장하지 않은 항공·숙소 입력이 있으면 먼저 폼 값을 반영한다.
+ if(infoFormDirty){
+  const collected=collectInfoForms();
   if(collected.error){setInfoStatus(collected.error,true);return;}
-  setTripLodgings(activeTrip,collected.lodgings);infoFormDirty=false;
+  applyCollectedInfoForms(collected);infoFormDirty=false;
  }
  lodgingTargetId=lodgingId||(lodgingForDay(activeTrip,current)||{}).id||'';
  pendingLodgingCandidate=null;lodgingSearchResults=[];
@@ -3304,6 +3355,11 @@ function attachLodgingAutocomplete(){
 }
 function setTripLodging(candidate){
  if(isSampleReadOnly()||!candidate)return;
+ if(infoFormDirty){
+  const collected=collectInfoForms();
+  if(collected.error){setInfoStatus(collected.error,true);return;}
+  applyCollectedInfoForms(collected);
+ }
  const lodgings=tripLodgings(activeTrip);
  let target=lodgings.find(lodging=>lodging.id===lodgingTargetId)||null;
  if(!target&&!lodgingTargetId)target=lodgingForDay(activeTrip,current);
@@ -3340,6 +3396,11 @@ function deleteTripLodging(lodgingId=''){
  if(isSampleReadOnly())return;
  const id=lodgingId||lodgingTargetId;
  if(!id)return;
+ if(infoFormDirty){
+  const collected=collectInfoForms();
+  if(collected.error){setInfoStatus(collected.error,true);return;}
+  applyCollectedInfoForms(collected);
+ }
  setTripLodgings(activeTrip,tripLodgings(activeTrip).filter(lodging=>lodging.id!==id));
  lodgingTargetId='';pendingLodgingCandidate=null;lodgingSearchResults=[];infoFormDirty=false;
  mapOverview=false;mapFitPending=true;
@@ -3362,16 +3423,22 @@ function infoBudgetCurrency(){
 function formatInfoAmount(amount){
  return amount?formatBudgetAmount(amount,infoBudgetCurrency()):'';
 }
-function flightLegSummary(label,leg){
- if(!flightLegHasInfo(leg))return '<div class="info-summary-row"><b>'+label+'</b><span>아직 입력하지 않았어요.</span></div>';
+function flightLegSummaryText(label,leg){
+ if(!flightLegHasInfo(leg))return label+' · 아직 입력하지 않았어요.';
  const route=[leg.from,leg.to].filter(Boolean).join(' → ')||'공항 미입력';
  const when=[
   leg.departureDate||leg.departureTime?'출발 '+formatInfoDateTime(leg.departureDate,leg.departureTime):'',
   leg.arrivalDate||leg.arrivalTime?'도착 '+formatInfoDateTime(leg.arrivalDate,leg.arrivalTime):'',
-  leg.flightNo,
-  leg.amount?'금액 '+formatInfoAmount(leg.amount)+' · 예산 반영':''
+  leg.flightNo
  ].filter(Boolean).join(' · ');
- return '<div class="info-summary-row"><b>'+label+' · '+esc(route)+'</b><span>'+esc(when||'날짜·시간 미입력')+'</span></div>';
+ return label+' · '+route+(when?' · '+when:'');
+}
+function flightEntrySummary(entry,index){
+ const typeLabel=entry.type==='roundtrip'?'왕복':'편도';
+ const labels=entry.type==='roundtrip'?['가는 편','오는 편']:['항공편'];
+ const lines=entry.legs.map((leg,i)=>flightLegSummaryText(labels[i],leg));
+ if(entry.amount)lines.push('금액 '+formatInfoAmount(entry.amount)+' · 예산 사전 지출 반영');
+ return '<div class="info-summary-row"><b>항공 '+(index+1)+' · '+typeLabel+'</b><span>'+esc(lines.join(' / '))+'</span></div>';
 }
 function infoField(label,id,value,type='text',placeholder='',attrs=''){
  return '<div class="form-field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" value="'+esc(value||'')+'" placeholder="'+esc(placeholder)+'" '+attrs+'></div>';
@@ -3381,12 +3448,30 @@ function flightLegFields(prefix,title,leg,defaultDate){
   +infoField('출발 공항',prefix+'From',leg.from,'text','예: 인천 ICN')
   +infoField('도착 공항',prefix+'To',leg.to,'text','예: 간사이 KIX')
   +infoField('편명',prefix+'FlightNo',leg.flightNo,'text','예: KE723')
-  +infoField('금액 ('+infoBudgetCurrency()+')',prefix+'Amount',leg.amount||'','number','예산에 자동 반영','min="0" step="any" inputmode="decimal"')
   +infoField('출발 날짜',prefix+'DepartureDate',leg.departureDate||defaultDate,'date')
   +infoField('출발 시간',prefix+'DepartureTime',leg.departureTime,'time')
   +infoField('도착 날짜',prefix+'ArrivalDate',leg.arrivalDate||defaultDate,'date')
   +infoField('도착 시간',prefix+'ArrivalTime',leg.arrivalTime,'time')
   +'</div></div>';
+}
+function flightEntryFields(entry,index){
+ const prefix='flight'+index;
+ const typeLabel=entry.type==='roundtrip'?'왕복':'편도';
+ const legFields=entry.type==='roundtrip'
+  ?flightLegFields(prefix+'Leg0','가는 편',entry.legs[0],activeTrip.start||'')
+   +flightLegFields(prefix+'Leg1','오는 편',entry.legs[1],activeTrip.end||'')
+  :flightLegFields(prefix+'Leg0','항공편',entry.legs[0],activeTrip.start||'');
+ return '<div class="flight-entry" data-flight-entry="'+index+'" data-flight-id="'+esc(entry.id)+'">'
+  +'<div class="flight-entry-head"><h3>✈ 항공 '+(index+1)+'</h3><span>'+typeLabel+'</span></div>'
+  +'<div class="form-grid">'
+  +'<div class="form-field"><label for="'+prefix+'Type">예약 형태</label><select id="'+prefix+'Type" onchange="changeFlightEntryType(\''+esc(entry.id)+'\',this.value)">'
+  +'<option value="oneway"'+(entry.type==='oneway'?' selected':'')+'>편도</option>'
+  +'<option value="roundtrip"'+(entry.type==='roundtrip'?' selected':'')+'>왕복</option>'
+  +'</select></div>'
+  +infoField('금액 ('+infoBudgetCurrency()+')',prefix+'Amount',entry.amount||'','number','이 항공 건 금액을 한 번만 입력','min="0" step="any" inputmode="decimal"')
+  +'</div>'
+  +legFields
+  +'<div class="info-actions"><button class="soft create-submit" style="color:#dc2626" type="button" onclick="deleteFlightEntry(\''+esc(entry.id)+'\')">이 항공 지우기</button></div></div>';
 }
 function lodgingEntryFields(lodging,index){
  const prefix='lodging'+index;
@@ -3421,25 +3506,29 @@ function renderInfoSection(){
  }
  const flights=tripFlights(activeTrip);
  const lodgings=tripLodgings(activeTrip);
- const shownLodgings=lodgings.length?lodgings:[normalizeLodging({
-  id:newLodgingId(),name:'',checkInDate:activeTrip.start||'',checkOutDate:activeTrip.end||''
- })];
  section.innerHTML=
-  '<div class="info-card"><h2>항공편</h2><p class="info-note">도착일과 출발일에는 항공편 시간을 보고 AI가 일정 강도를 조절해요. 금액을 적으면 예산 사전 지출에 자동으로 반영돼요.</p>'
-  +'<div class="info-summary">'+flightLegSummary('가는 편',flights.outbound)+flightLegSummary('오는 편',flights.inbound)+'</div>'
-  +'<div class="info-form">'
-  +flightLegFields('flightOutbound','가는 편',flights.outbound,activeTrip.start||'')
-  +flightLegFields('flightInbound','오는 편',flights.inbound,activeTrip.end||'')
-  +'</div><div class="info-actions"><button class="primary create-submit" type="button" onclick="saveFlightInfo()">항공편 저장</button></div></div>'
-  +'<div class="info-card"><h2>숙소</h2><p class="info-note">숙소를 옮긴다면 여러 곳을 추가하고 체크인·체크아웃 날짜 범위를 정해주세요. 그 날짜 AI 동선은 해당 숙소 기준으로 짜요. 금액은 예산 사전 지출에 자동으로 반영돼요.</p>'
-  +'<div class="info-form">'
-  +shownLodgings.map((lodging,index)=>lodgingEntryFields(lodging,index)).join('')
+  '<div class="info-card"><h2>항공</h2><p class="info-note">필요한 항공만 직접 추가해주세요. 편도와 왕복을 각각 여러 건 넣을 수 있고, 왕복으로 함께 예약했다면 금액은 한 건에 한 번만 적으면 예산 사전 지출에 반영돼요. 항공 시간이 있는 날은 AI가 일정 강도를 조절해요.</p>'
+  +(flights.length
+   ?'<div class="info-summary">'+flights.map((entry,index)=>flightEntrySummary(entry,index)).join('')+'</div>'
+    +'<div class="info-form">'+flights.map((entry,index)=>flightEntryFields(entry,index)).join('')+'</div>'
+   :'<div class="info-empty">아직 추가한 항공이 없어요.</div>')
+  +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="addFlightEntry()">항공 추가 +</button>'
+  +(flights.length?'<button class="primary create-submit" type="button" onclick="saveFlightInfo()">항공 정보 저장</button>':'')
   +'</div>'
-  +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="addLodgingEntry()">+ 숙소 추가</button>'
-  +'<button class="primary create-submit" type="button" onclick="saveLodgingInfo()">숙소 정보 저장</button></div>'
+  +'<p class="info-amount-note">금액을 비우거나 항공을 지우면 예산에 반영된 금액도 함께 사라져요. 같은 항공 건은 예산에 한 번만 들어가요.</p></div>'
+  +'<div class="info-card"><h2>숙소</h2><p class="info-note">필요한 숙소만 직접 추가해주세요. 숙소를 옮긴다면 여러 곳을 추가하고 체크인·체크아웃 날짜 범위를 정해주세요. 그 날짜 AI 동선은 해당 숙소 기준으로 짜요. 금액은 예산 사전 지출에 자동으로 반영돼요.</p>'
+  +(lodgings.length
+   ?'<div class="info-form">'+lodgings.map((lodging,index)=>lodgingEntryFields(lodging,index)).join('')+'</div>'
+   :'<div class="info-empty">아직 추가한 숙소가 없어요.</div>')
+  +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="addLodgingEntry()">숙소 추가 +</button>'
+  +(lodgings.length?'<button class="primary create-submit" type="button" onclick="saveLodgingInfo()">숙소 정보 저장</button>':'')
+  +'</div>'
   +'<p class="info-amount-note">금액을 비우거나 숙소를 지우면 예산에 반영된 금액도 함께 사라져요. 같은 금액이 두 번 들어가지 않게 한 건으로만 관리해요.</p></div>'
   +'<div class="info-status" id="infoStatus" aria-live="polite"></div>';
- section.querySelectorAll('input').forEach(input=>input.addEventListener('input',()=>{infoFormDirty=true;}));
+ section.querySelectorAll('input,select').forEach(input=>{
+  input.addEventListener('input',()=>{infoFormDirty=true;});
+  input.addEventListener('change',()=>{infoFormDirty=true;});
+ });
 }
 function readInfoAmount(id){
  const el=document.querySelector('#'+id);
@@ -3451,18 +3540,91 @@ function readInfoAmount(id){
 }
 function readFlightLeg(prefix){
  const value=id=>{const el=document.querySelector('#'+id);return el?el.value.trim():'';};
- const amountResult=readInfoAmount(prefix+'Amount');
- if(amountResult.error)return amountResult;
  const leg=normalizeFlightLeg({
   from:value(prefix+'From'),to:value(prefix+'To'),flightNo:value(prefix+'FlightNo'),
   departureDate:value(prefix+'DepartureDate'),departureTime:value(prefix+'DepartureTime'),
-  arrivalDate:value(prefix+'ArrivalDate'),arrivalTime:value(prefix+'ArrivalTime'),
-  amount:amountResult.amount
+  arrivalDate:value(prefix+'ArrivalDate'),arrivalTime:value(prefix+'ArrivalTime')
  });
- if(!leg.from&&!leg.to&&!leg.flightNo&&!leg.departureTime&&!leg.arrivalTime&&!leg.amount){
+ if(!leg.from&&!leg.to&&!leg.flightNo&&!leg.departureTime&&!leg.arrivalTime){
   leg.departureDate='';leg.arrivalDate='';
  }
  return leg;
+}
+function collectFlightForm(options={}){
+ const entries=[...document.querySelectorAll('[data-flight-entry]')];
+ if(!entries.length){
+  return {flights:infoRenderedTripId===(activeTrip&&activeTrip.id)?[]:tripFlights(activeTrip)};
+ }
+ const flights=[];
+ for(const entryEl of entries){
+  const index=entryEl.dataset.flightEntry;
+  const id=entryEl.dataset.flightId||newFlightId();
+  const typeEl=document.querySelector('#flight'+index+'Type');
+  const type=typeEl&&typeEl.value==='roundtrip'?'roundtrip':'oneway';
+  const amountResult=readInfoAmount('flight'+index+'Amount');
+  if(amountResult.error)return amountResult;
+  const legs=[readFlightLeg('flight'+index+'Leg0')];
+  if(type==='roundtrip'){
+   legs.push(document.querySelector('#flight'+index+'Leg1From')
+    ?readFlightLeg('flight'+index+'Leg1')
+    :{...emptyFlightLeg(),departureDate:activeTrip.end||'',arrivalDate:activeTrip.end||''});
+  }
+  const entry=normalizeFlightEntry({id,type,amount:amountResult.amount,legs},id);
+  if(!flightEntryHasInfo(entry)&&!options.keepBlank)continue;
+  flights.push(entry);
+ }
+ return {flights:normalizeFlights(flights)};
+}
+function collectInfoForms(options={}){
+ const flightResult=collectFlightForm({keepBlank:options.keepBlankFlights!==false});
+ if(flightResult.error)return flightResult;
+ const lodgingResult=collectLodgingForm({allowBlank:true});
+ if(lodgingResult.error)return lodgingResult;
+ return {flights:flightResult.flights,lodgings:lodgingResult.lodgings};
+}
+function applyCollectedInfoForms(collected){
+ activeTrip.flights=collected.flights;
+ setTripLodgings(activeTrip,collected.lodgings);
+}
+function addFlightEntry(){
+ if(!canViewTripInfo(activeTrip))return;
+ const collected=collectInfoForms();
+ if(collected.error){setInfoStatus(collected.error,true);return;}
+ if(collected.flights.length>=20){setInfoStatus('항공은 최대 20건까지 넣을 수 있어요.',true);return;}
+ collected.flights.push(normalizeFlightEntry({
+  id:newFlightId(),type:'oneway',amount:null,
+  legs:[{...emptyFlightLeg(),departureDate:activeTrip.start||'',arrivalDate:activeTrip.start||''}]
+ }));
+ applyCollectedInfoForms(collected);infoFormDirty=false;
+ render();setInfoStatus('항공을 추가했어요. 편도·왕복을 고르고 내용을 적어 저장해주세요.');
+}
+function deleteFlightEntry(flightId){
+ if(!canViewTripInfo(activeTrip))return;
+ const collected=collectInfoForms();
+ if(collected.error){setInfoStatus(collected.error,true);return;}
+ collected.flights=collected.flights.filter(entry=>entry.id!==flightId);
+ applyCollectedInfoForms(collected);infoFormDirty=false;
+ render();renderTripList();
+ syncInfoBudget('항공을 지웠어요. 예산 금액도 함께 정리했어요.');
+}
+function changeFlightEntryType(flightId,type){
+ if(!canViewTripInfo(activeTrip))return;
+ const collected=collectInfoForms();
+ if(collected.error){setInfoStatus(collected.error,true);render();return;}
+ const entry=collected.flights.find(item=>item.id===flightId);
+ if(entry){
+  entry.type=type==='roundtrip'?'roundtrip':'oneway';
+  if(entry.type==='roundtrip'&&entry.legs.length<2){
+   entry.legs.push({...emptyFlightLeg(),departureDate:activeTrip.end||'',arrivalDate:activeTrip.end||''});
+  }
+  if(entry.type==='oneway')entry.legs=entry.legs.slice(0,1);
+ }
+ collected.flights=normalizeFlights(collected.flights);
+ applyCollectedInfoForms(collected);infoFormDirty=false;
+ render();
+ setInfoStatus(type==='roundtrip'
+  ?'왕복으로 바꿨어요. 가는 편과 오는 편을 적고 금액은 한 번만 입력해주세요.'
+  :'편도로 바꿨어요.');
 }
 function infoDateTimeValue(date,time){
  if(!date)return null;
@@ -3484,25 +3646,31 @@ async function syncInfoBudget(message){
 }
 function saveFlightInfo(){
  if(!canViewTripInfo(activeTrip))return;
- const outbound=readFlightLeg('flightOutbound');
- const inbound=readFlightLeg('flightInbound');
- if(outbound.error||inbound.error){setInfoStatus(outbound.error||inbound.error,true);return;}
- const flights={outbound,inbound};
- for(const leg of [flights.outbound,flights.inbound]){
-  const dep=infoDateTimeValue(leg.departureDate,leg.departureTime);
-  const arr=infoDateTimeValue(leg.arrivalDate,leg.arrivalTime);
-  if(dep!==null&&arr!==null&&arr<dep){setInfoStatus('도착 날짜·시간이 출발보다 빨라요. 확인해주세요.',true);return;}
+ const collected=collectInfoForms({keepBlankFlights:false});
+ if(collected.error){setInfoStatus(collected.error,true);return;}
+ for(const entry of collected.flights){
+  for(const leg of entry.legs){
+   const dep=infoDateTimeValue(leg.departureDate,leg.departureTime);
+   const arr=infoDateTimeValue(leg.arrivalDate,leg.arrivalTime);
+   if(dep!==null&&arr!==null&&arr<dep){setInfoStatus('도착 날짜·시간이 출발보다 빨라요. 확인해주세요.',true);return;}
+  }
+  if(entry.type==='roundtrip'){
+   const outboundArr=infoDateTimeValue(entry.legs[0].arrivalDate,entry.legs[0].arrivalTime);
+   const inboundDep=infoDateTimeValue(entry.legs[1].departureDate,entry.legs[1].departureTime);
+   if(outboundArr!==null&&inboundDep!==null&&inboundDep<outboundArr){
+    setInfoStatus('오는 편 출발이 가는 편 도착보다 빨라요. 확인해주세요.',true);return;
+   }
+  }
  }
- const outboundArr=infoDateTimeValue(flights.outbound.arrivalDate,flights.outbound.arrivalTime);
- const inboundDep=infoDateTimeValue(flights.inbound.departureDate,flights.inbound.departureTime);
- if(outboundArr!==null&&inboundDep!==null&&inboundDep<outboundArr){setInfoStatus('오는 편 출발이 가는 편 도착보다 빨라요. 확인해주세요.',true);return;}
- activeTrip.flights=flights;infoFormDirty=false;
+ applyCollectedInfoForms(collected);infoFormDirty=false;
  render();
- syncInfoBudget('항공편 정보를 저장했어요. 금액은 예산에 반영했어요.');
+ syncInfoBudget('항공 정보를 저장했어요. 금액은 건별로 예산에 반영했어요.');
 }
 function collectLodgingForm(options={}){
  const entries=[...document.querySelectorAll('[data-lodging-entry]')];
- if(!entries.length)return {lodgings:tripLodgings(activeTrip)};
+ if(!entries.length){
+  return {lodgings:infoRenderedTripId===(activeTrip&&activeTrip.id)?[]:tripLodgings(activeTrip)};
+ }
  const existing=new Map(tripLodgings(activeTrip).map(lodging=>[lodging.id,lodging]));
  const lodgings=[];
  for(const entry of entries){
@@ -3550,7 +3718,7 @@ function collectLodgingForm(options={}){
 }
 function addLodgingEntry(){
  if(!canViewTripInfo(activeTrip))return;
- const collected=collectLodgingForm({allowBlank:true});
+ const collected=collectInfoForms();
  if(collected.error){setInfoStatus(collected.error,true);return;}
  const lodgings=collected.lodgings;
  if(lodgings.length>=20){setInfoStatus('숙소는 최대 20곳까지 넣을 수 있어요.',true);return;}
@@ -3561,23 +3729,25 @@ function addLodgingEntry(){
   checkInDate:(last&&(last.checkOutDate||last.checkInDate))||activeTrip.start||'',
   checkOutDate:activeTrip.end||''
  }));
- setTripLodgings(activeTrip,lodgings);infoFormDirty=false;
+ collected.lodgings=lodgings;
+ applyCollectedInfoForms(collected);infoFormDirty=false;
  render();setInfoStatus('숙소를 추가했어요. 이름·날짜 범위·금액을 적고 저장해주세요.');
 }
 function deleteLodgingEntry(lodgingId){
  if(!canViewTripInfo(activeTrip))return;
- const collected=collectLodgingForm({allowBlank:true});
+ const collected=collectInfoForms();
  if(collected.error){setInfoStatus(collected.error,true);return;}
- setTripLodgings(activeTrip,collected.lodgings.filter(lodging=>lodging.id!==lodgingId));
+ collected.lodgings=collected.lodgings.filter(lodging=>lodging.id!==lodgingId);
+ applyCollectedInfoForms(collected);
  infoFormDirty=false;mapOverview=false;mapFitPending=true;
  render();renderTripList();
  syncInfoBudget('숙소를 지웠어요. 예산 금액도 함께 정리했어요.');
 }
 function saveLodgingInfo(){
  if(!canViewTripInfo(activeTrip))return;
- const collected=collectLodgingForm();
+ const collected=collectInfoForms();
  if(collected.error){setInfoStatus(collected.error,true);return;}
- setTripLodgings(activeTrip,collected.lodgings);infoFormDirty=false;
+ applyCollectedInfoForms(collected);infoFormDirty=false;
  render();
  syncInfoBudget(collected.lodgings.some(lodgingHasCoords)
   ?'숙소 정보를 저장했어요. 날짜별 지도 핀·AI 기준과 예산 금액에 반영했어요.'
@@ -4132,8 +4302,16 @@ function refreshAiModalState(){
   const flights=tripFlights(activeTrip);
   const date=daysData[current].dateISO||'';
   const flightNotes=[];
-  if(date&&flights.outbound.arrivalDate===date)flightNotes.push('도착 항공편 '+[flights.outbound.flightNo,flights.outbound.arrivalTime].filter(Boolean).join(' ')+' 기준으로 가볍게 짜요');
-  if(date&&flights.inbound.departureDate===date)flightNotes.push('출발 항공편 '+[flights.inbound.flightNo,flights.inbound.departureTime].filter(Boolean).join(' ')+' 전에 끝나게 짜요');
+  flights.forEach(entry=>entry.legs.forEach(leg=>{
+   if(date&&leg.arrivalDate===date){
+    const note='도착 항공편 '+[leg.flightNo,leg.arrivalTime].filter(Boolean).join(' ')+' 기준으로 가볍게 짜요';
+    if(!flightNotes.includes(note))flightNotes.push(note);
+   }
+   if(date&&leg.departureDate===date){
+    const note='출발 항공편 '+[leg.flightNo,leg.departureTime].filter(Boolean).join(' ')+' 전에 끝나게 짜요';
+    if(!flightNotes.includes(note))flightNotes.push(note);
+   }
+  }));
   baseNote.textContent=(lodgingHasCoords(lodging)
    ?'⌂ 숙소 '+(lodging.name||'위치')+'를 하루 시작·끝 기준으로 써요.'
    :'숙소가 없어 '+city.name+' 시내 중심·대표 역을 기준으로 짜요. 정보 탭에서 숙소를 넣으면 그 위치 기준이 돼요.')
