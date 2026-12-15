@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-59';
+window.__RP_BUILD='2026-12-15-60';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -546,6 +546,30 @@ window.addEventListener('load',function(){
   .expense-main span{display:block;color:var(--muted);font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .expense-amount{flex:0 0 auto;font-weight:900;font-size:14px}
   .budget-empty{border:1px dashed var(--line);border-radius:14px;padding:18px 14px;color:var(--muted);font-size:13px;line-height:1.6;text-align:center}
+  .budget-chart{display:flex;align-items:flex-end;gap:6px;overflow-x:auto;padding:6px 2px 2px;scrollbar-width:none}
+  .budget-chart::-webkit-scrollbar{display:none}
+  .budget-col{flex:1 0 46px;max-width:76px;border:0;background:transparent;font:inherit;color:var(--ink);cursor:pointer;padding:0;display:flex;flex-direction:column;align-items:center;gap:5px}
+  .budget-col-amount{font-size:10.5px;font-weight:900;color:#465364;white-space:nowrap}
+  .budget-col-track{width:100%;height:76px;display:flex;align-items:flex-end;justify-content:center;border-bottom:2px solid var(--line)}
+  .budget-col-bar{width:62%;min-height:3px;border-radius:7px 7px 0 0;background:linear-gradient(180deg,var(--blue),#7aa2ff)}
+  .budget-col.prepaid .budget-col-bar{background:linear-gradient(180deg,#f59e0b,#fbbf24)}
+  .budget-col.zero .budget-col-bar{background:#e8eef7}
+  .budget-col-label{font-size:11px;font-weight:900;white-space:nowrap}
+  .budget-col-date{font-size:10px;color:var(--muted);white-space:nowrap;margin-top:-3px}
+  .expense-group{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+  .expense-group+.expense-group{margin-top:8px}
+  .expense-group-head{display:flex;align-items:center;gap:8px;width:100%;border:0;background:#fbfcfe;padding:12px;font:inherit;color:var(--ink);cursor:pointer;text-align:left}
+  .expense-group-head b{flex:1;min-width:0;font-size:13.5px}
+  .expense-group-head span{color:var(--muted);font-size:11.5px;font-weight:800}
+  .expense-group-head .expense-group-total{color:var(--ink);font-size:13px;font-weight:900}
+  .expense-group-head i{font-style:normal;color:var(--muted);transition:transform .15s}
+  .expense-group.open .expense-group-head i{transform:rotate(180deg)}
+  .expense-group-body{display:grid;gap:8px;padding:0 8px 8px}
+  .expense-group-body .expense-row{border-radius:11px}
+  .expense-prepaid-check{display:flex;gap:9px;align-items:flex-start;margin-top:12px;border:1px solid var(--line);border-radius:14px;padding:12px;background:#fffbeb;cursor:pointer}
+  .expense-prepaid-check input{width:18px;height:18px;margin-top:1px;accent-color:#f59e0b;flex:0 0 auto}
+  .expense-prepaid-check b{display:block;font-size:13.5px}
+  .expense-prepaid-check span{display:block;color:var(--muted);font-size:11.5px;line-height:1.5;margin-top:2px}
 
   /* 탐색 / 커뮤니티 */
   .explore-filters{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none}
@@ -822,6 +846,7 @@ let tripBudgetByTripId=new Map();
 let tripBudgetLoading=new Set();
 let budgetStatusByTripId=new Map();
 let editingExpenseId=null;
+let expandedBudgetGroups=new Set();
 
 const trips=[...sampleTrips];
 function tripOrderTime(t){
@@ -4570,6 +4595,30 @@ function budgetDateLabel(date){
  const idx=daysData.findIndex((day,i)=>budgetDayDateISO(i)===date);
  return idx>=0?daysData[idx].label+' · '+base:base;
 }
+function budgetTripDates(){return daysData.map((day,i)=>budgetDayDateISO(i));}
+function isPrepaidExpense(expense){
+ if(!expense)return false;
+ if(expense.prepaid)return true;
+ const dates=budgetTripDates();
+ // 여행 기간 밖 날짜(항공권 결제일 등)는 자동으로 사전 지출로 분류한다.
+ return !dates.includes(expense.date);
+}
+function formatBudgetCompact(amount,currency){
+ const value=Number(amount)||0;
+ if(!value)return '0';
+ if((currency||'KRW')==='KRW'&&Math.abs(value)>=10000){
+  const man=value/10000;
+  return (Math.round(man*10)/10).toLocaleString('ko-KR')+'만';
+ }
+ try{return new Intl.NumberFormat('ko-KR',{notation:'compact',maximumFractionDigits:1}).format(value);}
+ catch(e){return value.toLocaleString('ko-KR');}
+}
+function budgetGroupKey(group){return (activeTrip?activeTrip.id:'')+':'+group;}
+function toggleBudgetGroup(group){
+ const key=budgetGroupKey(group);
+ if(expandedBudgetGroups.has(key))expandedBudgetGroups.delete(key);else expandedBudgetGroups.add(key);
+ renderBudgetSection();
+}
 function setBudgetStatus(text,error=false){
  if(activeTrip)budgetStatusByTripId.set(activeTrip.id,{text:text||'',error:!!error});
  renderBudgetSection();
@@ -4591,14 +4640,36 @@ function renderBudgetSection(){
  const percent=(total&&Number(total)>0)?Math.min(100,Math.round(totals.spent/Number(total)*100)):0;
  const loading=tripBudgetLoading.has(activeTrip.id);
  const status=budgetStatusByTripId.get(activeTrip.id)||{text:'',error:false};
- const dateRows=Object.keys(totals.byDate).sort().map(date=>'<span>'+esc(budgetDateLabel(date))+' <b>'+esc(formatBudgetAmount(totals.byDate[date],currency))+'</b></span>').join('');
+ const tripDates=budgetTripDates();
+ const prepaidExpenses=expenses.filter(isPrepaidExpense);
+ const prepaidTotal=prepaidExpenses.reduce((sum,e)=>sum+(Number(e.amount)||0),0);
+ const dayTotals=tripDates.map(date=>expenses.filter(e=>!isPrepaidExpense(e)&&e.date===date).reduce((sum,e)=>sum+(Number(e.amount)||0),0));
+ const chartMax=Math.max(prepaidTotal,...dayTotals,0);
+ const chartCols=[];
+ if(prepaidTotal>0)chartCols.push({group:'prepaid',label:'사전',date:'여행 전',amount:prepaidTotal,prepaid:true});
+ tripDates.forEach((date,i)=>chartCols.push({group:date,label:daysData[i].label,date:(+date.slice(5,7))+'/'+(+date.slice(8,10)),amount:dayTotals[i]}));
+ const chartHtml=expenses.length?'<div class="budget-subhead">날짜별 합계</div><div class="budget-chart" aria-label="날짜별 지출 막대그래프">'
+  +chartCols.map(col=>{
+   const h=chartMax>0?Math.max(col.amount>0?10:3,Math.round(col.amount/chartMax*72)):3;
+   return '<button type="button" class="budget-col'+(col.prepaid?' prepaid':'')+(col.amount?'':' zero')+'" onclick="toggleBudgetGroup(\''+esc(col.group)+'\')" aria-label="'+esc(col.label)+' 지출 '+esc(formatBudgetAmount(col.amount,currency))+' 내역 펼치기"><span class="budget-col-amount">'+esc(formatBudgetCompact(col.amount,currency))+'</span><span class="budget-col-track"><span class="budget-col-bar" style="height:'+h+'px"></span></span><span class="budget-col-label">'+esc(col.label)+'</span><span class="budget-col-date">'+esc(col.date)+'</span></button>';
+  }).join('')+'</div>':'';
  const categoryRows=EXPENSE_CATEGORIES.filter(cat=>totals.byCategory[cat]).map(cat=>'<span>'+esc(cat)+' <b>'+esc(formatBudgetAmount(totals.byCategory[cat],currency))+'</b></span>').join('');
- const sorted=[...expenses].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+ const expenseRow=(expense,showDate)=>'<button class="expense-row" type="button" onclick="openBudgetExpenseModal(\''+esc(expense.id)+'\')" aria-label="'+esc(expense.title)+' 지출 수정"><span class="expense-cat">'+esc(expense.category)+'</span><span class="expense-main"><b>'+esc(expense.title)+'</b><span>'+esc([showDate?budgetDateLabel(expense.date):'',expense.memo||''].filter(Boolean).join(' · ')||'메모 없음')+'</span></span><span class="expense-amount">'+esc(formatBudgetAmount(expense.amount,currency))+'</span></button>';
+ const groupHtml=(group,label,items,showDate)=>{
+  if(!items.length)return '';
+  const open=expandedBudgetGroups.has(budgetGroupKey(group));
+  const groupTotal=items.reduce((sum,e)=>sum+(Number(e.amount)||0),0);
+  const itemsSorted=[...items].sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+  return '<div class="expense-group'+(open?' open':'')+'"><button type="button" class="expense-group-head" onclick="toggleBudgetGroup(\''+esc(group)+'\')" aria-expanded="'+open+'"><b>'+esc(label)+'</b><span>'+items.length+'건</span><span class="expense-group-total">'+esc(formatBudgetAmount(groupTotal,currency))+'</span><i>▾</i></button>'
+   +(open?'<div class="expense-group-body">'+itemsSorted.map(e=>expenseRow(e,showDate)).join('')+'</div>':'')+'</div>';
+ };
+ const groupsHtml=groupHtml('prepaid','사전 지출 · 여행 전에 낸 비용',prepaidExpenses,true)
+  +tripDates.map((date,i)=>groupHtml(date,budgetDateLabel(date),expenses.filter(e=>!isPrepaidExpense(e)&&e.date===date),false)).join('');
  wrap.innerHTML=
   '<div class="budget-head"><h2>여행 예산</h2><div class="budget-head-actions">'
   +'<button type="button" class="soft-btn" onclick="openBudgetSettingsModal()">예산 설정</button>'
   +'<button type="button" onclick="openBudgetExpenseModal()">+ 지출 추가</button></div></div>'
-  +'<p class="budget-note">일정 계획과 여행 중 쓴 비용을 적어두는 공간이에요. 예산은 여행 주인과 편집 권한이 있는 사람만 볼 수 있어요.</p>'
+  +'<p class="budget-note">항공·숙소처럼 미리 낸 비용은 사전 지출로, 여행 중 쓴 비용은 날짜별로 적어두는 공간이에요. 예산은 여행 주인과 편집 권한이 있는 사람만 볼 수 있어요.</p>'
   +'<div class="budget-status'+(status.error?' error':'')+'" aria-live="polite">'+esc(status.text||(loading?'예산을 불러오는 중이에요…':''))+'</div>'
   +'<div class="budget-summary">'
   +'<div><span>총예산</span><b>'+esc(total===null||total===undefined?'미설정':formatBudgetAmount(total,currency))+'</b></div>'
@@ -4606,12 +4677,10 @@ function renderBudgetSection(){
   +'<div class="'+(remaining!==null&&remaining<0?'over':'')+'"><span>남은 금액</span><b>'+esc(remaining===null?'-':formatBudgetAmount(remaining,currency))+'</b></div>'
   +'</div>'
   +((total&&Number(total)>0)?'<div class="budget-bar" aria-label="총예산 대비 사용 비율"><i class="'+(totals.spent>Number(total)?'over':'')+'" style="width:'+percent+'%"></i></div>':'')
-  +(dateRows?'<div class="budget-subhead">날짜별 합계</div><div class="budget-totals">'+dateRows+'</div>':'')
   +(categoryRows?'<div class="budget-subhead">카테고리별 합계</div><div class="budget-totals">'+categoryRows+'</div>':'')
+  +chartHtml
   +'<div class="budget-subhead">지출 내역</div>'
-  +(sorted.length
-    ?'<div class="expense-list">'+sorted.map(expense=>'<button class="expense-row" type="button" onclick="openBudgetExpenseModal(\''+esc(expense.id)+'\')" aria-label="'+esc(expense.title)+' 지출 수정"><span class="expense-cat">'+esc(expense.category)+'</span><span class="expense-main"><b>'+esc(expense.title)+'</b><span>'+esc(budgetDateLabel(expense.date))+(expense.memo?' · '+esc(expense.memo):'')+'</span></span><span class="expense-amount">'+esc(formatBudgetAmount(expense.amount,currency))+'</span></button>').join('')+'</div>'
-    :'<div class="budget-empty">'+(loading?'예산을 불러오는 중이에요.':'아직 적은 지출이 없어요. 항공·숙소처럼 미리 낸 비용부터 적어보세요.')+'</div>');
+  +(expenses.length?groupsHtml:'<div class="budget-empty">'+(loading?'예산을 불러오는 중이에요.':'아직 적은 지출이 없어요. 항공·숙소처럼 미리 낸 비용부터 적어보세요.')+'</div>');
 }
 async function loadTripBudget(trip){
  if(!canViewBudget(trip)){renderBudgetSection();return;}
@@ -4710,6 +4779,7 @@ function openBudgetExpenseModal(expenseId){
  document.querySelector('#expenseAmount').value=expense?expense.amount:'';
  document.querySelector('#expenseAmountLabel').textContent='금액 ('+(data.budget.currency||'KRW')+')';
  document.querySelector('#expenseMemo').value=expense?(expense.memo||''):'';
+ document.querySelector('#expensePrepaid').checked=expense?isPrepaidExpense(expense):false;
  document.querySelector('#budgetExpenseDeleteBtn').hidden=!expense;
  document.querySelector('#budgetExpenseStatus').textContent='';
  document.querySelector('#budgetExpenseModal').classList.add('active');
@@ -4728,7 +4798,8 @@ async function saveBudgetExpense(){
   title:document.querySelector('#expenseName').value.trim(),
   category:document.querySelector('#expenseCategory').value,
   amount:Number(document.querySelector('#expenseAmount').value),
-  memo:document.querySelector('#expenseMemo').value.trim()
+  memo:document.querySelector('#expenseMemo').value.trim(),
+  prepaid:document.querySelector('#expensePrepaid').checked
  };
  const status=document.querySelector('#budgetExpenseStatus');
  if(!/^\d{4}-\d{2}-\d{2}$/.test(input.date)||!input.title||!EXPENSE_CATEGORIES.includes(input.category)||!Number.isFinite(input.amount)||input.amount<=0){
@@ -4749,6 +4820,7 @@ async function saveBudgetExpense(){
   const expenses=editingId?data.expenses.map(item=>item.id===editingId?payload.expense:item):[...data.expenses,payload.expense];
   expenses.sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
   tripBudgetByTripId.set(trip.id,{budget:data.budget,expenses});
+  expandedBudgetGroups.add(trip.id+':'+(isPrepaidExpense(payload.expense)?'prepaid':payload.expense.date));
   closeBudgetExpenseModal();
   setBudgetStatus(editingId?'지출을 수정했어요.':'지출을 추가했어요.');
  }catch(e){
@@ -5044,6 +5116,7 @@ initAuthAndTrips();
  <div class="form-field"><label id="expenseAmountLabel">금액 (KRW)</label><input id="expenseAmount" type="number" min="0" step="any" inputmode="decimal" placeholder="예: 35000"></div>
 </div>
 <div class="form-field" style="margin-top:10px"><label>메모 (선택)</label><input id="expenseMemo" maxlength="200" placeholder="예: 2인 기준, 카드로 냄"></div>
+<label class="expense-prepaid-check"><input type="checkbox" id="expensePrepaid"><span><b>사전 지출</b><span>항공권·숙소처럼 여행 전에 낸 비용이에요. 여행 기간 밖 날짜는 자동으로 사전 지출로 분류돼요.</span></span></label>
 <div class="budget-status" id="budgetExpenseStatus" aria-live="polite"></div>
 <button class="primary create-submit" id="budgetExpenseSaveBtn" style="margin-top:14px" type="button" onclick="saveBudgetExpense()">저장하기</button>
 <button class="soft create-submit" id="budgetExpenseDeleteBtn" style="margin-top:9px;color:#dc2626" type="button" onclick="deleteBudgetExpense()" hidden>이 지출 삭제</button>
