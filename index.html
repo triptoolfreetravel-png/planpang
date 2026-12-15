@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-63';
+window.__RP_BUILD='2026-12-15-64';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -181,6 +181,9 @@ window.addEventListener('load',function(){
   .city-option-delete{border:1px solid #fecaca;background:#fff;color:#dc2626;border-radius:15px;padding:0 14px;font-weight:900;flex-shrink:0;touch-action:manipulation}
   .city-option-delete[disabled]{opacity:.35;cursor:not-allowed}
   .create-hint{color:var(--muted);font-size:12px;line-height:1.5;margin:-4px 0 12px}
+  .create-allocation[hidden]{display:none}
+  .create-allocation .city-bar{margin:0}
+  .create-allocation .city-seg{cursor:default}
   .day-wrap{position:relative}
   .day{width:100%;height:100%;padding-right:30px}
   .day .day-city{display:block;font-size:11.5px;font-weight:900;color:var(--blue);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -643,6 +646,7 @@ window.addEventListener('load',function(){
   <h1>어디로 떠나세요?</h1><p class="sub">도시와 날짜만 정하면 지도에서 바로 동선을 짤 수 있어요. 나중에 언제든 바꿀 수 있습니다.</p>
   <div class="field-label">도시 <span style="color:var(--muted);font-size:13px">여러 개 추가 가능</span></div><div class="create-hint">가고 싶은 도시를 검색해서 추가해보세요. 여러 도시도 순서대로 넣을 수 있어요.</div><div class="selected-cities" id="selectedCities"><div class="empty-state" style="padding:14px"><b>아직 도시가 없어요</b>검색하거나 아래 인기 도시를 눌러 추가해보세요.</div></div><div class="search" id="citySearchWrap" style="margin:0 0 12px"><input id="citySearch" placeholder="도시 검색해서 추가 (예: 리옹, 드레스덴)" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="city-grid" id="cityGrid"><button class="city">바르셀로나</button><button class="city ">파리</button><button class="city ">로마</button><button class="city ">프라하</button><button class="city ">런던</button><button class="city ">리스본</button><button class="city ">방콕</button><button class="city ">다낭</button><button class="city ">발리</button><button class="city ">싱가포르</button><button class="city ">호치민</button><button class="city ">치앙마이</button></div>
   <div class="field-label">여행 날짜</div><div class="date-grid"><div class="date-box"><label>출발</label><button class="date-button" id="startDateBtn" onclick="openCalendar('start')">12월 14일</button><input type="hidden" id="startDate" value="2026-12-14"></div><div class="date-box"><label>도착</label><button class="date-button" id="endDateBtn" onclick="openCalendar('end')">12월 16일</button><input type="hidden" id="endDate" value="2026-12-16"></div></div>
+  <div class="create-allocation" id="createAllocation" hidden><div class="field-label">도시별 날짜 배정</div><div class="create-hint">구간 경계를 끌어서 도시마다 머무는 날짜 수를 조정해보세요.</div><div class="city-bar" id="createCityBar" aria-label="도시별 날짜 배정"></div></div>
   <div class="field-label">누구와 가세요?</div><div class="city-grid" id="groupGrid"><button class="city ">혼자</button><button class="city ">연인과</button><button class="city active">친구들과</button><button class="city ">가족과</button><button class="city ">부모님과</button><button class="city ">아이와</button></div><input class="text-input" id="groupText" placeholder="직접 입력 (예: 엄마와 둘이, 친구 4명)">
     <div class="summary" id="createSummary"><b>도시를 추가해주세요</b><br><span>가고 싶은 도시를 검색해서 추가해보세요. 여러 도시도 순서대로 넣을 수 있어요.<br>직접 짜는 동선은 전부 무료예요</span></div>
   <button class="primary create-submit" id="createTripBtn" onclick="createTrip()" disabled>지도에서 동선 짜기</button>
@@ -3235,13 +3239,133 @@ const regionCities={'유럽':['바르셀로나','파리','로마','프라하','�
 let selectedRegion='',selectedCity='',selectedGroup='친구들과',selectedStyle='맛집 중심';
 let selectedCityCenter=null,selectedCountry='';
 let selectedCities=[];
+let createDayAllocation={};
+function normalizedCreateCounts(total){
+ const cityCount=selectedCities.length;
+ if(cityCount<2){createDayAllocation={};return allocateDays(total,cityCount);}
+ let counts=selectedCities.map(c=>{const v=createDayAllocation[c.name];return Number.isFinite(v)?Math.max(0,Math.floor(v)):null;});
+ if(counts.every(v=>v===null))counts=allocateDays(total,cityCount);
+ counts=counts.map(v=>v===null?0:v);
+ const min=total>=cityCount?1:0;
+ for(let i=0;i<cityCount;i++){
+  while(counts[i]<min){
+   let donor=-1;
+   counts.forEach((v,j)=>{if(v>min&&(donor<0||v>counts[donor]))donor=j;});
+   if(donor<0)break;
+   counts[donor]--;counts[i]++;
+  }
+ }
+ while(counts.reduce((a,b)=>a+b,0)>total){
+  let donor=-1;
+  counts.forEach((v,j)=>{if(v>min&&(donor<0||v>=counts[donor]))donor=j;});
+  if(donor<0)break;
+  counts[donor]--;
+ }
+ while(counts.reduce((a,b)=>a+b,0)<total){
+  let recipient=0;
+  counts.forEach((v,j)=>{if(v<counts[recipient])recipient=j;});
+  counts[recipient]++;
+ }
+ createDayAllocation={};
+ selectedCities.forEach((c,i)=>{createDayAllocation[c.name]=counts[i];});
+ return counts;
+}
+function syncCreateAllocation(counts){
+ createDayAllocation={};
+ selectedCities.forEach((c,i)=>{createDayAllocation[c.name]=counts[i]||0;});
+}
+function updateCreateSummary(counts,d){
+ const route=selectedCities.map(c=>c.name).join(' → ');
+ const split=selectedCities.map((c,i)=>counts[i]?c.name+' '+counts[i]+'일':c.name+' 0일').join(' · ');
+ const hint=selectedCities.length>1?'날짜 배정은 위 경계를 끌어 바꿀 수 있어요':'날짜 배정은 지도에서 바꿀 수 있어요';
+ document.querySelector('#createSummary').innerHTML=`<b>${esc(route)} ${d}일 여행</b><br><span>${esc(split)}<br>${esc(selectedGroup)} · ${hint}<br>직접 짜는 동선은 전부 무료예요</span>`;
+}
+function renderCreateAllocation(counts,total){
+ const wrap=document.querySelector('#createAllocation');
+ const bar=document.querySelector('#createCityBar');
+ if(!wrap||!bar)return;
+ if(selectedCities.length<2){wrap.hidden=true;bar.innerHTML='';return;}
+ wrap.hidden=false;
+ let cumulative=0;
+ bar.innerHTML=selectedCities.map((c,i)=>{
+  cumulative+=counts[i]||0;
+  const color=CITY_SEG_COLORS[i%CITY_SEG_COLORS.length];
+  const boundary=i<selectedCities.length-1?`<button class="seg-boundary" type="button" data-create-boundary="${i}" style="left:${(cumulative/Math.max(1,total)*100).toFixed(3)}%" title="끌어서 날짜 배정 조정" aria-label="${esc(c.name)}와 ${esc(selectedCities[i+1].name)} 사이 날짜 배정 조정"></button>`:'';
+  return `<div class="city-seg" data-create-seg="${i}" style="flex:${counts[i]||0} 1 0;background:${color}" title="${esc(c.name)} ${counts[i]||0}일"><span class="seg-name">${esc(c.name)}</span><span class="seg-days">${counts[i]||0}일</span></div>${boundary}`;
+ }).join('');
+ bar.querySelectorAll('[data-create-boundary]').forEach(handle=>{
+  handle.addEventListener('pointerdown',e=>startCreateAllocationDrag(e,Number(handle.dataset.createBoundary)));
+  handle.addEventListener('keydown',e=>{
+   if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+   e.preventDefault();
+   adjustCreateAllocation(Number(handle.dataset.createBoundary),e.key==='ArrowRight'?1:-1);
+  });
+ });
+}
+function adjustCreateAllocation(index,delta){
+ const total=Math.min(tripDays(),90);
+ const counts=normalizedCreateCounts(total);
+ if(index<0||index>=selectedCities.length-1)return;
+ const pair=counts[index]+counts[index+1];
+ const min=total>=selectedCities.length?1:0;
+ const left=Math.max(min,Math.min(pair-min,counts[index]+delta));
+ if(left===counts[index])return;
+ counts[index]=left;counts[index+1]=pair-left;
+ syncCreateAllocation(counts);
+ renderCreate();
+ const handle=document.querySelector(`[data-create-boundary="${index}"]`);
+ if(handle)handle.focus();
+}
+function startCreateAllocationDrag(e,index){
+ if(e.button!==undefined&&e.button!==0)return;
+ e.preventDefault();e.stopPropagation();
+ const bar=document.querySelector('#createCityBar');
+ if(!bar||index<0||index>=selectedCities.length-1)return;
+ const total=Math.min(tripDays(),90);
+ const counts=normalizedCreateCounts(total);
+ const pair=counts[index]+counts[index+1];
+ const min=total>=selectedCities.length?1:0;
+ if(pair<=min*2)return;
+ const rect=bar.getBoundingClientRect();
+ const prefixBefore=counts.slice(0,index).reduce((a,b)=>a+b,0);
+ const handle=e.currentTarget;
+ try{handle.setPointerCapture(e.pointerId);}catch(err){}
+ const apply=clientX=>{
+  const rawBoundary=Math.round((clientX-rect.left)/rect.width*total);
+  const left=Math.max(min,Math.min(pair-min,rawBoundary-prefixBefore));
+  if(left===counts[index])return;
+  counts[index]=left;counts[index+1]=pair-left;
+  syncCreateAllocation(counts);
+  const segEls=bar.querySelectorAll('[data-create-seg]');
+  [index,index+1].forEach(i=>{
+   if(!segEls[i])return;
+   segEls[i].style.flex=counts[i]+' 1 0';
+   segEls[i].title=selectedCities[i].name+' '+counts[i]+'일';
+   const label=segEls[i].querySelector('.seg-days');
+   if(label)label.textContent=counts[i]+'일';
+  });
+  handle.style.left=((prefixBefore+left)/total*100)+'%';
+  updateCreateSummary(counts,total);
+ };
+ const onMove=ev=>apply(ev.clientX);
+ const finish=()=>{
+  handle.removeEventListener('pointermove',onMove);
+  handle.removeEventListener('pointerup',finish);
+  handle.removeEventListener('pointercancel',finish);
+  renderCreate();
+ };
+ handle.addEventListener('pointermove',onMove);
+ handle.addEventListener('pointerup',finish);
+ handle.addEventListener('pointercancel',finish);
+ apply(e.clientX);
+}
 function syncSelectedCityCompat(){
  const first=selectedCities[0];
  if(first){selectedCity=first.name;selectedCountry=first.country||'';selectedRegion=first.region||'';selectedCityCenter=first.center&&!CITY_CENTERS[first.name]?first.center:null;}
  else{selectedCity='';selectedCountry='';selectedRegion='';selectedCityCenter=null;}
 }
 function resetCreateCities(){
- selectedCities=[];syncSelectedCityCompat();
+ selectedCities=[];createDayAllocation={};syncSelectedCityCompat();
  const input=document.querySelector('#citySearch');if(input)input.value='';
  if(autocompleteControllers.city)autocompleteControllers.city.clear();
  renderCreate();
@@ -3298,17 +3422,17 @@ function renderCreate(){
  }
  document.querySelector('#cityGrid').innerHTML=visible.length?visible.map(x=>`<button class="city ${selectedCities.some(c=>c.name===x.c)?'active':''}" type="button" onclick="toggleChipCity('${x.c}','${x.r}')">${x.c}</button>`).join(''):'<div style="grid-column:1/-1;color:var(--muted);padding:12px 2px">인기 도시에는 없어요. 위 검색으로 전 세계 도시를 추가할 수 있어요.</div>';
  document.querySelector('#groupGrid').innerHTML=['혼자','연인과','친구들과','가족과','부모님과','아이와'].map(g=>`<button class="city ${g===selectedGroup?'active':''}" type="button" onclick="selectedGroup='${g}';renderCreate()">${g}</button>`).join('');
- const d=tripDays();
+ const d=Math.min(tripDays(),90);
  const createBtn=document.querySelector('#createTripBtn');
  if(createBtn)createBtn.disabled=!selectedCities.length;
  if(!selectedCities.length){
+  renderCreateAllocation([],d);
   document.querySelector('#createSummary').innerHTML='<b>도시를 추가해주세요</b><br><span>가고 싶은 도시를 검색해서 추가해보세요. 여러 도시도 순서대로 넣을 수 있어요.<br>직접 짜는 동선은 전부 무료예요</span>';
   return;
  }
- const counts=allocateDays(d,selectedCities.length);
- const route=selectedCities.map(c=>c.name).join(' → ');
- const split=selectedCities.map((c,i)=>counts[i]?c.name+' '+counts[i]+'일':c.name+' 0일').join(' · ');
- document.querySelector('#createSummary').innerHTML=`<b>${esc(route)} ${d}일 여행</b><br><span>${esc(split)}<br>${esc(selectedGroup)} · 날짜 배정은 지도에서 바꿀 수 있어요<br>직접 짜는 동선은 전부 무료예요</span>`;
+ const counts=normalizedCreateCounts(d);
+ renderCreateAllocation(counts,d);
+ updateCreateSummary(counts,d);
 }
 function selectRegion(r){selectedRegion=r;selectedCities=[cityEntry(regionCities[r][0],{region:r})];syncSelectedCityCompat();renderCreate()}
 function createTrip(){
@@ -3318,7 +3442,7 @@ function createTrip(){
  const total=Math.min(tripDays(),90);
  const startDate=new Date(start+'T00:00:00');
  const cities=selectedCities.map(c=>cityEntry(c.name,{country:c.country,region:c.region,center:c.center,utcOffsetMinutes:c.utcOffsetMinutes}));
- const counts=allocateDays(total,cities.length);
+ const counts=normalizedCreateCounts(total);
  const cityIndexByDay=[];
  counts.forEach((count,ci)=>{for(let k=0;k<count;k++)cityIndexByDay.push(ci);});
  while(cityIndexByDay.length<total)cityIndexByDay.push(cities.length-1);
