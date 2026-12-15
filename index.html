@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-64';
+window.__RP_BUILD='2026-12-15-65';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -3630,6 +3630,47 @@ function isRemoteAnchorPlace(place,city){
 }
 function isAiRestaurantPlace(p){return !!p&&p.tag==='맛집';}
 function isAiCafePlace(p){return !!p&&p.tag==='카페';}
+function aiPlacePoint(place){
+ if(!place||!Number.isFinite(place.lat)||!Number.isFinite(place.lng))return null;
+ return {x:place.lng*111*Math.cos(place.lat*Math.PI/180),y:place.lat*111};
+}
+function aiOrientation(a,b,c){
+ const value=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+ if(Math.abs(value)<1e-9)return 0;
+ return value>0?1:-1;
+}
+function aiPointOnSegment(a,b,c){
+ // b가 a-c 선분 위에 있는지 본다. 끝점끼리 닿는 경우도 교차로 센다.
+ return b.x>=Math.min(a.x,c.x)-1e-9&&b.x<=Math.max(a.x,c.x)+1e-9
+  &&b.y>=Math.min(a.y,c.y)-1e-9&&b.y<=Math.max(a.y,c.y)+1e-9;
+}
+function aiSegmentsCross(a,b,c,d){
+ if(!a||!b||!c||!d)return false;
+ const samePoint=(p,q)=>Math.abs(p.x-q.x)<1e-9&&Math.abs(p.y-q.y)<1e-9;
+ // 같은 장소를 공유하는 연속 구간은 교차가 아니다.
+ if(samePoint(a,c)||samePoint(a,d)||samePoint(b,c)||samePoint(b,d))return false;
+ const o1=aiOrientation(a,b,c),o2=aiOrientation(a,b,d);
+ const o3=aiOrientation(c,d,a),o4=aiOrientation(c,d,b);
+ if(o1!==o2&&o3!==o4)return true;
+ if(o1===0&&aiPointOnSegment(a,c,b))return true;
+ if(o2===0&&aiPointOnSegment(a,d,b))return true;
+ if(o3===0&&aiPointOnSegment(c,a,d))return true;
+ if(o4===0&&aiPointOnSegment(c,b,d))return true;
+ return false;
+}
+function aiRouteMetrics(places){
+ const points=places.map(aiPlacePoint);
+ let distanceKm=0,crossings=0;
+ for(let i=1;i<points.length;i++){
+  if(points[i-1]&&points[i])distanceKm+=Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);
+ }
+ for(let i=1;i<points.length;i++){
+  for(let j=i+2;j<points.length;j++){
+   if(aiSegmentsCross(points[i-1],points[i],points[j-1],points[j]))crossings++;
+  }
+ }
+ return {distanceKm,crossings};
+}
 function orderAiDayPlaces(day,addedPlaces,city,hadExisting){
  const addedSet=new Set(addedPlaces);
  if(!addedSet.size)return [];
@@ -3648,6 +3689,7 @@ function orderAiDayPlaces(day,addedPlaces,city,hadExisting){
  pruneExtras(isAiCafePlace,1);
  if(day.places.length<2)return removed;
 
+ const originalOrder=new Map(day.places.map((p,i)=>[p,i]));
  const restaurants=day.places.filter(isAiRestaurantPlace);
  const cafes=day.places.filter(isAiCafePlace);
  const explicitRole=p=>{
@@ -3662,18 +3704,82 @@ function orderAiDayPlaces(day,addedPlaces,city,hadExisting){
  if(!lunch&&generic.length)lunch=generic.shift();
  if(!dinner&&generic.length)dinner=generic.shift();
  const cafe=cafes[0]||null;
- const mealSet=new Set([lunch,dinner,cafe,...generic].filter(Boolean));
+ const extraCafes=cafes.slice(1);
+ const mealSet=new Set([lunch,dinner,...cafes,...generic].filter(Boolean));
+ const sights=day.places.filter(p=>!mealSet.has(p));
+ const remoteSights=sights.filter(p=>isRemoteAnchorPlace(p,city));
+ const bigSights=sights.filter(p=>!remoteSights.includes(p)&&(p.stayMinutes||0)>=150);
+ const eveningSights=sights.filter(p=>!remoteSights.includes(p)&&!bigSights.includes(p)
+  &&/야경|일몰|노을|sunset|night\s*view/.test(placeSearchText(p)));
+ const morningRequired=new Set([...remoteSights,...bigSights]);
+ const existingOrder=hadExisting?day.places.filter(p=>!addedSet.has(p)):[];
+ const existingIndex=new Map(existingOrder.map((p,i)=>[p,i]));
 
- // 관광·쇼핑 순서는 원거리/큰 관광지를 오전에 두고, 나머지는 기존 순서를 유지한다.
- const nonMeals=day.places.filter(p=>!mealSet.has(p));
- const groups=[
-  nonMeals.filter(p=>isRemoteAnchorPlace(p,city)),
-  nonMeals.filter(p=>!isRemoteAnchorPlace(p,city)&&(p.stayMinutes||0)>=150),
-  nonMeals.filter(p=>!isRemoteAnchorPlace(p,city)&&(p.stayMinutes||0)<150)
- ];
- // AI가 만든 권역 동선 순서를 뒤집지 않도록 그룹 안에서는 원래 순서를 유지한다.
- const sights=groups.flat();
+ const roleOf=p=>{
+  if(p===lunch)return 'lunch';
+  if(p===dinner)return 'dinner';
+  if(p===cafe)return 'cafe';
+  if(extraCafes.includes(p))return 'extraCafe';
+  if(generic.includes(p))return 'generic';
+  return 'sight';
+ };
+ const isValidOrder=order=>{
+  if(order.length!==day.places.length||new Set(order).size!==order.length)return false;
+  const at=p=>order.indexOf(p);
+  if(dinner&&at(dinner)!==order.length-1)return false;
+  // 원거리 중심지는 맨 앞, 큰 관광지는 점심 전(점심이 없으면 카페 전·앞부분)에 둔다.
+  if(remoteSights.some(p=>order.slice(0,remoteSights.length).includes(p)===false))return false;
+  if(lunch){
+   if(sights.length&&at(lunch)===0)return false;
+   if(bigSights.some(p=>at(p)>at(lunch)))return false;
+   // 오후 일정이 남도록 하되, 남은 관광지가 전부 오전 필수 장소면 점심이 뒤로 가도 된다.
+   const sightsAfterLunch=sights.filter(p=>at(p)>at(lunch));
+   if(sights.length>1&&!sightsAfterLunch.length&&sights.some(p=>!morningRequired.has(p)))return false;
+  }else if(bigSights.length){
+   const limit=cafe?at(cafe):Math.ceil(order.length/2);
+   if(bigSights.some(p=>at(p)>=limit))return false;
+  }
+  if(cafe){
+   if(lunch&&at(cafe)<at(lunch))return false;
+   if(!lunch&&at(cafe)===0&&sights.length)return false;
+   // 오후 관광이 있으면 카페는 그중 한 곳 뒤의 휴식 위치에 둔다.
+   const afternoonSights=sights.filter(p=>!morningRequired.has(p)&&!eveningSights.includes(p)
+    &&(!lunch||at(p)>at(lunch)));
+   if(afternoonSights.length&&!afternoonSights.some(p=>at(p)<at(cafe)))return false;
+  }
+  if(extraCafes.some(p=>(lunch&&at(p)<at(lunch))||(cafe&&at(p)<at(cafe))))return false;
+  // 초과 식당은 점심 바로 뒤에 붙여 저녁과 연속되지 않게 한다.
+  if(generic.length){
+   if(!lunch)return false;
+   if(generic.some((p,i)=>at(p)!==at(lunch)+1+i))return false;
+  }
+  if(eveningSights.some(p=>(lunch&&at(p)<at(lunch))||(cafe&&at(p)<at(cafe))))return false;
+  // 사용자가 이미 넣어 둔 장소들의 상대 순서는 AI가 뒤집지 않는다.
+  for(let i=1;i<existingOrder.length;i++){
+   if(at(existingOrder[i-1])>at(existingOrder[i]))return false;
+  }
+  // 좌표가 없는 장소는 거리 계산에서 빠지므로 원래 자리 기준점으로 둔다.
+  for(const p of order){
+   if(aiPlacePoint(p))continue;
+   for(const q of order){
+    if(originalOrder.get(q)<originalOrder.get(p)&&at(q)>at(p))return false;
+    if(originalOrder.get(q)>originalOrder.get(p)&&at(q)<at(p))return false;
+   }
+  }
+  return true;
+ };
+ const orderScore=order=>{
+  const metrics=aiRouteMetrics(order);
+  // 교차 한 번은 긴 우회보다 나쁘게 본다. 원래 순서를 뒤집는 비용은
+  // 동률일 때만 작용하도록 아주 작게 둔다.
+  let inversions=0;
+  for(let i=0;i<order.length;i++)for(let j=i+1;j<order.length;j++){
+   if(originalOrder.get(order[i])>originalOrder.get(order[j]))inversions++;
+  }
+  return metrics.distanceKm+metrics.crossings*12+inversions*0.01;
+ };
 
+ // 기존 방식의 순서를 첫 후보로 삼아, 최적화가 오히려 나빠지는 일이 없게 한다.
  const stay=p=>Number.isFinite(p.stayMinutes)&&p.stayMinutes>0?p.stayMinutes:75;
  const splitAfter=(items,targetMinutes)=>{
   if(!items.length)return 0;
@@ -3684,38 +3790,148 @@ function orderAiDayPlaces(day,addedPlaces,city,hadExisting){
    if(diff<bestDiff){bestDiff=diff;best=i+1;}
    if(elapsed>=targetMinutes)break;
   }
-  // 점심 뒤에도 오후 일정이 남도록 가능하면 마지막 관광지는 뒤에 둔다.
-  if(lunch&&items.length>1)best=Math.min(best,items.length-1);
+  if(lunch&&items.length>1&&items.some(p=>!morningRequired.has(p)))best=Math.min(best,items.length-1);
   return Math.max(1,best);
  };
-
- const sorted=[];
+ const baselineSights=[
+  ...remoteSights,...bigSights,
+  ...sights.filter(p=>!morningRequired.has(p)&&!eveningSights.includes(p)),
+  ...eveningSights
+ ];
+ const baseline=[];
  if(lunch){
-  const morningCount=splitAfter(sights,210);
-  sorted.push(...sights.slice(0,morningCount),lunch);
-  const afternoon=sights.slice(morningCount);
+  const morningCount=Math.max(morningRequired.size,splitAfter(baselineSights,210));
+  baseline.push(...baselineSights.slice(0,morningCount),lunch,...generic);
+  const afternoon=baselineSights.slice(morningCount);
   if(cafe){
    const cafeAfter=afternoon.length?splitAfter(afternoon,120):0;
-   sorted.push(...afternoon.slice(0,cafeAfter),cafe,...afternoon.slice(cafeAfter));
-  }else{
-   sorted.push(...afternoon);
-  }
+   baseline.push(...afternoon.slice(0,cafeAfter),cafe,...extraCafes,...afternoon.slice(cafeAfter));
+  }else baseline.push(...afternoon,...extraCafes);
  }else{
-  if(cafe&&sights.length){
-   const cafeAfter=splitAfter(sights,300);
-   sorted.push(...sights.slice(0,cafeAfter),cafe,...sights.slice(cafeAfter));
-  }else{
-   sorted.push(...sights);
-   if(cafe)sorted.push(cafe);
+  if(cafe&&baselineSights.length){
+   const cafeAfter=Math.max(morningRequired.size,splitAfter(baselineSights,300));
+   baseline.push(...baselineSights.slice(0,cafeAfter),cafe,...extraCafes,...baselineSights.slice(cafeAfter));
+  }else baseline.push(...baselineSights,...extraCafes);
+ }
+ if(dinner)baseline.push(dinner);
+
+ let bestOrder=isValidOrder(baseline)?baseline.slice():null;
+ let bestScore=bestOrder?orderScore(bestOrder):Infinity;
+ const places=day.places.slice();
+ const points=new Map(places.map(p=>[p,aiPlacePoint(p)]));
+
+ if(places.length<=9){
+  // 하루 장소가 최대 7곳 안팎이라 전수 탐색으로 교차와 거리를 함께 줄일 수 있다.
+  // 부분 순서에서 이미 제약이 깨지거나 현재 최적값보다 나빠지면 가지치기한다.
+  const chosen=[],used=new Set();
+  const canPlace=(place,partial)=>{
+   const role=roleOf(place);
+   const placed=new Set(partial);
+   const remaining=places.filter(p=>!placed.has(p)&&p!==place);
+   if(role==='dinner')return remaining.length===0;
+   if(existingIndex.has(place)){
+    const idx=existingIndex.get(place);
+    if(idx>0&&!placed.has(existingOrder[idx-1]))return false;
+   }
+   // 좌표 없는 장소 앞뒤 순서를 넘나들지 않는다.
+   for(const other of places){
+    if(other===place||placed.has(other))continue;
+    if(!aiPlacePoint(other)&&originalOrder.get(other)<originalOrder.get(place))return false;
+    if(!aiPlacePoint(place)&&originalOrder.get(other)<originalOrder.get(place))return false;
+   }
+   if(remoteSights.includes(place)){
+    if(partial.some(p=>!remoteSights.includes(p)))return false;
+   }else if(remoteSights.some(p=>!placed.has(p))){
+    return false;
+   }
+   if(role==='lunch'){
+    if(sights.length&&!partial.some(p=>sights.includes(p)))return false;
+    if(bigSights.some(p=>!placed.has(p)))return false;
+    const remainingSights=remaining.filter(p=>sights.includes(p));
+    if(sights.length>1&&!remainingSights.length&&sights.some(p=>!morningRequired.has(p)))return false;
+   }
+   if(role==='generic'){
+    return partial[partial.length-1]===lunch||generic.includes(partial[partial.length-1]);
+   }
+   if(role==='cafe'||role==='extraCafe'){
+    if(lunch&&!placed.has(lunch))return false;
+    if(role==='extraCafe'&&cafe&&!placed.has(cafe))return false;
+    if(!lunch&&!partial.length&&sights.length)return false;
+    if(role==='cafe'){
+     const afternoonSights=sights.filter(p=>!morningRequired.has(p)&&!eveningSights.includes(p));
+     if(afternoonSights.length&&!afternoonSights.some(p=>placed.has(p)
+      &&(!lunch||partial.indexOf(p)>partial.indexOf(lunch))))return false;
+    }
+   }
+   if(eveningSights.includes(place)){
+    if(lunch&&!placed.has(lunch))return false;
+    if(cafe&&!placed.has(cafe))return false;
+   }
+   if(!lunch&&bigSights.includes(place)){
+    const sightIndex=partial.filter(p=>sights.includes(p)).length;
+    if(cafe&&placed.has(cafe))return false;
+    if(!cafe&&sightIndex>=Math.ceil(sights.length/2)&&sights.length>1)return false;
+   }
+   // 점심·카페를 너무 늦게 두어 남은 장소로 제약을 못 지키는 경우를 막는다.
+   if(lunch&&!placed.has(lunch)&&role!=='lunch'){
+    const remainingAfter=remaining.filter(p=>p!==lunch);
+    if(!remainingAfter.length)return false;
+    if(sights.length>1&&sights.some(p=>!morningRequired.has(p))
+     &&!remainingAfter.some(p=>sights.includes(p)))return false;
+   }
+   return true;
+  };
+  const partialScore=partial=>{
+   const metrics=aiRouteMetrics(partial);
+   let inversions=0;
+   for(let i=0;i<partial.length;i++)for(let j=i+1;j<partial.length;j++){
+    if(originalOrder.get(partial[i])>originalOrder.get(partial[j]))inversions++;
+   }
+   return metrics.distanceKm+metrics.crossings*12+inversions*0.01;
+  };
+  const search=()=>{
+   if(chosen.length===places.length){
+    if(!isValidOrder(chosen))return;
+    const score=orderScore(chosen);
+    if(score<bestScore){bestScore=score;bestOrder=chosen.slice();}
+    return;
+   }
+   if(partialScore(chosen)>=bestScore)return;
+   const last=chosen[chosen.length-1];
+   const candidates=places.filter(p=>!used.has(p)&&canPlace(p,chosen)).sort((a,b)=>{
+    const pa=points.get(a),pb=points.get(b),pl=last?points.get(last):null;
+    const da=pl&&pa?Math.hypot(pa.x-pl.x,pa.y-pl.y):0;
+    const db=pl&&pb?Math.hypot(pb.x-pl.x,pb.y-pl.y):0;
+    return da-db||originalOrder.get(a)-originalOrder.get(b);
+   });
+   for(const place of candidates){
+    chosen.push(place);used.add(place);
+    search();
+    chosen.pop();used.delete(place);
+   }
+  };
+  search();
+ }else if(bestOrder){
+  // 장소가 많으면 제약을 지키는 교환·구간 뒤집기만으로 지역 최적화를 한다.
+  let improved=true,guard=0;
+  while(improved&&guard++<30){
+   improved=false;
+   for(let i=0;i<bestOrder.length;i++){
+    for(let j=i+1;j<bestOrder.length;j++){
+     const swapped=bestOrder.slice();
+     [swapped[i],swapped[j]]=[swapped[j],swapped[i]];
+     if(isValidOrder(swapped)&&orderScore(swapped)<bestScore-1e-9){
+      bestOrder=swapped;bestScore=orderScore(swapped);improved=true;
+     }
+     const reversed=bestOrder.slice(0,i).concat(bestOrder.slice(i,j+1).reverse(),bestOrder.slice(j+1));
+     if(isValidOrder(reversed)&&orderScore(reversed)<bestScore-1e-9){
+      bestOrder=reversed;bestScore=orderScore(reversed);improved=true;
+     }
+    }
+   }
   }
  }
- // 혹시 남은 식당이 있어도 저녁과 연속으로 붙이지 않고 점심 뒤에 둔다.
- if(generic.length){
-  const lunchIndex=lunch?sorted.indexOf(lunch):-1;
-  sorted.splice(lunchIndex>=0?lunchIndex+1:Math.min(1,sorted.length),0,...generic);
- }
- if(dinner)sorted.push(dinner);
- day.places=sorted;
+ if(bestOrder)day.places=bestOrder;
  return removed;
 }
 function insertPlaceByDetour(day,place){
