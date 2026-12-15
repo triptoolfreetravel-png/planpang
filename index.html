@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-55';
+window.__RP_BUILD='2026-12-15-57';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -500,6 +500,68 @@ window.__RP_BUILD='2026-12-15-55';
   .community-trip .trip-meta{margin-top:12px}
   .photo-viewer-img{width:100%;max-height:68dvh;object-fit:contain;border-radius:18px;background:#111827;display:block}
   @media(min-width:761px){.photo-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.community-grid .community-trip{margin:0}}
+  /* 여행 예산 (소유자·편집 권한만) */
+  .budget-section{margin:18px 0 8px;padding:16px;border:1px solid var(--line);border-radius:20px;background:#fff}
+  .budget-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+  .budget-head h2{font-size:17px;margin:0;letter-spacing:-.03em}
+  .budget-head-actions{display:flex;gap:7px;flex:0 0 auto}
+  .budget-head button{border:0;border-radius:999px;background:var(--blue);color:#fff;padding:9px 13px;font:inherit;font-size:12.5px;font-weight:900;cursor:pointer}
+  .budget-head button.soft-btn{background:var(--blue-soft);color:var(--blue)}
+  .budget-head button:disabled{opacity:.45;cursor:default}
+  .budget-note{color:var(--muted);font-size:12px;line-height:1.55;margin:0 0 12px}
+  .budget-status{min-height:18px;color:var(--blue);font-size:12.5px;font-weight:800;line-height:1.5}
+  .budget-status.error{color:#dc2626}
+  .budget-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 10px}
+  .budget-summary>div{border:1px solid var(--line);border-radius:14px;padding:11px 10px;background:#fbfcfe;min-width:0}
+  .budget-summary span{display:block;color:var(--muted);font-size:11px;font-weight:900;margin-bottom:4px}
+  .budget-summary b{display:block;font-size:14.5px;letter-spacing:-.02em;word-break:break-all}
+  .budget-summary .over b{color:#dc2626}
+  .budget-bar{height:9px;border-radius:999px;background:#e8eef7;overflow:hidden;margin:2px 0 14px}
+  .budget-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--blue),var(--green))}
+  .budget-bar i.over{background:#dc2626}
+  .budget-subhead{font-size:13px;font-weight:900;margin:14px 0 8px}
+  .budget-totals{display:flex;flex-wrap:wrap;gap:7px}
+  .budget-totals span{border:1px solid var(--line);background:#fbfcfe;border-radius:999px;padding:7px 10px;font-size:12px;font-weight:800;color:#465364}
+  .budget-totals b{color:var(--ink)}
+  .expense-list{display:grid;gap:8px}
+  .expense-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:14px;padding:11px 12px;font:inherit;color:var(--ink);cursor:pointer}
+  .expense-cat{flex:0 0 auto;border-radius:999px;background:var(--blue-soft);color:var(--blue);padding:5px 9px;font-size:11.5px;font-weight:900}
+  .expense-main{flex:1;min-width:0}
+  .expense-main b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .expense-main span{display:block;color:var(--muted);font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .expense-amount{flex:0 0 auto;font-weight:900;font-size:14px}
+  .budget-empty{border:1px dashed var(--line);border-radius:14px;padding:18px 14px;color:var(--muted);font-size:13px;line-height:1.6;text-align:center}
+
+  /* 탐색 / 커뮤니티 */
+  .explore-filters{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none}
+  .explore-filters::-webkit-scrollbar{display:none}
+  .explore-filter{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 14px;font:inherit;font-size:13px;font-weight:900;color:var(--ink);cursor:pointer}
+  .explore-filter.active{border-color:var(--blue);background:var(--blue);color:#fff}
+  .explore-grid{display:grid;gap:14px}
+  .explore-card{background:#fff;border:1px solid var(--line);border-radius:22px;padding:18px;box-shadow:0 10px 28px rgba(23,32,42,.06)}
+  .explore-card h3{font-size:18px;letter-spacing:-.03em;margin:4px 0 7px}
+  .explore-card p{margin:0;color:var(--muted);line-height:1.6;font-size:13px}
+  .explore-city{display:inline-flex;border-radius:999px;background:var(--blue-soft);color:var(--blue);padding:5px 9px;font-size:11.5px;font-weight:900}
+  .explore-places{display:grid;gap:8px;margin:14px 0}
+  .explore-place{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px 11px;background:#fbfcfe}
+  .explore-place-main{flex:1;min-width:0}
+  .explore-place-main b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .explore-place-main span{display:block;color:var(--muted);font-size:11.5px;line-height:1.45;margin-top:2px}
+  .explore-place button,.card-actions button{border:0;border-radius:999px;background:var(--blue-soft);color:var(--blue);padding:9px 12px;font:inherit;font-size:12.5px;font-weight:900;cursor:pointer;flex:0 0 auto}
+  .card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .card-actions .primary-action{background:var(--blue);color:#fff}
+  .community-trip{cursor:default}
+  .community-author{color:var(--blue);font-size:12.5px;font-weight:900}
+  .comment-list{display:grid;gap:10px;margin:14px 0;max-height:46dvh;overflow:auto}
+  .comment-item{border:1px solid var(--line);border-radius:16px;padding:12px 13px;background:#fbfcfe}
+  .comment-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px}
+  .comment-head b{font-size:13px}.comment-head span{color:var(--muted);font-size:11px}
+  .comment-item p{margin:0;line-height:1.6;font-size:13.5px;word-break:break-word}
+  .comment-delete{border:0;background:transparent;color:#dc2626;font:inherit;font-size:12px;font-weight:900;cursor:pointer;padding:4px}
+  .comment-form{display:grid;gap:9px}.comment-form[hidden]{display:none}
+  .comment-form textarea{resize:vertical;min-height:74px}
+  @media(min-width:761px){.explore-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style>
 </head>
 <body>
@@ -509,28 +571,30 @@ window.__RP_BUILD='2026-12-15-55';
 <section id="screen-login" class="screen"><div class="phone-shell"><div class="auth"><div class="auth-logo"><span class="logo-mark">⌖</span><b style="font-size:22px">루트팡</b></div><h1>여행을 저장하려면<br>한 번만 로그인해요</h1><p>내 여행, 저장한 장소, AI가 채워준 동선을 기기가 바뀌어도 그대로 이어볼 수 있어요.</p><button class="login-btn kakao" type="button" onclick="startLogin('kakao')">카카오로 시작하기</button><button class="login-btn google" type="button" onclick="startLogin('google')">Google로 시작하기</button><div class="auth-status" id="authStatus" aria-live="polite"></div><button class="login-btn guest" onclick="showScreen('home')">내 여행으로 돌아가기</button><div class="fine">둘러보기에서도 이 브라우저에는 여행이 저장돼요.<br>AI 무료 체험은 로그인 후 쓸 수 있어요.</div></div></div></section>
 <section id="screen-home" class="screen"><div class="phone-shell"><div class="home"><div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>루트팡</div><div class="avatar" id="accountAvatar">?</div></div><h1>내 여행</h1><p class="sub">준비 중인 여행과 다녀온 추억이 여기에 쌓여요.</p><div class="account-bar" id="accountBar"></div><div class="save-status" aria-live="polite"></div><button class="create-card" onclick="showScreen('create')"><b>+ 새 여행 만들기</b><span>도시와 날짜만 정하면 지도에서 바로 동선을 짤 수 있어요.</span></button>
 <div id="tripList"></div>
-</div><nav class="bottom-nav" aria-label="주요 메뉴"><button class="active" type="button" onclick="showScreen('home')"><i>⌖</i>내 여행</button><button type="button" onclick="showScreen('recommend')"><i>✦</i>추천</button><button type="button" onclick="showScreen('community')"><i>◎</i>다른 이의 여행</button><button type="button" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
+</div><nav class="bottom-nav" aria-label="주요 메뉴"><button class="active" type="button" onclick="showScreen('home')"><i>⌖</i>내 여행</button><button type="button" onclick="showScreen('explore')"><i>⌖</i>탐색</button><button type="button" onclick="showScreen('community')"><i>◎</i>다른 이의 여행</button><button type="button" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
 
-<section id="screen-recommend" class="screen"><div class="phone-shell"><div class="tab-page">
+<section id="screen-explore" class="screen"><div class="phone-shell"><div class="tab-page">
 <div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>루트팡</div><div class="avatar" data-account-avatar>?</div></div>
-<h1>추천</h1><p class="sub">예시 동선을 둘러보거나, 인기 도시로 새 여행을 시작해보세요.</p>
-<button class="recommend-hero" type="button" onclick="openSampleTrip()"><b>오사카 4일 예시 동선</b><span>난바에서 시작해 오사카성, USJ, 신세카이까지 이어지는 대표 코스를 지도에서 확인해보세요.</span></button>
-<h2 class="tab-section-title">인기 도시</h2>
+<h1>탐색</h1><p class="sub">도시별 추천 동선과 장소를 둘러보고, 마음에 드는 동선이나 장소를 내 여행으로 담아보세요.</p>
+<button class="recommend-hero" type="button" onclick="openSampleTrip()"><b>오사카 4일 추천 동선</b><span>난바에서 시작해 오사카성, USJ, 신세카이까지 이어지는 대표 코스를 지도에서 확인해보세요.</span></button>
+<div class="explore-filters" id="exploreFilters" aria-label="도시 고르기"></div>
+<div class="explore-grid" id="exploreGrid"></div>
+<h2 class="tab-section-title">도시로 새 여행 시작하기</h2>
 <div class="popular-city-grid" id="popularCityGrid"></div>
-</div><nav class="bottom-nav" aria-label="주요 메뉴"><button type="button" class="" onclick="showScreen('home')"><i>⌖</i>내 여행</button><button type="button" class="active" onclick="showScreen('recommend')"><i>✦</i>추천</button><button type="button" class="" onclick="showScreen('community')"><i>◎</i>다른 이의 여행</button><button type="button" class="" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
+</div><nav class="bottom-nav" aria-label="주요 메뉴"><button type="button" class="" onclick="showScreen('home')"><i>⌖</i>내 여행</button><button type="button" class="active" onclick="showScreen('explore')"><i>⌖</i>탐색</button><button type="button" class="" onclick="showScreen('community')"><i>◎</i>다른 이의 여행</button><button type="button" class="" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
 
 <section id="screen-community" class="screen"><div class="phone-shell"><div class="tab-page">
 <div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>루트팡</div><div class="avatar" data-account-avatar>?</div></div>
-<h1>다른 이의 여행</h1><p class="sub">공유 코드로 초대받은 여행을 열거나, 다른 여행자가 공개한 동선과 날짜별 사진을 둘러볼 수 있어요.</p>
-<article class="community-card"><b>공유 코드로 여행 열기</b><p>동행자에게 받은 코드를 입력하면 그 여행을 볼 수 있어요. 편집이 허용된 코드면 동선과 사진도 함께 고칠 수 있어요.</p><div class="join-code-row"><input class="text-input" id="joinShareCode" placeholder="예: ABCD-EFGH-JK" autocomplete="off" autocapitalize="characters" spellcheck="false" onkeydown="if(event.key==='Enter')joinSharedTrip()"><button type="button" onclick="joinSharedTrip()">열기</button></div><div class="share-status" id="joinShareStatus" aria-live="polite"></div></article>
-<h2 class="tab-section-title">공유된 일정</h2>
+<h1>다른 이의 여행</h1><p class="sub">여행자들이 공개한 일정을 둘러보고, 댓글로 이야기를 나누고, 마음에 드는 일정은 내 여행으로 복사해올 수 있어요.</p>
+<h2 class="tab-section-title">공개 일정</h2>
 <div class="community-grid" id="communityTripGrid"><article class="community-card"><b>불러오는 중이에요</b><p>공개된 여행 동선이 여기에 모여요.</p></article></div>
-</div><nav class="bottom-nav" aria-label="주요 메뉴"><button type="button" class="" onclick="showScreen('home')"><i>⌖</i>내 여행</button><button type="button" class="" onclick="showScreen('recommend')"><i>✦</i>추천</button><button type="button" class="active" onclick="showScreen('community')"><i>◎</i>다른 이의 여행</button><button type="button" class="" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
+<article class="community-card"><b>공유 코드로 여행 열기</b><p>동행자에게 받은 코드를 입력하면 그 여행을 볼 수 있어요. 편집이 허용된 코드면 동선과 사진도 함께 고칠 수 있어요.</p><div class="join-code-row"><input class="text-input" id="joinShareCode" placeholder="예: ABCD-EFGH-JK" autocomplete="off" autocapitalize="characters" spellcheck="false" onkeydown="if(event.key==='Enter')joinSharedTrip()"><button type="button" onclick="joinSharedTrip()">열기</button></div><div class="share-status" id="joinShareStatus" aria-live="polite"></div></article>
+</div><nav class="bottom-nav" aria-label="주요 메뉴"><button type="button" class="" onclick="showScreen('home')"><i>⌖</i>내 여행</button><button type="button" class="" onclick="showScreen('explore')"><i>⌖</i>탐색</button><button type="button" class="active" onclick="showScreen('community')"><i>◎</i>다른 이의 여행</button><button type="button" class="" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
 
 <section id="screen-my" class="screen"><div class="phone-shell"><div class="tab-page">
 <div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>루트팡</div><div class="avatar" data-account-avatar>?</div></div>
 <div id="profileContent"></div>
-</div><nav class="bottom-nav" aria-label="주요 메뉴"><button type="button" class="" onclick="showScreen('home')"><i>⌖</i>내 여행</button><button type="button" class="" onclick="showScreen('recommend')"><i>✦</i>추천</button><button type="button" class="" onclick="showScreen('community')"><i>◎</i>다른 이의 여행</button><button type="button" class="active" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
+</div><nav class="bottom-nav" aria-label="주요 메뉴"><button type="button" class="" onclick="showScreen('home')"><i>⌖</i>내 여행</button><button type="button" class="" onclick="showScreen('explore')"><i>⌖</i>탐색</button><button type="button" class="" onclick="showScreen('community')"><i>◎</i>다른 이의 여행</button><button type="button" class="active" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
 
 <section id="screen-create" class="screen"><div class="create">
   <button class="back-btn" onclick="showScreen('home')">‹ 내 여행</button>
@@ -567,6 +631,7 @@ window.__RP_BUILD='2026-12-15-55';
       <div class="time-tools" id="timeTools" hidden><label>시작 시간 <input id="dayStartTime" type="time" value="09:00" onchange="setDayStartTime(this.value)"></label><span>체류시간과 이동시간으로 도착~종료가 자동 계산돼요.</span></div>
       <div class="timeline" id="timeline"></div>
       <section class="photo-section" id="photoSection" aria-label="날짜별 사진첩"></section>
+      <section class="budget-section" id="budgetSection" aria-label="여행 예산" hidden></section>
       <section class="ai">
         <h2>AI에게 물어보기</h2>
         <p>“꿀대구 맛집 알려줘”처럼 말하면 실제 장소 후보를 찾아 일정에 넣을 수 있어요.</p>
@@ -644,7 +709,7 @@ function rpCloseLayer(layer){
  if(layer==='planner'){showScreen('home');return;}
  if(layer.startsWith('modal:')){
   const id=layer.slice(6);
-  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal};
+  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal};
   const close=closers[id];
   if(close)close();
   else{const m=document.getElementById(id);if(m)m.classList.remove('active');rpHistClose(layer);}
@@ -732,7 +797,16 @@ let photoStatusByTripId=new Map();
 let currentShareSettings=null;
 let shareModalBusy=false;
 let communityTripsCache=[];
+let exploreCityFilter='전체';
+let pendingExplorePlace=null;
+let commentTripId=null;
+let commentCurrentUserId=null;
+let commentPermission='read';
 let viewingPhotoId=null;
+let tripBudgetByTripId=new Map();
+let tripBudgetLoading=new Set();
+let budgetStatusByTripId=new Map();
+let editingExpenseId=null;
 
 const trips=[...sampleTrips];
 function tripOrderTime(t){
@@ -918,7 +992,7 @@ function openTrip(id){
  userOpenedTrip=true;
  const t=trips.find(x=>x.id===id)||trips[0];
  ensureTripCities(t);activeTrip=t;daysData=t.days;current=0;mapFitPending=true;mapOverview=false;closePoiCard();closeSearchResults();
- updatePlannerHeader();applyLocationBias();render();showScreen('planner');loadTripPhotos(t);
+ updatePlannerHeader();applyLocationBias();render();showScreen('planner');loadTripPhotos(t);loadTripBudget(t);
 }
 function applyLocationBias(){
  // 커스텀 자동완성은 요청을 만들 때마다 현재 날짜의 도시를 읽어 locationBias로 넣는다.
@@ -2870,6 +2944,7 @@ function render(options={}){
  else if(pins&&d.places.length){pins.style.display='';const lats=d.places.map(p=>p.lat),lngs=d.places.map(p=>p.lng);const la0=Math.min(...lats),la1=Math.max(...lats),ln0=Math.min(...lngs),ln1=Math.max(...lngs);pins.innerHTML=d.places.map((p,i)=>{const x=ln1>ln0?12+76*(p.lng-ln0)/(ln1-ln0):50;const y=la1>la0?82-64*(p.lat-la0)/(la1-la0):50;return `<div class="map-pin" style="left:${x}%;top:${y}%">${i+1}</div>`}).join('')}
  else if(pins){pins.innerHTML='';}
  renderPhotoSection();
+ renderBudgetSection();
  schedulePersistActiveTrip();
 }
 function selectDay(i){current=i;mapOverview=false;mapFitPending=true;closePoiCard();closeSearchResults();applyLocationBias();render()}
@@ -3880,7 +3955,7 @@ function renderShareModalBody(message=''){
  body.innerHTML=
   '<div class="field-label">코드를 받은 사람의 권한</div>'
   +'<div class="share-choice"><button type="button" class="'+(permission==='read'?'active':'')+'" onclick="setSharePermission(\'read\')">보기만 가능</button><button type="button" class="'+(permission==='edit'?'active':'')+'" onclick="setSharePermission(\'edit\')">편집도 가능</button></div>'
-  +'<label class="share-check"><input type="checkbox" id="sharePublic" '+(isPublic?'checked':'')+' onchange="setSharePublic(this.checked)"><span><b>다른 이의 여행에 공개</b><br>공개하면 코드가 없는 사람도 동선과 날짜별 사진을 볼 수 있어요. 공개하지 않으면 코드나 초대를 받은 사람만 볼 수 있어요.</span></label>'
+  +'<label class="share-check"><input type="checkbox" id="sharePublic" '+(isPublic?'checked':'')+' onchange="setSharePublic(this.checked)"><span><b>다른 이의 여행에 공개</b><br>공개하면 코드가 없는 사람도 동선과 날짜별 사진을 볼 수 있어요. 여행 예산은 공개·공유되지 않아요. 공개하지 않으면 코드나 초대를 받은 사람만 볼 수 있어요.</span></label>'
   +(share
     ?(code
       ?'<div class="share-code-box"><span>공유 코드</span><b>'+esc(code)+'</b><p>이 코드나 아래 링크를 동행자에게 보내주세요.</p><button class="soft create-submit" type="button" onclick="copyShareLink()">공유 링크 복사</button><button class="soft create-submit" style="margin-top:9px" type="button" onclick="issueShareCode()">코드 재발급</button></div>'
@@ -4057,7 +4132,7 @@ async function loadCommunityTrips(){
   if(!res.ok)throw new Error(payload.error||'community '+res.status);
   communityTripsCache=Array.isArray(payload.trips)?payload.trips:[];
   if(!communityTripsCache.length){
-   grid.innerHTML='<article class="community-card"><b>아직 공개된 일정이 없어요</b><p>여행을 공유할 때 “다른 이의 여행에 공개”를 켜면 이곳에 모여요. 코드로 초대받은 여행은 위에서 바로 열 수 있어요.</p></article>';
+   grid.innerHTML='<article class="community-card"><b>아직 공개된 일정이 없어요</b><p>내 여행을 공유할 때 “다른 이의 여행에 공개”를 켜면 이곳에 모여요. 코드로 초대받은 여행은 아래에서 바로 열 수 있어요.</p></article>';
    return;
   }
   grid.innerHTML=communityTripsCache.map(row=>{
@@ -4066,7 +4141,13 @@ async function loadCommunityTrips(){
    const total=t.days.reduce((n,d)=>n+d.places.length,0);
    const title=tripDisplayTitle(t);
    const sub=[fmtRange(t),t.group].filter(Boolean).join(' · ');
-   return '<button class="community-trip" type="button" onclick="openCommunityTrip(\''+esc(row.id)+'\')"><b>'+esc(title)+'</b><p>'+esc(sub||'공유된 여행 동선')+'</p><div class="trip-meta"><span>장소 '+total+'곳</span><span>'+t.days.length+'일</span><span>'+(row.permission==='edit'?'편집 가능':(row.permission==='owner'?'내 여행':'보기 전용'))+'</span></div></button>';
+   const id=esc(row.id);
+   return '<article class="community-trip"><span class="community-author">'+esc(row.authorNickname||'여행자')+'님의 여행</span><b>'+esc(title)+'</b><p>'+esc(sub||'공개된 여행 동선')+'</p>'
+    +'<div class="trip-meta"><span>장소 '+total+'곳</span><span>'+t.days.length+'일</span><span>댓글 '+Number(row.commentCount||0)+'개</span><span>'+(row.permission==='edit'?'편집 가능':(row.permission==='owner'?'내 여행':'보기 전용'))+'</span></div>'
+    +'<div class="card-actions"><button type="button" class="primary-action" onclick="openCommunityTrip(\''+id+'\')">일정 보기</button>'
+    +'<button type="button" onclick="openCommentModal(\''+id+'\')">댓글</button>'
+    +(row.permission==='owner'?'':'<button type="button" onclick="copyCommunityTrip(\''+id+'\')">내 여행으로 복사</button>')
+    +'</div></article>';
   }).join('');
  }catch(e){
   console.warn('[routepang] 다른 이의 여행 조회 실패',e);
@@ -4078,6 +4159,126 @@ function openCommunityTrip(id){
  if(!row)return;
  const trip=adoptSharedTrip(row,row.permission||'read',cachedShareCode(id));
  if(trip)openTrip(trip.id);
+}
+function cloneTripToMine(source,titleSuffix=''){
+ const copy=serializeTrip(source);
+ copy.id='trip-'+(window.crypto&&crypto.randomUUID?crypto.randomUUID():newRandomId());
+ copy.sample=false;copy.badge='내 여행';
+ delete copy.subOverride;delete copy.metaOverride;
+ if(copy.title)copy.title=copy.title+titleSuffix;
+ copy._createdAt=copy._updatedAt=new Date().toISOString();
+ ensureTripCities(copy);
+ myTrips.unshift(copy);syncDisplayedTrips();renderTripList();
+ return copy;
+}
+function copyCommunityTrip(id){
+ const row=communityTripsCache.find(t=>t.id===id);
+ if(!row)return;
+ const source=normalizeLoadedTrip(row.data,row.id,{createdAt:row.createdAt,updatedAt:row.updatedAt});
+ if(!source)return;
+ const copy=cloneTripToMine(source,' 복사본');
+ openTrip(copy.id);
+ schedulePersistActiveTrip();
+}
+function setCommentStatus(text,error=false){
+ const el=document.querySelector('#commentStatus');
+ if(el){el.textContent=text||'';el.classList.toggle('error',!!error);}
+}
+function renderComments(comments){
+ const wrap=document.querySelector('#commentList');
+ if(!wrap)return;
+ if(!comments.length){
+  wrap.innerHTML='<div class="photo-empty">아직 댓글이 없어요. 첫 이야기를 남겨보세요.</div>';
+  return;
+ }
+ wrap.innerHTML=comments.map(comment=>{
+  const when=comment.createdAt?new Date(comment.createdAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+  const canDelete=currentUser&&(comment.userId===currentUser.id||commentPermission==='owner');
+  return '<article class="comment-item"><div class="comment-head"><b>'+esc(comment.nickname||'여행자')+'</b><span>'+esc(when)+'</span></div><p>'+esc(comment.body)+'</p>'
+   +(canDelete?'<button class="comment-delete" type="button" onclick="deleteTripComment(\''+esc(comment.id)+'\')">삭제</button>':'')
+   +'</article>';
+ }).join('');
+}
+async function loadTripComments(){
+ if(!commentTripId)return;
+ setCommentStatus('댓글을 불러오는 중이에요…');
+ try{
+  const res=await fetch(API_BASE+'/api/community/trips/'+encodeURIComponent(commentTripId)+'/comments?owner='+encodeURIComponent(getOwnerToken()),{headers:authHeaders()});
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(payload.error||'댓글을 불러오지 못했어요.');
+  commentCurrentUserId=payload.currentUserId||null;
+  commentPermission=payload.permission||'read';
+  renderComments(Array.isArray(payload.comments)?payload.comments:[]);
+  const form=document.querySelector('#commentForm');
+  const loginNote=document.querySelector('#commentLoginNote');
+  if(form)form.hidden=!payload.canComment;
+  if(loginNote)loginNote.hidden=!!payload.canComment;
+  setCommentStatus('');
+ }catch(e){
+  console.warn('[routepang] 댓글 조회 실패',e);
+  renderComments([]);
+  setCommentStatus(e.message||'댓글을 불러오지 못했어요.',true);
+ }
+}
+function openCommentModal(id){
+ const row=communityTripsCache.find(t=>t.id===id);
+ if(!row)return;
+ commentTripId=id;commentPermission=row.permission||'read';
+ const source=normalizeLoadedTrip(row.data,row.id,{createdAt:row.createdAt,updatedAt:row.updatedAt});
+ document.querySelector('#commentModalTitle').textContent=(source?tripDisplayTitle(source):'공개 일정')+' 댓글';
+ document.querySelector('#commentModalSub').textContent=(row.authorNickname||'여행자')+'님의 공개 일정이에요.';
+ document.querySelector('#commentInput').value='';
+ document.querySelector('#commentModal').classList.add('active');
+ rpHistPush('modal:commentModal');
+ loadTripComments();
+}
+function closeCommentModal(){
+ document.querySelector('#commentModal').classList.remove('active');
+ commentTripId=null;
+ rpHistClose('modal:commentModal');
+}
+async function submitTripComment(event){
+ if(event)event.preventDefault();
+ if(!commentTripId)return;
+ const input=document.querySelector('#commentInput');
+ const btn=document.querySelector('#commentSubmitBtn');
+ const body=(input.value||'').trim();
+ if(!body){setCommentStatus('댓글을 입력해주세요.',true);return;}
+ btn.disabled=true;setCommentStatus('댓글을 저장하는 중이에요…');
+ try{
+  const res=await fetch(API_BASE+'/api/community/trips/'+encodeURIComponent(commentTripId)+'/comments',{
+   method:'POST',headers:authHeaders({'Content-Type':'application/json'}),
+   body:JSON.stringify({owner:getOwnerToken(),body})
+  });
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok||!payload.comment)throw new Error(payload.error||'댓글을 저장하지 못했어요.');
+  input.value='';
+  const row=communityTripsCache.find(t=>t.id===commentTripId);
+  if(row)row.commentCount=Number(row.commentCount||0)+1;
+  await loadTripComments();
+  setCommentStatus('댓글을 남겼어요.');
+ }catch(e){
+  console.warn('[routepang] 댓글 작성 실패',e);
+  setCommentStatus(e.message||'댓글을 저장하지 못했어요.',true);
+ }finally{btn.disabled=false;}
+}
+async function deleteTripComment(commentId){
+ if(!commentTripId)return;
+ setCommentStatus('댓글을 삭제하는 중이에요…');
+ try{
+  const res=await fetch(API_BASE+'/api/community/trips/'+encodeURIComponent(commentTripId)+'/comments/'+encodeURIComponent(commentId)+'?owner='+encodeURIComponent(getOwnerToken()),{
+   method:'DELETE',headers:authHeaders()
+  });
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(payload.error||'댓글을 삭제하지 못했어요.');
+  const row=communityTripsCache.find(t=>t.id===commentTripId);
+  if(row)row.commentCount=Math.max(0,Number(row.commentCount||0)-1);
+  await loadTripComments();
+  setCommentStatus('댓글을 삭제했어요.');
+ }catch(e){
+  console.warn('[routepang] 댓글 삭제 실패',e);
+  setCommentStatus(e.message||'댓글을 삭제하지 못했어요.',true);
+ }
 }
 
 function photosForActiveDay(){
@@ -4252,11 +4453,387 @@ async function deleteCurrentPhoto(){
  }
 }
 
-function renderRecommend(){
- const grid=document.querySelector('#popularCityGrid');if(!grid||grid.dataset.ready)return;
- const cities=[['오사카','일본','먹거리와 야경 중심'],['파리','유럽','대표 관광지와 카페'],['바르셀로나','유럽','가우디 건축 동선'],['방콕','동남아','시장과 사원, 맛집'],['다낭','동남아','해변과 근교 여행'],['로마','유럽','고대 유적과 광장'],['후쿠오카','일본','가볍게 떠나는 미식 여행'],['시드니','호주','항구와 해변 산책']];
- grid.innerHTML=cities.map(([name,region,desc])=>'<button class="popular-city" type="button" onclick="startTripWithCity(\''+name+'\',\''+region+'\')"><b>'+esc(name)+'</b><span>'+esc(desc)+'</span></button>').join('');
- grid.dataset.ready='1';
+// ── 여행 예산 (소유자·편집 권한만, 보기 전용·공개 방문자에게는 숨김) ──
+const BUDGET_CURRENCIES=[['KRW','원 (KRW)'],['JPY','엔 (JPY)'],['USD','달러 (USD)'],['EUR','유로 (EUR)'],['THB','바트 (THB)'],['VND','동 (VND)'],['TWD','대만달러 (TWD)'],['HKD','홍콩달러 (HKD)'],['SGD','싱가포르달러 (SGD)'],['GBP','파운드 (GBP)'],['AUD','호주달러 (AUD)'],['CNY','위안 (CNY)']];
+const EXPENSE_CATEGORIES=['교통','숙소','식사','관광','쇼핑','기타'];
+function canViewBudget(trip){return !!(trip&&!trip.sample&&canEditTrip(trip));}
+function emptyBudgetData(){return {budget:{currency:'KRW',totalAmount:null},expenses:[]};}
+function budgetDataFor(trip){return tripBudgetByTripId.get(trip&&trip.id)||emptyBudgetData();}
+function formatBudgetAmount(amount,currency){
+ const value=Number(amount)||0;
+ try{return new Intl.NumberFormat('ko-KR',{style:'currency',currency:currency||'KRW'}).format(value);}
+ catch(e){return value.toLocaleString('ko-KR')+' '+(currency||'KRW');}
+}
+function budgetTotals(expenses){
+ const byDate={},byCategory={};
+ let spent=0;
+ (expenses||[]).forEach(expense=>{
+  const amount=Number(expense.amount)||0;
+  spent+=amount;
+  byDate[expense.date]=(byDate[expense.date]||0)+amount;
+  byCategory[expense.category]=(byCategory[expense.category]||0)+amount;
+ });
+ return {spent:Math.round(spent*100)/100,byDate,byCategory};
+}
+function budgetDayDateISO(dayIndex){
+ const parts=travelDateParts(daysData[dayIndex],dayIndex);
+ return parts.year+'-'+String(parts.month).padStart(2,'0')+'-'+String(parts.day).padStart(2,'0');
+}
+function budgetDateLabel(date){
+ const m=String(date||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+ if(!m)return String(date||'');
+ const base=(+m[2])+'월 '+(+m[3])+'일';
+ const idx=daysData.findIndex((day,i)=>budgetDayDateISO(i)===date);
+ return idx>=0?daysData[idx].label+' · '+base:base;
+}
+function setBudgetStatus(text,error=false){
+ if(activeTrip)budgetStatusByTripId.set(activeTrip.id,{text:text||'',error:!!error});
+ renderBudgetSection();
+}
+function renderBudgetSection(){
+ const wrap=document.querySelector('#budgetSection');
+ if(!wrap)return;
+ if(!canViewBudget(activeTrip)){
+  // 보기 전용·공개 일정·예시에서는 금액이 DOM에도 남지 않게 비운다.
+  wrap.hidden=true;wrap.innerHTML='';return;
+ }
+ wrap.hidden=false;
+ const data=budgetDataFor(activeTrip);
+ const currency=data.budget.currency||'KRW';
+ const total=data.budget.totalAmount;
+ const expenses=Array.isArray(data.expenses)?data.expenses:[];
+ const totals=budgetTotals(expenses);
+ const remaining=(total===null||total===undefined)?null:Math.round((Number(total)-totals.spent)*100)/100;
+ const percent=(total&&Number(total)>0)?Math.min(100,Math.round(totals.spent/Number(total)*100)):0;
+ const loading=tripBudgetLoading.has(activeTrip.id);
+ const status=budgetStatusByTripId.get(activeTrip.id)||{text:'',error:false};
+ const dateRows=Object.keys(totals.byDate).sort().map(date=>'<span>'+esc(budgetDateLabel(date))+' <b>'+esc(formatBudgetAmount(totals.byDate[date],currency))+'</b></span>').join('');
+ const categoryRows=EXPENSE_CATEGORIES.filter(cat=>totals.byCategory[cat]).map(cat=>'<span>'+esc(cat)+' <b>'+esc(formatBudgetAmount(totals.byCategory[cat],currency))+'</b></span>').join('');
+ const sorted=[...expenses].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+ wrap.innerHTML=
+  '<div class="budget-head"><h2>여행 예산</h2><div class="budget-head-actions">'
+  +'<button type="button" class="soft-btn" onclick="openBudgetSettingsModal()">예산 설정</button>'
+  +'<button type="button" onclick="openBudgetExpenseModal()">+ 지출 추가</button></div></div>'
+  +'<p class="budget-note">일정 계획과 여행 중 쓴 비용을 적어두는 공간이에요. 예산은 여행 주인과 편집 권한이 있는 사람만 볼 수 있어요.</p>'
+  +'<div class="budget-status'+(status.error?' error':'')+'" aria-live="polite">'+esc(status.text||(loading?'예산을 불러오는 중이에요…':''))+'</div>'
+  +'<div class="budget-summary">'
+  +'<div><span>총예산</span><b>'+esc(total===null||total===undefined?'미설정':formatBudgetAmount(total,currency))+'</b></div>'
+  +'<div><span>사용액</span><b>'+esc(formatBudgetAmount(totals.spent,currency))+'</b></div>'
+  +'<div class="'+(remaining!==null&&remaining<0?'over':'')+'"><span>남은 금액</span><b>'+esc(remaining===null?'-':formatBudgetAmount(remaining,currency))+'</b></div>'
+  +'</div>'
+  +((total&&Number(total)>0)?'<div class="budget-bar" aria-label="총예산 대비 사용 비율"><i class="'+(totals.spent>Number(total)?'over':'')+'" style="width:'+percent+'%"></i></div>':'')
+  +(dateRows?'<div class="budget-subhead">날짜별 합계</div><div class="budget-totals">'+dateRows+'</div>':'')
+  +(categoryRows?'<div class="budget-subhead">카테고리별 합계</div><div class="budget-totals">'+categoryRows+'</div>':'')
+  +'<div class="budget-subhead">지출 내역</div>'
+  +(sorted.length
+    ?'<div class="expense-list">'+sorted.map(expense=>'<button class="expense-row" type="button" onclick="openBudgetExpenseModal(\''+esc(expense.id)+'\')" aria-label="'+esc(expense.title)+' 지출 수정"><span class="expense-cat">'+esc(expense.category)+'</span><span class="expense-main"><b>'+esc(expense.title)+'</b><span>'+esc(budgetDateLabel(expense.date))+(expense.memo?' · '+esc(expense.memo):'')+'</span></span><span class="expense-amount">'+esc(formatBudgetAmount(expense.amount,currency))+'</span></button>').join('')+'</div>'
+    :'<div class="budget-empty">'+(loading?'예산을 불러오는 중이에요.':'아직 적은 지출이 없어요. 항공·숙소처럼 미리 낸 비용부터 적어보세요.')+'</div>');
+}
+async function loadTripBudget(trip){
+ if(!canViewBudget(trip)){renderBudgetSection();return;}
+ if(tripBudgetLoading.has(trip.id))return;
+ tripBudgetLoading.add(trip.id);
+ renderBudgetSection();
+ try{
+  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/budget?owner='+encodeURIComponent(getOwnerToken()),{
+   headers:tripAccessHeaders(trip)
+  });
+  const payload=await res.json().catch(()=>({}));
+  if(res.status===404){
+   // 아직 서버에 저장되지 않은 새 여행은 예산도 아직 없다.
+   tripBudgetByTripId.set(trip.id,emptyBudgetData());
+   return;
+  }
+  if(res.status===403){
+   // 권한이 보기 전용으로 낮아졌으면 금액을 지우고 섹션 자체를 숨긴다.
+   tripBudgetByTripId.delete(trip.id);
+   if(trip._shared)trip._permission='read';
+   if(activeTrip&&activeTrip.id===trip.id)render();
+   return;
+  }
+  if(!res.ok)throw new Error(payload.error||'budget '+res.status);
+  tripBudgetByTripId.set(trip.id,{
+   budget:payload.budget||{currency:'KRW',totalAmount:null},
+   expenses:Array.isArray(payload.expenses)?payload.expenses:[]
+  });
+  if(trip._shared&&payload.permission)trip._permission=payload.permission;
+ }catch(e){
+  console.warn('[routepang] 예산 조회 실패',e);
+  if(activeTrip&&activeTrip.id===trip.id)budgetStatusByTripId.set(trip.id,{text:'예산을 불러오지 못했어요.',error:true});
+ }finally{
+  tripBudgetLoading.delete(trip.id);
+  if(activeTrip&&activeTrip.id===trip.id)renderBudgetSection();
+ }
+}
+async function ensureTripSavedForBudget(trip){
+ if(!trip._shared&&(!lastSavedSnapshots.has(trip.id)||dirtyTripIds.has(trip.id))){
+  const saved=await saveTripToServer(trip.id);
+  if(!saved)throw new Error('여행을 먼저 저장하지 못했어요. 연결을 확인해주세요.');
+ }
+}
+function openBudgetSettingsModal(){
+ if(!canViewBudget(activeTrip))return;
+ const data=budgetDataFor(activeTrip);
+ document.querySelector('#budgetCurrency').value=data.budget.currency||'KRW';
+ document.querySelector('#budgetTotalAmount').value=(data.budget.totalAmount===null||data.budget.totalAmount===undefined)?'':data.budget.totalAmount;
+ document.querySelector('#budgetSettingsStatus').textContent='';
+ document.querySelector('#budgetSettingsModal').classList.add('active');
+ rpHistPush('modal:budgetSettingsModal');
+}
+function closeBudgetSettingsModal(){
+ document.querySelector('#budgetSettingsModal').classList.remove('active');
+ rpHistClose('modal:budgetSettingsModal');
+}
+async function saveBudgetSettings(){
+ const trip=activeTrip;
+ if(!canViewBudget(trip))return;
+ const currency=document.querySelector('#budgetCurrency').value;
+ const raw=document.querySelector('#budgetTotalAmount').value.trim();
+ const totalAmount=raw===''?null:Number(raw);
+ const status=document.querySelector('#budgetSettingsStatus');
+ if(!BUDGET_CURRENCIES.some(([code])=>code===currency)||(totalAmount!==null&&(!Number.isFinite(totalAmount)||totalAmount<0))){
+  status.textContent='통화와 총예산을 확인해주세요.';status.classList.add('error');return;
+ }
+ const btn=document.querySelector('#budgetSettingsSaveBtn');
+ btn.disabled=true;status.classList.remove('error');status.textContent='저장하는 중이에요…';
+ try{
+  await ensureTripSavedForBudget(trip);
+  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/budget',{
+   method:'PUT',headers:tripAccessHeaders(trip,{'Content-Type':'application/json'}),
+   body:JSON.stringify({owner:getOwnerToken(),shareCode:trip._shareCode||'',currency,totalAmount})
+  });
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok||!payload.budget)throw new Error(payload.error||'예산을 저장하지 못했어요.');
+  const data=budgetDataFor(trip);
+  tripBudgetByTripId.set(trip.id,{budget:payload.budget,expenses:data.expenses});
+  closeBudgetSettingsModal();
+  setBudgetStatus('예산을 저장했어요.');
+ }catch(e){
+  console.warn('[routepang] 예산 저장 실패',e);
+  status.textContent=e.message||'예산을 저장하지 못했어요.';status.classList.add('error');
+ }finally{btn.disabled=false;}
+}
+function openBudgetExpenseModal(expenseId){
+ if(!canViewBudget(activeTrip))return;
+ const data=budgetDataFor(activeTrip);
+ const expense=expenseId?data.expenses.find(item=>item.id===expenseId):null;
+ if(expenseId&&!expense)return;
+ editingExpenseId=expense?expense.id:null;
+ document.querySelector('#budgetExpenseTitle').textContent=expense?'지출 수정':'지출 추가';
+ document.querySelector('#expenseDate').value=expense?expense.date:budgetDayDateISO(current);
+ document.querySelector('#expenseName').value=expense?expense.title:'';
+ document.querySelector('#expenseCategory').value=expense?expense.category:'식사';
+ document.querySelector('#expenseAmount').value=expense?expense.amount:'';
+ document.querySelector('#expenseAmountLabel').textContent='금액 ('+(data.budget.currency||'KRW')+')';
+ document.querySelector('#expenseMemo').value=expense?(expense.memo||''):'';
+ document.querySelector('#budgetExpenseDeleteBtn').hidden=!expense;
+ document.querySelector('#budgetExpenseStatus').textContent='';
+ document.querySelector('#budgetExpenseModal').classList.add('active');
+ rpHistPush('modal:budgetExpenseModal');
+}
+function closeBudgetExpenseModal(){
+ document.querySelector('#budgetExpenseModal').classList.remove('active');
+ editingExpenseId=null;
+ rpHistClose('modal:budgetExpenseModal');
+}
+async function saveBudgetExpense(){
+ const trip=activeTrip;
+ if(!canViewBudget(trip))return;
+ const input={
+  date:document.querySelector('#expenseDate').value,
+  title:document.querySelector('#expenseName').value.trim(),
+  category:document.querySelector('#expenseCategory').value,
+  amount:Number(document.querySelector('#expenseAmount').value),
+  memo:document.querySelector('#expenseMemo').value.trim()
+ };
+ const status=document.querySelector('#budgetExpenseStatus');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(input.date)||!input.title||!EXPENSE_CATEGORIES.includes(input.category)||!Number.isFinite(input.amount)||input.amount<=0){
+  status.textContent='날짜, 항목명, 카테고리, 금액을 확인해주세요.';status.classList.add('error');return;
+ }
+ const btn=document.querySelector('#budgetExpenseSaveBtn');
+ btn.disabled=true;status.classList.remove('error');status.textContent='저장하는 중이에요…';
+ try{
+  await ensureTripSavedForBudget(trip);
+  const editingId=editingExpenseId;
+  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/budget/expenses'+(editingId?'/'+encodeURIComponent(editingId):''),{
+   method:editingId?'PUT':'POST',headers:tripAccessHeaders(trip,{'Content-Type':'application/json'}),
+   body:JSON.stringify({owner:getOwnerToken(),shareCode:trip._shareCode||'',...input})
+  });
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok||!payload.expense)throw new Error(payload.error||'지출을 저장하지 못했어요.');
+  const data=budgetDataFor(trip);
+  const expenses=editingId?data.expenses.map(item=>item.id===editingId?payload.expense:item):[...data.expenses,payload.expense];
+  expenses.sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+  tripBudgetByTripId.set(trip.id,{budget:data.budget,expenses});
+  closeBudgetExpenseModal();
+  setBudgetStatus(editingId?'지출을 수정했어요.':'지출을 추가했어요.');
+ }catch(e){
+  console.warn('[routepang] 지출 저장 실패',e);
+  status.textContent=e.message||'지출을 저장하지 못했어요.';status.classList.add('error');
+ }finally{btn.disabled=false;}
+}
+async function deleteBudgetExpense(){
+ const trip=activeTrip;
+ if(!canViewBudget(trip)||!editingExpenseId)return;
+ const expenseId=editingExpenseId;
+ const status=document.querySelector('#budgetExpenseStatus');
+ const btn=document.querySelector('#budgetExpenseDeleteBtn');
+ btn.disabled=true;status.classList.remove('error');status.textContent='삭제하는 중이에요…';
+ try{
+  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/budget/expenses/'+encodeURIComponent(expenseId)+'?owner='+encodeURIComponent(getOwnerToken()),{
+   method:'DELETE',headers:tripAccessHeaders(trip)
+  });
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(payload.error||'지출을 삭제하지 못했어요.');
+  const data=budgetDataFor(trip);
+  tripBudgetByTripId.set(trip.id,{budget:data.budget,expenses:data.expenses.filter(item=>item.id!==expenseId)});
+  closeBudgetExpenseModal();
+  setBudgetStatus('지출을 삭제했어요.');
+ }catch(e){
+  console.warn('[routepang] 지출 삭제 실패',e);
+  status.textContent=e.message||'지출을 삭제하지 못했어요.';status.classList.add('error');
+ }finally{btn.disabled=false;}
+}
+
+const EXPLORE_ROUTES=[
+ {id:'osaka-namba',city:'오사카',country:'일본',title:'난바 저녁 산책 동선',desc:'숙소에 짐을 풀고 가볍게 시작하기 좋은 첫날 저녁 코스예요.',places:[
+  {name:'신사이바시스지 상점가',meta:'쇼핑 거리 산책 · 약 1시간 30분',tag:'쇼핑',cls:'',lat:34.6735,lng:135.5010,address:'오사카시 주오구 신사이바시스지',rating:4.3,stayMinutes:90},
+  {name:'도톤보리 글리코상',meta:'운하와 간판 야경 · 약 1시간',tag:'관광지',cls:'view',lat:34.6687,lng:135.5013,address:'오사카시 주오구 도톤보리',rating:4.4,stayMinutes:60},
+  {name:'호젠지요코초',meta:'좁은 골목 분위기 · 약 45분',tag:'산책',cls:'',lat:34.6675,lng:135.5025,address:'오사카시 주오구 난바 1-2',rating:4.3,stayMinutes:45},
+  {name:'아지노야 본점',meta:'저녁 오코노미야키 · 월요일 휴무 확인 · 약 1시간 15분',tag:'맛집',cls:'food',lat:34.668065,lng:135.500976,address:'오사카시 주오구 난바 1-7-16',rating:4.2,userRatingCount:3957,stayMinutes:75}]},
+ {id:'paris-classic',city:'파리',country:'프랑스',title:'몽마르트에서 에펠탑 야경까지',desc:'오전 언덕 동네를 보고, 오후 개선문을 거쳐 해 질 무렵 에펠탑으로 이어져요.',places:[
+  {name:'사크레쾨르 대성당',meta:'몽마르트 언덕의 중심 · 오전 방문 · 약 1시간 30분',tag:'관광지',cls:'view',lat:48.8867,lng:2.3431,address:'35 Rue du Chevalier de la Barre, Paris',rating:4.7,stayMinutes:90},
+  {name:'개선문',meta:'샹젤리제 산책과 함께 · 약 1시간',tag:'관광지',cls:'view',lat:48.8738,lng:2.2950,address:'Place Charles de Gaulle, Paris',rating:4.7,stayMinutes:60},
+  {name:'트로카데로 광장',meta:'에펠탑을 정면으로 보는 전망 · 약 45분',tag:'전망',cls:'view',lat:48.8627,lng:2.2876,address:'Place du Trocadéro, Paris',rating:4.7,stayMinutes:45},
+  {name:'마르스 광장',meta:'해 질 무렵 에펠탑 야경 · 약 1시간',tag:'산책',cls:'',lat:48.8556,lng:2.2986,address:'Champ de Mars, Paris',rating:4.6,stayMinutes:60}]},
+ {id:'barcelona-gaudi',city:'바르셀로나',country:'스페인',title:'가우디 건축 하루 동선',desc:'큰 건축물을 중심으로 보고, 오후에는 구시가지로 가볍게 이어지는 코스예요.',places:[
+  {name:'사그라다 파밀리아',meta:'오늘의 중심 · 입장 시간 사전 예약 · 약 2시간',tag:'관광지',cls:'view',lat:41.4036,lng:2.1744,address:'Carrer de Mallorca, 401, Barcelona',rating:4.8,stayMinutes:120},
+  {name:'카사 바트요',meta:'그라시아 거리 산책과 함께 · 약 1시간 15분',tag:'관광지',cls:'view',lat:41.3917,lng:2.1649,address:'Passeig de Gràcia, 43, Barcelona',rating:4.6,stayMinutes:75},
+  {name:'고딕 지구',meta:'대성당과 좁은 골목 산책 · 약 1시간 30분',tag:'산책',cls:'',lat:41.3825,lng:2.1761,address:'Barri Gòtic, Barcelona',rating:4.6,stayMinutes:90},
+  {name:'보케리아 시장',meta:'저녁 먹거리 구경 · 영업시간 확인 · 약 1시간',tag:'맛집',cls:'food',lat:41.3817,lng:2.1716,address:'La Rambla, 91, Barcelona',rating:4.4,stayMinutes:60}]},
+ {id:'bangkok-river',city:'방콕',country:'태국',title:'왕궁과 강변 하루 동선',desc:'오전 대표 사원을 보고, 오후에는 강 건너 전망과 시장으로 이어져요.',places:[
+  {name:'왓 프라깨우',meta:'왕궁과 함께 오전 방문 · 복장 확인 · 약 2시간',tag:'관광지',cls:'view',lat:13.7515,lng:100.4925,address:'Na Phra Lan Rd, Bangkok',rating:4.7,stayMinutes:120},
+  {name:'왓 포',meta:'와불과 마사지 학교 · 약 1시간 15분',tag:'관광지',cls:'view',lat:13.7465,lng:100.4930,address:'2 Sanam Chai Rd, Bangkok',rating:4.7,stayMinutes:75},
+  {name:'왓 아룬',meta:'강 건너에서 보는 새벽 사원 · 약 1시간',tag:'전망',cls:'view',lat:13.7437,lng:100.4888,address:'158 Thanon Wang Doem, Bangkok',rating:4.7,stayMinutes:60},
+  {name:'아이콘시암',meta:'강변 쇼핑과 저녁 · 약 2시간',tag:'쇼핑',cls:'',lat:13.7267,lng:100.5100,address:'299 Charoen Nakhon Rd, Bangkok',rating:4.6,stayMinutes:120}]},
+ {id:'rome-ancient',city:'로마',country:'이탈리아',title:'고대 로마 중심 동선',desc:'콜로세움을 오전 중심으로 잡고, 광장과 분수는 저녁 분위기로 이어져요.',places:[
+  {name:'콜로세움',meta:'오늘의 중심 · 입장권 사전 예약 · 약 2시간',tag:'관광지',cls:'view',lat:41.8902,lng:12.4922,address:'Piazza del Colosseo, Roma',rating:4.7,stayMinutes:120},
+  {name:'포로 로마노',meta:'고대 유적 산책 · 약 1시간 30분',tag:'관광지',cls:'view',lat:41.8925,lng:12.4853,address:'Via della Salara Vecchia, Roma',rating:4.7,stayMinutes:90},
+  {name:'판테온',meta:'광장 카페와 함께 · 약 45분',tag:'관광지',cls:'view',lat:41.8986,lng:12.4769,address:'Piazza della Rotonda, Roma',rating:4.8,stayMinutes:45},
+  {name:'트레비 분수',meta:'저녁 조명이 켜질 때 · 약 30분',tag:'전망',cls:'view',lat:41.9009,lng:12.4833,address:'Piazza di Trevi, Roma',rating:4.7,stayMinutes:30}]},
+ {id:'fukuoka-food',city:'후쿠오카',country:'일본',title:'하카타 미식 산책 동선',desc:'신사와 공원을 가볍게 보고, 저녁은 나카스 강변으로 마무리해요.',places:[
+  {name:'구시다 신사',meta:'하카타의 대표 신사 · 약 45분',tag:'관광지',cls:'view',lat:33.5932,lng:130.4104,address:'후쿠오카시 하카타구 가미카와바타마치 1-41',rating:4.4,stayMinutes:45},
+  {name:'캐널시티 하카타',meta:'쇼핑과 점심 · 약 1시간 30분',tag:'쇼핑',cls:'',lat:33.5897,lng:130.4115,address:'후쿠오카시 하카타구 스미요시 1-2',rating:4.3,stayMinutes:90},
+  {name:'오호리 공원',meta:'호수 산책과 카페 · 약 1시간 15분',tag:'산책',cls:'',lat:33.5866,lng:130.3760,address:'후쿠오카시 주오구 오호리코엔',rating:4.5,stayMinutes:75},
+  {name:'나카스 강변',meta:'저녁 야타이와 강변 산책 · 약 1시간 30분',tag:'맛집',cls:'food',lat:33.5939,lng:130.4048,address:'후쿠오카시 하카타구 나카스',rating:4.3,stayMinutes:90}]},
+ {id:'sydney-harbour',city:'시드니',country:'호주',title:'항구와 오페라하우스 동선',desc:'항구를 중심으로 걷고, 해 질 무렵 전망대에서 하루를 마무리해요.',places:[
+  {name:'시드니 오페라하우스',meta:'항구의 중심 · 약 1시간 30분',tag:'관광지',cls:'view',lat:-33.8568,lng:151.2153,address:'Bennelong Point, Sydney',rating:4.8,stayMinutes:90},
+  {name:'록스 지구',meta:'오래된 골목과 시장 · 약 1시간 15분',tag:'산책',cls:'',lat:-33.8599,lng:151.2089,address:'The Rocks, Sydney',rating:4.6,stayMinutes:75},
+  {name:'하버 브리지 파일런 전망대',meta:'항구 전망 · 영업시간 확인 · 약 1시간',tag:'전망',cls:'view',lat:-33.8523,lng:151.2108,address:'Sydney Harbour Bridge, Sydney',rating:4.7,stayMinutes:60},
+  {name:'서큘러 키',meta:'저녁 항구 산책 · 약 45분',tag:'산책',cls:'',lat:-33.8614,lng:151.2108,address:'Circular Quay, Sydney',rating:4.7,stayMinutes:45}]}
+];
+function exploreRouteById(id){return EXPLORE_ROUTES.find(route=>route.id===id);}
+function renderExplore(){
+ const filters=document.querySelector('#exploreFilters');
+ const grid=document.querySelector('#exploreGrid');
+ if(!filters||!grid)return;
+ const cities=['전체',...new Set(EXPLORE_ROUTES.map(route=>route.city))];
+ filters.innerHTML=cities.map(city=>'<button type="button" class="explore-filter'+(city===exploreCityFilter?' active':'')+'" onclick="setExploreCity(\''+esc(city)+'\')">'+esc(city)+'</button>').join('');
+ const routes=EXPLORE_ROUTES.filter(route=>exploreCityFilter==='전체'||route.city===exploreCityFilter);
+ grid.innerHTML=routes.map(route=>'<article class="explore-card"><span class="explore-city">'+esc(route.city)+' · '+esc(route.country)+'</span><h3>'+esc(route.title)+'</h3><p>'+esc(route.desc)+'</p>'
+  +'<div class="explore-places">'+route.places.map((place,index)=>'<div class="explore-place"><div class="explore-place-main"><b>'+(index+1)+'. '+esc(place.name)+'</b><span>'+esc(place.meta)+(place.rating?' · ★ '+Number(place.rating).toFixed(1):'')+'</span></div><button type="button" onclick="openExploreSaveModal(\''+esc(route.id)+'\','+index+')">담기</button></div>').join('')+'</div>'
+  +'<div class="card-actions"><button type="button" class="primary-action" onclick="copyExploreRoute(\''+esc(route.id)+'\')">동선 전체 내 여행으로 복사</button><button type="button" onclick="startTripWithCity(\''+esc(route.city)+'\',\''+esc(route.country)+'\')">'+esc(route.city)+' 새 여행</button></div></article>').join('');
+ const cityGrid=document.querySelector('#popularCityGrid');
+ if(cityGrid&&!cityGrid.dataset.ready){
+  const cities=[['오사카','일본','먹거리와 야경 중심'],['파리','유럽','대표 관광지와 카페'],['바르셀로나','유럽','가우디 건축 동선'],['방콕','동남아','시장과 사원, 맛집'],['다낭','동남아','해변과 근교 여행'],['로마','유럽','고대 유적과 광장'],['후쿠오카','일본','가볍게 떠나는 미식 여행'],['시드니','호주','항구와 해변 산책']];
+  cityGrid.innerHTML=cities.map(([name,region,desc])=>'<button class="popular-city" type="button" onclick="startTripWithCity(\''+name+'\',\''+region+'\')"><b>'+esc(name)+'</b><span>'+esc(desc)+'</span></button>').join('');
+  cityGrid.dataset.ready='1';
+ }
+}
+function setExploreCity(city){exploreCityFilter=city;renderExplore();}
+function isoDateAfter(days){
+ const d=new Date();d.setDate(d.getDate()+days);
+ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function makeTripFromRoute(route,places){
+ const start=isoDateAfter(7);
+ const date=new Date(start+'T00:00:00');
+ const trip={
+  id:'trip-'+(window.crypto&&crypto.randomUUID?crypto.randomUUID():newRandomId()),
+  city:route.city,cities:[cityEntry(route.city,{country:route.country})],
+  region:route.country,country:route.country,center:CITY_CENTERS[route.city]||null,
+  group:'친구들과',start,end:start,badge:'탐색에서 담음',photoClass:'generic',title:route.title,
+  days:[{label:'1일차',date:(date.getMonth()+1)+'월 '+date.getDate()+'일',dateISO:start,cityIndex:0,transfer:{},places:JSON.parse(JSON.stringify(places||route.places))}]
+ };
+ trip._createdAt=trip._updatedAt=new Date().toISOString();
+ ensureTripCities(trip);
+ myTrips.unshift(trip);syncDisplayedTrips();renderTripList();
+ return trip;
+}
+function copyExploreRoute(routeId){
+ const route=exploreRouteById(routeId);
+ if(!route)return;
+ const trip=makeTripFromRoute(route,route.places);
+ openTrip(trip.id);
+ schedulePersistActiveTrip();
+}
+function openExploreSaveModal(routeId,placeIndex){
+ const route=exploreRouteById(routeId);
+ const place=route&&route.places[placeIndex];
+ if(!route||!place)return;
+ pendingExplorePlace={route,place};
+ document.querySelector('#exploreSaveTitle').textContent=place.name+' 담기';
+ document.querySelector('#exploreSaveSub').textContent=route.city+' 추천 동선의 장소를 내 여행 날짜에 넣어요.';
+ const tripSelect=document.querySelector('#exploreTripSelect');
+ tripSelect.innerHTML='<option value="">새 여행으로 만들기</option>'+myTrips.map(trip=>'<option value="'+esc(trip.id)+'">'+esc(tripDisplayTitle(trip))+'</option>').join('');
+ syncExploreDayOptions();
+ setExploreSaveStatus('');
+ document.querySelector('#exploreSaveModal').classList.add('active');
+ rpHistPush('modal:exploreSaveModal');
+}
+function syncExploreDayOptions(){
+ const tripId=document.querySelector('#exploreTripSelect').value;
+ const daySelect=document.querySelector('#exploreDaySelect');
+ const trip=myTrips.find(t=>t.id===tripId);
+ daySelect.innerHTML=trip
+  ?trip.days.map((day,index)=>'<option value="'+index+'">'+esc(day.label||((index+1)+'일차'))+(day.date?' · '+esc(day.date):'')+'</option>').join('')
+  :'<option value="0">1일차</option>';
+ daySelect.disabled=!trip;
+}
+function setExploreSaveStatus(text,error=false){
+ const el=document.querySelector('#exploreSaveStatus');
+ if(el){el.textContent=text||'';el.classList.toggle('error',!!error);}
+}
+function closeExploreSaveModal(){
+ document.querySelector('#exploreSaveModal').classList.remove('active');
+ pendingExplorePlace=null;
+ rpHistClose('modal:exploreSaveModal');
+}
+function saveExplorePlace(){
+ if(!pendingExplorePlace)return;
+ const {route,place}=pendingExplorePlace;
+ const tripId=document.querySelector('#exploreTripSelect').value;
+ const dayIndex=Number(document.querySelector('#exploreDaySelect').value)||0;
+ let trip=myTrips.find(t=>t.id===tripId);
+ if(!trip){
+  trip=makeTripFromRoute(route,[place]);
+ }else{
+  const day=trip.days[Math.min(dayIndex,trip.days.length-1)];
+  if(day.places.some(item=>item.name===place.name)){
+   setExploreSaveStatus('이미 그 날짜에 담겨 있어요.',true);
+   return;
+  }
+  day.places.push(JSON.parse(JSON.stringify(place)));
+  trip._updatedAt=new Date().toISOString();
+  sortMyTrips();syncDisplayedTrips();renderTripList();
+ }
+ closeExploreSaveModal();
+ openTrip(trip.id);
+ if(!tripId||activeTrip===trip){
+  current=tripId?Math.min(dayIndex,trip.days.length-1):0;
+  daysData=trip.days;render();
+ }
+ schedulePersistActiveTrip();
 }
 function startTripWithCity(name,region){
  showScreen('create');
@@ -4268,6 +4845,7 @@ function openSampleTrip(){
  const sample=sampleTrips[0];
  if(sample)openTrip(sample.id);
 }
+
 function showScreen(name){
  if(name!=='planner'&&rpHistStack.includes('planner')){
   // 플래너를 떠날 때는 위에 떠 있는 카드/목록부터 정리하고 플래너 항목도 소비한다.
@@ -4276,7 +4854,7 @@ function showScreen(name){
   rpHistClose('planner');
  }
  if(name==='home')renderTripList();
- if(name==='recommend')renderRecommend();
+ if(name==='explore')renderExplore();
  if(name==='community')loadCommunityTrips();
  if(name==='my')renderProfile();
  if(name==='create')resetCreateCities();
@@ -4355,6 +4933,47 @@ function showScreen(name){
 <img class="photo-viewer-img" id="photoViewerImg" alt="여행 사진">
 <button class="soft create-submit" id="photoDeleteBtn" style="margin-top:14px" type="button" onclick="deleteCurrentPhoto()">이 사진 삭제</button>
 </div></div>
+
+<div class="modal-backdrop" id="budgetSettingsModal" onclick="if(event.target===this)closeBudgetSettingsModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>여행 예산 설정</h2><p>통화는 여행마다 하나만 골라요. 적은 금액은 그 통화 그대로 합산돼요.</p></div><button class="icon" type="button" onclick="closeBudgetSettingsModal()">×</button></div>
+<div class="form-grid">
+ <div class="form-field"><label>통화</label><select id="budgetCurrency"><option value="KRW">원 (KRW)</option><option value="JPY">엔 (JPY)</option><option value="USD">달러 (USD)</option><option value="EUR">유로 (EUR)</option><option value="THB">바트 (THB)</option><option value="VND">동 (VND)</option><option value="TWD">대만달러 (TWD)</option><option value="HKD">홍콩달러 (HKD)</option><option value="SGD">싱가포르달러 (SGD)</option><option value="GBP">파운드 (GBP)</option><option value="AUD">호주달러 (AUD)</option><option value="CNY">위안 (CNY)</option></select></div>
+ <div class="form-field"><label>총예산 (선택)</label><input id="budgetTotalAmount" type="number" min="0" step="any" inputmode="decimal" placeholder="예: 1000000"></div>
+</div>
+<div class="budget-status" id="budgetSettingsStatus" aria-live="polite"></div>
+<button class="primary create-submit" id="budgetSettingsSaveBtn" style="margin-top:14px" type="button" onclick="saveBudgetSettings()">저장하기</button>
+</div></div>
+
+<div class="modal-backdrop" id="budgetExpenseModal" onclick="if(event.target===this)closeBudgetExpenseModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="budgetExpenseTitle">지출 추가</h2><p>미리 낸 비용도, 여행 중에 쓴 비용도 날짜별로 적어둘 수 있어요.</p></div><button class="icon" type="button" onclick="closeBudgetExpenseModal()">×</button></div>
+<div class="form-grid">
+ <div class="form-field"><label>날짜</label><input id="expenseDate" type="date"></div>
+ <div class="form-field"><label>카테고리</label><select id="expenseCategory"><option>교통</option><option>숙소</option><option selected>식사</option><option>관광</option><option>쇼핑</option><option>기타</option></select></div>
+ <div class="form-field"><label>항목명</label><input id="expenseName" maxlength="80" placeholder="예: 항공권, 호텔 2박, 점심"></div>
+ <div class="form-field"><label id="expenseAmountLabel">금액 (KRW)</label><input id="expenseAmount" type="number" min="0" step="any" inputmode="decimal" placeholder="예: 35000"></div>
+</div>
+<div class="form-field" style="margin-top:10px"><label>메모 (선택)</label><input id="expenseMemo" maxlength="200" placeholder="예: 2인 기준, 카드로 냄"></div>
+<div class="budget-status" id="budgetExpenseStatus" aria-live="polite"></div>
+<button class="primary create-submit" id="budgetExpenseSaveBtn" style="margin-top:14px" type="button" onclick="saveBudgetExpense()">저장하기</button>
+<button class="soft create-submit" id="budgetExpenseDeleteBtn" style="margin-top:9px;color:#dc2626" type="button" onclick="deleteBudgetExpense()" hidden>이 지출 삭제</button>
+</div></div>
+
+
+
+<div class="modal-backdrop" id="commentModal" onclick="if(event.target===this)closeCommentModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="commentModalTitle">댓글</h2><p id="commentModalSub"></p></div><button class="icon" type="button" onclick="closeCommentModal()">×</button></div>
+<div class="comment-list" id="commentList"></div>
+<div class="share-status" id="commentStatus" aria-live="polite"></div>
+<form class="comment-form" id="commentForm" onsubmit="submitTripComment(event)" hidden><textarea class="text-input" id="commentInput" maxlength="500" placeholder="이 동선에 대해 궁금한 점이나 다녀온 이야기를 남겨보세요"></textarea><button class="primary create-submit" id="commentSubmitBtn" type="submit">댓글 남기기</button></form>
+<div id="commentLoginNote"><p>댓글을 남기려면 로그인이 필요해요.</p><button class="soft create-submit" type="button" onclick="closeCommentModal();showScreen('login')">로그인하기</button></div>
+</div></div>
+
+<div class="modal-backdrop" id="exploreSaveModal" onclick="if(event.target===this)closeExploreSaveModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="exploreSaveTitle">장소 담기</h2><p id="exploreSaveSub"></p></div><button class="icon" type="button" onclick="closeExploreSaveModal()">×</button></div>
+<div class="form-grid">
+ <div class="form-field"><label>담을 여행</label><select id="exploreTripSelect" onchange="syncExploreDayOptions()"></select></div>
+ <div class="form-field"><label>날짜</label><select id="exploreDaySelect"></select></div>
+</div>
+<div class="share-status" id="exploreSaveStatus" aria-live="polite"></div>
+<button class="primary create-submit" style="margin-top:14px" type="button" onclick="saveExplorePlace()">내 여행에 담기</button>
+</div></div>
+
 
 </div>
 </body>
