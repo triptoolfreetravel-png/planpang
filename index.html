@@ -8,7 +8,17 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-58';
+window.__RP_BUILD='2026-12-15-59';
+// 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
+window.addEventListener('load',function(){
+ setTimeout(function(){
+  var splash=document.querySelector('#screen-splash.active');
+  if(!splash)return;
+  document.querySelectorAll('.screen').forEach(function(el){el.classList.remove('active');});
+  var home=document.querySelector('#screen-home');
+  if(home)home.classList.add('active');
+ },6000);
+});
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -3171,10 +3181,8 @@ if(categoryBarEl){
 }
 document.querySelector('#searchBtn').onclick=()=>runPlaceSearch();
 document.querySelector('#aiBtn').onclick=()=>openAiModal();
-updatePlannerHeader();renderTripList();renderRecommend();renderProfile();render();
-attachAutocomplete();attachCityAutocomplete();attachPlannerCityAutocomplete();
-initGoogleMaps();
-initAuthAndTrips();
+// 초기화 호출은 스크립트 맨 끝에서 한다. 여기서 바로 부르면 뒤쪽 const/let
+// (예산·탐색·사진 등)이 아직 초기화되지 않아 TDZ 오류로 전체가 멈춘다.
 let __resizeTimer=null;window.addEventListener('resize',()=>{clearTimeout(__resizeTimer);__resizeTimer=setTimeout(()=>{if(mapsReady&&gmap&&document.querySelector('#screen-planner').classList.contains('active')){google.maps.event.trigger(gmap,'resize');renderMap();}},200)});
 
 const regionCities={'유럽':['바르셀로나','파리','로마','프라하','런던','리스본'],'동남아':['방콕','다낭','발리','싱가포르','호치민','치앙마이'],'일본':['도쿄','오사카','후쿠오카','교토','삿포로','오키나와'],'호주':['시드니','멜버른','브리즈번','퍼스','골드코스트','케언스']};
@@ -4939,6 +4947,15 @@ function showScreen(name){
  window.scrollTo(0,0);
  if(name==='planner'){rpHistPush('planner');setTimeout(()=>{ensureGoogleMap();render()},80)}
 }
+
+// ── 초기화 ──────────────────────────────────────────────
+// 모든 const/let 정의가 끝난 뒤에 호출해야 한다. 중간에서 부르면
+// 뒤쪽 정의(예산·탐색·사진)를 쓰는 렌더 함수가 TDZ 오류로 멈추고,
+// initAuthAndTrips까지 닿지 못해 로딩 화면에서 빠져나오지 못한다.
+updatePlannerHeader();renderTripList();renderExplore();renderProfile();render();
+attachAutocomplete();attachCityAutocomplete();attachPlannerCityAutocomplete();
+initGoogleMaps();
+initAuthAndTrips();
 </script>
 
 <div class="modal-backdrop" id="aiModal" onclick="if(event.target===this)closeAiModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>AI에게 맡기기 전에</h2><p>취향을 알려주면 동선과 맛집을 더 잘 맞춰드릴게요. AI 1일치 무료 체험부터 볼 수 있어요.</p></div><button class="icon" onclick="closeAiModal()">×</button></div>
