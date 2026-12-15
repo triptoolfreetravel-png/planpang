@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-65';
+window.__RP_BUILD='2026-12-15-66';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -3236,7 +3236,7 @@ const aiBtnEl=document.querySelector('#aiBtn');if(aiBtnEl)aiBtnEl.onclick=()=>op
 let __resizeTimer=null;window.addEventListener('resize',()=>{clearTimeout(__resizeTimer);__resizeTimer=setTimeout(()=>{if(mapsReady&&gmap&&document.querySelector('#screen-planner').classList.contains('active')){google.maps.event.trigger(gmap,'resize');renderMap();}},200)});
 
 const regionCities={'유럽':['바르셀로나','파리','로마','프라하','런던','리스본'],'동남아':['방콕','다낭','발리','싱가포르','호치민','치앙마이'],'일본':['도쿄','오사카','후쿠오카','교토','삿포로','오키나와'],'호주':['시드니','멜버른','브리즈번','퍼스','골드코스트','케언스']};
-let selectedRegion='',selectedCity='',selectedGroup='친구들과',selectedStyle='맛집 중심';
+let selectedRegion='',selectedCity='',selectedGroup='친구들과',selectedStyles=['맛집 중심'];
 let selectedCityCenter=null,selectedCountry='';
 let selectedCities=[];
 let createDayAllocation={};
@@ -3462,9 +3462,27 @@ function createTrip(){
 syncDates();
 
 let selectedPace='적당히';
+let aiStyleHint='';
+function toggleAiStyle(style){
+ const idx=selectedStyles.indexOf(style);
+ if(idx>=0){
+  selectedStyles.splice(idx,1);
+  aiStyleHint='';
+ }else if(selectedStyles.length>=2){
+  const removed=selectedStyles.shift();
+  selectedStyles.push(style);
+  aiStyleHint='최대 2개까지라 먼저 고른 \''+removed+'\' 대신 \''+style+'\'를 넣었어요.';
+ }else{
+  selectedStyles.push(style);
+  aiStyleHint='';
+ }
+ renderAiOptions();
+}
 function renderAiOptions(){
- document.querySelector('#aiStyleGrid').innerHTML=['맛집 중심','관광 중심','역사·문화','사진 스팟','쇼핑 중심','현지처럼'].map(g=>`<button class="city ${g===selectedStyle?'active':''}" onclick="selectedStyle='${g}';renderAiOptions()">${g}</button>`).join('');
- document.querySelector('#aiPaceGrid').innerHTML=['여유롭게','적당히','알차게'].map(g=>`<button class="city ${g===selectedPace?'active':''}" onclick="selectedPace='${g}';renderAiOptions()">${g}</button>`).join('');
+ document.querySelector('#aiStyleGrid').innerHTML=['맛집 중심','관광 중심','역사·문화','사진 스팟','쇼핑 중심','현지처럼'].map(g=>`<button type="button" class="city ${selectedStyles.includes(g)?'active':''}" aria-pressed="${selectedStyles.includes(g)}" onclick="toggleAiStyle('${g}')">${g}</button>`).join('');
+ const hint=document.querySelector('#aiStyleHint');
+ if(hint)hint.textContent=aiStyleHint||(selectedStyles.length>=2?'2개를 골랐어요. 다른 스타일을 누르면 먼저 고른 것부터 바뀌어요.':'최대 2개까지 고를 수 있어요.');
+ document.querySelector('#aiPaceGrid').innerHTML=['여유롭게','적당히','알차게'].map(g=>`<button type="button" class="city ${g===selectedPace?'active':''}" onclick="selectedPace='${g}';renderAiOptions()">${g}</button>`).join('');
 }
 let aiFillRunning=false;
 // 무료 체험은 로그인 계정당 1회다. 여행을 새로 만들어도 다시 쓸 수 없다.
@@ -3501,6 +3519,7 @@ function refreshAiModalState(){
 }
 function openAiModal(){
  if(isSampleReadOnly())return;
+ aiStyleHint='';
  renderAiOptions();
  const st=document.querySelector('#aiStatus');if(st)delete st.dataset.keep;
  refreshAiModalState();
@@ -4027,7 +4046,8 @@ async function runAiFillDay(){
     city:city.name,
     country:city.country||city.region||'',
     date:day.dateISO||day.date||'',
-    style:selectedStyle,
+    styles:selectedStyles.slice(0,2),
+    style:selectedStyles.slice(0,2).join(', '),
     pace:selectedPace,
     mustVisit:mustVisitText,
     avoid:(document.querySelector('#aiAvoid').value||'').trim(),
@@ -5393,7 +5413,7 @@ initAuthAndTrips();
 </script>
 
 <div class="modal-backdrop" id="aiModal" onclick="if(event.target===this)closeAiModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>AI에게 맡기기 전에</h2><p>취향을 알려주면 동선과 맛집을 더 잘 맞춰드릴게요. AI 1일치 무료 체험부터 볼 수 있어요.</p></div><button class="icon" onclick="closeAiModal()">×</button></div>
-<div class="field-label">여행 스타일</div><div class="city-grid" id="aiStyleGrid"></div>
+<div class="field-label">여행 스타일 <span style="color:var(--muted);font-size:13px">최대 2개</span></div><div class="city-grid" id="aiStyleGrid"></div><div id="aiStyleHint" aria-live="polite" style="color:var(--muted);font-size:12px;font-weight:700;margin-top:8px"></div>
 <div class="field-label">일정 속도</div><div class="city-grid" id="aiPaceGrid"></div>
 <div class="field-label">꼭 가고 싶은 곳</div><input class="text-input" id="aiMustVisit" placeholder="예: 사그라다 파밀리아, 꿀대구 맛집">
 <div class="field-label">피하고 싶은 것</div><input class="text-input" id="aiAvoid" placeholder="예: 해산물, 너무 이른 아침 일정">
