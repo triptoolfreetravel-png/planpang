@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-54';
+window.__RP_BUILD='2026-12-15-55';
 (function(){
  try{
   if(location.protocol==='file:')return;
@@ -466,6 +466,40 @@ window.__RP_BUILD='2026-12-15-54';
   @media(min-width:1200px){
     #tripList{grid-template-columns:repeat(3,minmax(0,1fr))}
   }
+
+  /* 2차: 날짜별 사진첩 / 공유 코드 / 다른 이의 여행 */
+  .photo-section{margin:18px 0 8px;padding:16px;border:1px solid var(--line);border-radius:20px;background:#fff}
+  .photo-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+  .photo-head h2{font-size:17px;margin:0;letter-spacing:-.03em}
+  .photo-head button{border:0;border-radius:999px;background:var(--blue);color:#fff;padding:9px 13px;font:inherit;font-size:12.5px;font-weight:900;cursor:pointer}
+  .photo-head button:disabled{opacity:.45;cursor:default}
+  .photo-note{color:var(--muted);font-size:12px;line-height:1.55;margin:0 0 12px}
+  .photo-status{min-height:18px;color:var(--blue);font-size:12.5px;font-weight:800;line-height:1.5}
+  .photo-status.error{color:#dc2626}
+  .photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .photo-item{position:relative;border:0;padding:0;border-radius:14px;overflow:hidden;background:#eef2f7;aspect-ratio:1;cursor:pointer}
+  .photo-item img{width:100%;height:100%;object-fit:cover;display:block}
+  .photo-delete{position:absolute;top:6px;right:6px;width:28px;height:28px;border:0;border-radius:50%;background:rgba(23,32,42,.72);color:#fff;font-size:16px;line-height:1;cursor:pointer}
+  .photo-empty{border:1px dashed var(--line);border-radius:14px;padding:18px 14px;color:var(--muted);font-size:13px;line-height:1.6;text-align:center}
+  .share-code-box{border:1px solid var(--line);border-radius:16px;background:#f8fbff;padding:14px;margin-top:12px}
+  .share-code-box b{display:block;font-size:20px;letter-spacing:.08em;margin:4px 0 8px;word-break:break-all}
+  .share-code-box p{margin:0 0 10px;font-size:12.5px}
+  .share-choice{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+  .share-choice button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px 10px;font:inherit;font-weight:900;color:var(--ink);cursor:pointer}
+  .share-choice button.active{border-color:var(--blue);background:var(--blue-soft);color:var(--blue)}
+  .share-check{display:flex;gap:10px;align-items:flex-start;margin-top:16px;padding:13px;border:1px solid var(--line);border-radius:14px;line-height:1.5;font-size:13px}
+  .share-check input{width:18px;height:18px;margin-top:2px;flex:0 0 auto}
+  .share-status{min-height:20px;margin-top:12px;color:var(--blue);font-size:12.5px;font-weight:800;line-height:1.5}
+  .share-status.error{color:#dc2626}
+  .join-code-row{display:flex;gap:9px;margin-top:12px}
+  .join-code-row input{flex:1;min-width:0;text-transform:uppercase;letter-spacing:.06em}
+  .join-code-row button{flex:0 0 auto;border:0;border-radius:14px;background:var(--blue);color:#fff;padding:0 16px;font:inherit;font-weight:900;cursor:pointer}
+  .community-trip{width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:20px;padding:18px;margin:12px 0;box-shadow:0 10px 28px rgba(23,32,42,.06);cursor:pointer;color:var(--ink)}
+  .community-trip b{display:block;font-size:16px;margin-bottom:6px}
+  .community-trip p{margin:0;color:var(--muted);line-height:1.6;font-size:13px}
+  .community-trip .trip-meta{margin-top:12px}
+  .photo-viewer-img{width:100%;max-height:68dvh;object-fit:contain;border-radius:18px;background:#111827;display:block}
+  @media(min-width:761px){.photo-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.community-grid .community-trip{margin:0}}
 </style>
 </head>
 <body>
@@ -487,13 +521,10 @@ window.__RP_BUILD='2026-12-15-54';
 
 <section id="screen-community" class="screen"><div class="phone-shell"><div class="tab-page">
 <div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>루트팡</div><div class="avatar" data-account-avatar>?</div></div>
-<h1>다른 이의 여행</h1><p class="sub">다른 여행자가 공유한 동선을 둘러보고, 마음에 드는 코스를 내 여행의 출발점으로 삼을 수 있게 준비하고 있어요.</p>
-<div class="community-grid">
-<article class="community-card"><b>공유된 일정</b><p>공개된 여행 동선이 여기에 모일 예정이에요. 아직은 준비 중이라 보여드릴 일정이 없어요.</p></article>
-<article class="community-card"><b>동행자 초대</b><p>함께 가는 사람을 초대해 같은 동선을 보고 고치는 기능도 이 공간에 이어서 붙일 예정이에요.</p></article>
-<article class="community-card"><b>사진으로 보는 여행</b><p>다녀온 뒤 날짜별 사진을 모아 공유하는 여행 기록도 이곳에서 둘러볼 수 있게 준비하고 있어요.</p></article>
-<article class="community-card"><b>먼저 예시부터 볼까요?</b><p>추천 탭에서 오사카 예시 동선을 지도와 함께 확인할 수 있어요.</p><button class="soft" type="button" style="margin-top:14px" onclick="showScreen('recommend')">추천 보러 가기</button></article>
-</div>
+<h1>다른 이의 여행</h1><p class="sub">공유 코드로 초대받은 여행을 열거나, 다른 여행자가 공개한 동선과 날짜별 사진을 둘러볼 수 있어요.</p>
+<article class="community-card"><b>공유 코드로 여행 열기</b><p>동행자에게 받은 코드를 입력하면 그 여행을 볼 수 있어요. 편집이 허용된 코드면 동선과 사진도 함께 고칠 수 있어요.</p><div class="join-code-row"><input class="text-input" id="joinShareCode" placeholder="예: ABCD-EFGH-JK" autocomplete="off" autocapitalize="characters" spellcheck="false" onkeydown="if(event.key==='Enter')joinSharedTrip()"><button type="button" onclick="joinSharedTrip()">열기</button></div><div class="share-status" id="joinShareStatus" aria-live="polite"></div></article>
+<h2 class="tab-section-title">공유된 일정</h2>
+<div class="community-grid" id="communityTripGrid"><article class="community-card"><b>불러오는 중이에요</b><p>공개된 여행 동선이 여기에 모여요.</p></article></div>
 </div><nav class="bottom-nav" aria-label="주요 메뉴"><button type="button" class="" onclick="showScreen('home')"><i>⌖</i>내 여행</button><button type="button" class="" onclick="showScreen('recommend')"><i>✦</i>추천</button><button type="button" class="active" onclick="showScreen('community')"><i>◎</i>다른 이의 여행</button><button type="button" class="" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
 
 <section id="screen-my" class="screen"><div class="phone-shell"><div class="tab-page">
@@ -516,7 +547,7 @@ window.__RP_BUILD='2026-12-15-54';
     <button class="back-btn" onclick="showScreen('home')">‹ 내 여행</button><div class="logo"><span class="logo-mark">⌖</span>루트팡</div>
     <div class="trip-title-wrap"><div class="trip-title">오사카 4일 예시</div><div class="trip-sub">오사카 · 친구들과 · 12월 18일–21일</div></div>
     <div class="spacer"></div>
-    <button class="ghost share-btn" aria-label="공유" title="공유"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13"/><path d="m7 8 5-5 5 5"/><path d="M5 13v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg></button>
+    <button class="ghost share-btn" type="button" aria-label="공유" title="공유" onclick="openShareModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13"/><path d="m7 8 5-5 5 5"/><path d="M5 13v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg></button>
     <button class="primary ai-pill" onclick="openAiModal()">✦ AI 채우기</button>
   </header>
   <main>
@@ -535,6 +566,7 @@ window.__RP_BUILD='2026-12-15-54';
       <div class="travel-tools" id="travelTools" hidden><span id="travelBasis">현지 오전 8시 출발 기준 예상</span></div>
       <div class="time-tools" id="timeTools" hidden><label>시작 시간 <input id="dayStartTime" type="time" value="09:00" onchange="setDayStartTime(this.value)"></label><span>체류시간과 이동시간으로 도착~종료가 자동 계산돼요.</span></div>
       <div class="timeline" id="timeline"></div>
+      <section class="photo-section" id="photoSection" aria-label="날짜별 사진첩"></section>
       <section class="ai">
         <h2>AI에게 물어보기</h2>
         <p>“꿀대구 맛집 알려줘”처럼 말하면 실제 장소 후보를 찾아 일정에 넣을 수 있어요.</p>
@@ -612,7 +644,7 @@ function rpCloseLayer(layer){
  if(layer==='planner'){showScreen('home');return;}
  if(layer.startsWith('modal:')){
   const id=layer.slice(6);
-  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,deleteTripModal:closeDeleteTripModal};
+  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal};
   const close=closers[id];
   if(close)close();
   else{const m=document.getElementById(id);if(m)m.classList.remove('active');rpHistClose(layer);}
@@ -683,13 +715,25 @@ function hideSampleTrip(event){
  storageSet(SAMPLE_HIDDEN_KEY,'1');
  syncDisplayedTrips();renderTripList();
 }
-function isSampleReadOnly(){return !!(activeTrip&&activeTrip.sample);}
+function isSampleReadOnly(){return !!(activeTrip&&(activeTrip.sample||(activeTrip._shared&&activeTrip._permission==='read')));}
 function copySampleTrip(){
- if(!isSampleReadOnly())return;
+ if(!(activeTrip&&activeTrip.sample))return;
  convertSampleToMyTrip(activeTrip);
  render();renderTripList();
 }
 let myTrips=[];
+let sharedTrips=[];
+const SHARE_CODES_KEY='routepang.shareCodes.v1';
+const PHOTO_MAX_BYTES=400*1024;
+const PHOTO_MAX_PER_DAY=20;
+let tripPhotosByTripId=new Map();
+let tripPhotosLoading=new Set();
+let photoStatusByTripId=new Map();
+let currentShareSettings=null;
+let shareModalBusy=false;
+let communityTripsCache=[];
+let viewingPhotoId=null;
+
 const trips=[...sampleTrips];
 function tripOrderTime(t){
  const updated=Date.parse(t&&t._updatedAt||'');
@@ -701,7 +745,7 @@ function sortMyTrips(){
  // 서버 updated_at(없으면 created_at) 최신순. 같은 시각이면 id로 고정해 기기마다 같은 순서를 보장한다.
  myTrips.sort((a,b)=>(tripOrderTime(b)-tripOrderTime(a))||String(a.id).localeCompare(String(b.id)));
 }
-function syncDisplayedTrips(){sortMyTrips();trips.length=0;trips.push(...myTrips,...(sampleHidden()?[]:sampleTrips));}
+function syncDisplayedTrips(){sortMyTrips();trips.length=0;trips.push(...myTrips,...sharedTrips,...(sampleHidden()?[]:sampleTrips));}
 let activeTrip=trips[0];
 let daysData=activeTrip.days;
 let current=0;
@@ -855,8 +899,8 @@ function renderTripList(){
   ensureTripCities(t);const title=tripDisplayTitle(t);
   const sub=t.subOverride||[fmtRange(t),t.group].filter(Boolean).join(' · ');
   const meta=t.metaOverride||['장소 '+total+'곳','AI 1일치 무료 체험',total?'동선 작성 중':'장소 추가 전'];
-  const badge=(t.sample?'예시 · ':'')+(t.badge||'준비 중');
-  return `<article class="trip-card" role="button" tabindex="0" data-open-trip="${esc(t.id)}"><div class="trip-photo ${t.photoClass||'generic'}"><span class="badge">${esc(badge)}</span></div>${t.sample?`<button class="trip-hide" type="button" data-hide-sample aria-label="예시 숨기기">숨기기</button><button class="trip-delete" type="button" data-hide-sample aria-label="예시 삭제">삭제</button>`:''}${t.sample?'':`<button class="trip-delete" type="button" data-delete-trip="${esc(t.id)}" aria-label="${esc(title)} 삭제">삭제</button>`}<div class="trip-body"><h3>${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div></div></article>`;
+  const badge=t._shared?('공유받음 · '+(t._permission==='edit'?'편집 가능':'보기 전용')):((t.sample?'예시 · ':'')+(t.badge||'준비 중'));
+  return `<article class="trip-card" role="button" tabindex="0" data-open-trip="${esc(t.id)}"><div class="trip-photo ${t.photoClass||'generic'}"><span class="badge">${esc(badge)}</span></div>${t.sample?`<button class="trip-hide" type="button" data-hide-sample aria-label="예시 숨기기">숨기기</button><button class="trip-delete" type="button" data-hide-sample aria-label="예시 삭제">삭제</button>`:''}${(t.sample||t._shared)?'':`<button class="trip-delete" type="button" data-delete-trip="${esc(t.id)}" aria-label="${esc(title)} 삭제">삭제</button>`}<div class="trip-body"><h3>${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div></div></article>`;
  }).join('');
  wrap.querySelectorAll('[data-open-trip]').forEach(card=>{
   card.addEventListener('click',()=>openTrip(card.dataset.openTrip));
@@ -874,7 +918,7 @@ function openTrip(id){
  userOpenedTrip=true;
  const t=trips.find(x=>x.id===id)||trips[0];
  ensureTripCities(t);activeTrip=t;daysData=t.days;current=0;mapFitPending=true;mapOverview=false;closePoiCard();closeSearchResults();
- updatePlannerHeader();applyLocationBias();render();showScreen('planner');
+ updatePlannerHeader();applyLocationBias();render();showScreen('planner');loadTripPhotos(t);
 }
 function applyLocationBias(){
  // 커스텀 자동완성은 요청을 만들 때마다 현재 날짜의 도시를 읽어 locationBias로 넣는다.
@@ -1059,6 +1103,12 @@ async function initAuthAndTrips(){
  authInitialized=true;
  renderAccountBar();renderProfile();
  await loadTripsFromServer();
+ const shareCodeParam=new URLSearchParams(window.location.search).get('share')||hash.get('share');
+ if(shareCodeParam){
+  try{history.replaceState(null,'',window.location.pathname);}catch(e){}
+  const joined=await joinSharedTrip(shareCodeParam,{silent:true});
+  if(joined)return;
+ }
  showScreen('home');
  if(loginError){
   const msg=loginError.endsWith('_not_ready')?'해당 로그인은 준비 중이에요.':'로그인하지 못했어요. 마이에서 다시 시도해주세요.';
@@ -1195,6 +1245,7 @@ function schedulePersistActiveTrip(){
  let trip=activeTrip;
  if(!trip)return;
  if(trip.sample)return; // 예시는 보기 전용. 복사 버튼으로 내 여행을 만들 때만 저장된다.
+ if(trip._shared&&trip._permission!=='edit')return; // 보기 전용 공유 여행은 저장하지 않는다.
  const snapshot=tripSnapshot(trip);
  if(lastSeenSnapshots.get(trip.id)===snapshot&&!dirtyTripIds.has(trip.id))return;
  trip._updatedAt=new Date().toISOString();
@@ -1212,7 +1263,7 @@ async function saveTripToServer(id,options={}){
  if(!authInitialized)return false;
  clearTimeout(saveTimers.get(id));saveTimers.delete(id);
  if(deletedTripIds.has(id)){dirtyTripIds.delete(id);return true;}
- const trip=myTrips.find(t=>t.id===id);
+ const trip=myTrips.find(t=>t.id===id)||sharedTrips.find(t=>t.id===id);
  if(!trip){dirtyTripIds.delete(id);return true;}
  const data=serializeTrip(trip);
  const snapshot=JSON.stringify(data);
@@ -1220,7 +1271,7 @@ async function saveTripToServer(id,options={}){
   const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(id),{
    method:'PUT',
    headers:authHeaders({'Content-Type':'application/json'}),
-   body:JSON.stringify({owner:getOwnerToken(),data}),
+   body:JSON.stringify({owner:getOwnerToken(),shareCode:trip._shareCode||'',data}),
    keepalive:!!options.keepalive
   });
   const payload=await res.json().catch(()=>({}));
@@ -1241,7 +1292,7 @@ async function saveTripToServer(id,options={}){
   else if(!sessionToken)backupScope='anon';
   loadedBackupScope=backupScope;
   writeTripsBackup();
-  const now=myTrips.find(t=>t.id===id);
+  const now=myTrips.find(t=>t.id===id)||sharedTrips.find(t=>t.id===id);
   if(now&&tripSnapshot(now)===snapshot)dirtyTripIds.delete(id);
   else if(now)schedulePersistActiveTrip();
   if(!dirtyTripIds.size&&!saveTimers.size)setSaveStatus('저장됨');
@@ -1341,7 +1392,7 @@ async function loadTripsFromServer(){
    current=Math.min(current,Math.max(0,daysData.length-1));
   }else if(myTrips.length&&!userOpenedTrip){
    activeTrip=myTrips[0];daysData=activeTrip.days;current=0;
-  }else if(activeId&&!activeTrip.sample&&!myTrips.some(t=>t.id===activeId)){
+  }else if(activeId&&!activeTrip.sample&&!activeTrip._shared&&!myTrips.some(t=>t.id===activeId)){
    activeTrip=trips[0];daysData=activeTrip.days;current=0;
   }
   writeTripsBackup();renderTripList();updatePlannerHeader();
@@ -1370,7 +1421,7 @@ async function loadTripsFromServer(){
 let pendingDeleteTripId=null;
 function requestDeleteTrip(id,event){
  if(event){event.preventDefault();event.stopPropagation();}
- const trip=myTrips.find(t=>t.id===id);
+ const trip=myTrips.find(t=>t.id===id)||sharedTrips.find(t=>t.id===id);
  if(!trip)return;
  pendingDeleteTripId=id;
  const nameEl=document.querySelector('#deleteTripName');
@@ -1398,7 +1449,7 @@ function confirmDeleteTrip(){
  if(id)performDeleteTrip(id);
 }
 async function performDeleteTrip(id){
- const trip=myTrips.find(t=>t.id===id);
+ const trip=myTrips.find(t=>t.id===id)||sharedTrips.find(t=>t.id===id);
  if(!trip)return;
  deletedTripIds.add(id);
  clearTimeout(saveTimers.get(id));saveTimers.delete(id);
@@ -1842,7 +1893,7 @@ function renderPoiCard(poi,note){
   ${poi.todayHours?`<div class="poi-hours">오늘 ${esc(poi.todayHours)}</div>`:''}
   ${reviews}
   ${note?`<div class="poi-note">${esc(note)}</div>`:''}
-  <button class="primary poi-add" ${added||isSampleReadOnly()?'disabled':''} onclick="addPoiToItinerary()">${added?'이미 일정에 추가됨 ✓':(isSampleReadOnly()?'예시는 보기 전용이에요':daysData[current].label+' 일정에 추가')}</button>`;
+  <button class="primary poi-add" ${added||isSampleReadOnly()?'disabled':''} onclick="addPoiToItinerary()">${added?'이미 일정에 추가됨 ✓':(isSampleReadOnly()?'보기 전용 여행이에요':daysData[current].label+' 일정에 추가')}</button>`;
  // 검색 목록이 떠 있으면 패널만 숨겨 카드와 겹치지 않게 한다.
  const panel=document.querySelector('#searchResults');
  if(panel&&!panel.hidden&&searchResultsData.length){panel.hidden=true;searchPanelSuspended=true;}
@@ -2801,7 +2852,7 @@ function saveStayModal(){
  render();
 }
 function render(options={}){
- const sb=document.querySelector('#sampleBanner');if(sb)sb.hidden=!isSampleReadOnly();
+ const sb=document.querySelector('#sampleBanner');if(sb)sb.hidden=!(activeTrip&&activeTrip.sample);
  closePlaceMenus(); // 타임라인을 다시 그리면 열린 장소 메뉴 DOM이 사라지므로 히스토리 항목부터 소비
  ensureTripCities(activeTrip);
  renderDays(); const d=daysData[current];const city=dayCity(activeTrip,current);syncTimeUi(d);const timeRanges=timeDisplayOn()?placeTimeRanges(d):[];
@@ -2818,6 +2869,7 @@ function render(options={}){
  if(mapsReady&&gmap){renderMap(options);}
  else if(pins&&d.places.length){pins.style.display='';const lats=d.places.map(p=>p.lat),lngs=d.places.map(p=>p.lng);const la0=Math.min(...lats),la1=Math.max(...lats),ln0=Math.min(...lngs),ln1=Math.max(...lngs);pins.innerHTML=d.places.map((p,i)=>{const x=ln1>ln0?12+76*(p.lng-ln0)/(ln1-ln0):50;const y=la1>la0?82-64*(p.lat-la0)/(la1-la0):50;return `<div class="map-pin" style="left:${x}%;top:${y}%">${i+1}</div>`}).join('')}
  else if(pins){pins.innerHTML='';}
+ renderPhotoSection();
  schedulePersistActiveTrip();
 }
 function selectDay(i){current=i;mapOverview=false;mapFitPending=true;closePoiCard();closeSearchResults();applyLocationBias();render()}
@@ -3760,6 +3812,446 @@ async function runAiFillDay(){
   if(Date.now()-lastFiredAt<400){e.preventDefault();e.stopPropagation();}
  },true);
 })();
+// ── 공유 코드 / 다른 이의 여행 / 날짜별 사진첩 ─────────────
+// 초대 전용 기능은 따로 두지 않는다. 여행마다 공유 코드를 발급하고,
+// 코드로 들어온 사람은 읽기, 소유자가 허용하면 편집까지 한다.
+// 사진은 내 여행 일정 화면의 날짜별로 붙고, 공유 권한을 그대로 따른다.
+
+function cachedShareCodes(){
+ try{const v=JSON.parse(storageGet(SHARE_CODES_KEY)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch(e){return {};}
+}
+function cachedShareCode(tripId){return cachedShareCodes()[tripId]||'';}
+function cacheShareCode(tripId,code){
+ const all=cachedShareCodes();
+ if(code)all[tripId]=code;else delete all[tripId];
+ storageSet(SHARE_CODES_KEY,JSON.stringify(all));
+}
+function tripPermission(trip){
+ if(!trip)return 'read';
+ if(trip.sample)return 'read';
+ if(trip._shared)return trip._permission==='edit'?'edit':'read';
+ return 'owner';
+}
+function canEditTrip(trip){return tripPermission(trip)!=='read';}
+function tripAccessHeaders(trip,extra={}){
+ const headers=authHeaders(extra);
+ const code=(trip&&trip._shareCode)||'';
+ return code?{...headers,'X-Share-Code':code}:headers;
+}
+function shareLinkFor(code){
+ return window.location.origin+window.location.pathname+'?share='+encodeURIComponent(code);
+}
+async function copyTextValue(text,statusEl){
+ try{
+  await navigator.clipboard.writeText(text);
+  if(statusEl){statusEl.textContent='복사했어요.';statusEl.classList.remove('error');}
+  return true;
+ }catch(e){
+  const ta=document.createElement('textarea');
+  ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+  document.body.appendChild(ta);ta.select();
+  let ok=false;
+  try{ok=document.execCommand('copy');}catch(_){}
+  ta.remove();
+  if(statusEl){statusEl.textContent=ok?'복사했어요.':'복사하지 못했어요. 길게 눌러 복사해주세요.';statusEl.classList.toggle('error',!ok);}
+  return ok;
+ }
+}
+
+function renderShareModalBody(message=''){
+ const body=document.querySelector('#shareModalBody');
+ if(!body||!activeTrip)return;
+ const trip=activeTrip;
+ if(trip.sample){
+  body.innerHTML='<p>예시 여행은 공유할 수 없어요. 복사해서 내 여행으로 만들면 공유 코드를 발급할 수 있어요.</p><button class="primary create-submit" type="button" onclick="closeShareModal();copySampleTrip()">이 예시로 내 여행 만들기</button>';
+  return;
+ }
+ if(trip._shared){
+  const code=trip._shareCode||'';
+  body.innerHTML='<p>이 여행은 공유 코드로 들어온 여행이에요. 권한은 <b>'+(trip._permission==='edit'?'편집 가능':'보기 전용')+'</b>이에요.</p>'
+   +(code?'<div class="share-code-box"><span>공유 코드</span><b>'+esc(code)+'</b><p>링크를 받은 사람은 코드 없이 바로 열 수 있어요.</p><button class="soft create-submit" type="button" onclick="copyShareLink()">공유 링크 복사</button></div>':'')
+   +'<div class="share-status" id="shareStatus" aria-live="polite">'+esc(message)+'</div>';
+  return;
+ }
+ const share=currentShareSettings;
+ const permission=share?share.permission:'read';
+ const isPublic=!!(share&&share.isPublic);
+ const code=cachedShareCode(trip.id);
+ body.innerHTML=
+  '<div class="field-label">코드를 받은 사람의 권한</div>'
+  +'<div class="share-choice"><button type="button" class="'+(permission==='read'?'active':'')+'" onclick="setSharePermission(\'read\')">보기만 가능</button><button type="button" class="'+(permission==='edit'?'active':'')+'" onclick="setSharePermission(\'edit\')">편집도 가능</button></div>'
+  +'<label class="share-check"><input type="checkbox" id="sharePublic" '+(isPublic?'checked':'')+' onchange="setSharePublic(this.checked)"><span><b>다른 이의 여행에 공개</b><br>공개하면 코드가 없는 사람도 동선과 날짜별 사진을 볼 수 있어요. 공개하지 않으면 코드나 초대를 받은 사람만 볼 수 있어요.</span></label>'
+  +(share
+    ?(code
+      ?'<div class="share-code-box"><span>공유 코드</span><b>'+esc(code)+'</b><p>이 코드나 아래 링크를 동행자에게 보내주세요.</p><button class="soft create-submit" type="button" onclick="copyShareLink()">공유 링크 복사</button><button class="soft create-submit" style="margin-top:9px" type="button" onclick="issueShareCode()">코드 재발급</button></div>'
+      :'<div class="share-code-box"><b style="font-size:16px;letter-spacing:0">공유 중이에요</b><p>보안을 위해 코드는 발급할 때만 보여드려요. 코드를 잊었다면 재발급해주세요. 이전 코드는 바로 사용할 수 없게 돼요.</p><button class="primary create-submit" type="button" onclick="issueShareCode()">코드 재발급</button></div>')
+      +'<button class="soft create-submit" style="margin-top:12px;color:#dc2626" type="button" onclick="stopSharing()">공유 중지</button>'
+    :'<button class="primary create-submit" style="margin-top:16px" type="button" onclick="issueShareCode()">공유 코드 발급</button>')
+  +'<div class="share-status" id="shareStatus" aria-live="polite">'+esc(message)+'</div>';
+}
+function setShareStatus(text,error=false){
+ const el=document.querySelector('#shareStatus');
+ if(el){el.textContent=text||'';el.classList.toggle('error',!!error);}
+}
+async function openShareModal(){
+ if(!activeTrip)return;
+ currentShareSettings=null;
+ document.querySelector('#shareModal').classList.add('active');
+ rpHistPush('modal:shareModal');
+ renderShareModalBody(activeTrip.sample||activeTrip._shared?'':'공유 설정을 불러오는 중이에요…');
+ if(activeTrip.sample||activeTrip._shared)return;
+ try{
+  // 아직 서버에 없는 여행이면 먼저 저장해야 코드를 발급할 수 있다.
+  if(!lastSavedSnapshots.has(activeTrip.id)||dirtyTripIds.has(activeTrip.id))await saveTripToServer(activeTrip.id);
+  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(activeTrip.id)+'/share?owner='+encodeURIComponent(getOwnerToken()),{headers:tripAccessHeaders(activeTrip)});
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(payload.error||'share '+res.status);
+  currentShareSettings=payload.share||null;
+  renderShareModalBody();
+ }catch(e){
+  console.warn('[routepang] 공유 설정 조회 실패',e);
+  renderShareModalBody();
+  setShareStatus('공유 설정을 불러오지 못했어요. 연결을 확인해주세요.',true);
+ }
+}
+function closeShareModal(){
+ document.querySelector('#shareModal').classList.remove('active');
+ rpHistClose('modal:shareModal');
+}
+async function saveShareSettings(){
+ if(!currentShareSettings||shareModalBusy)return true;
+ shareModalBusy=true;
+ try{
+  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(activeTrip.id)+'/share',{
+   method:'PUT',headers:tripAccessHeaders(activeTrip,{'Content-Type':'application/json'}),
+   body:JSON.stringify({owner:getOwnerToken(),permission:currentShareSettings.permission,isPublic:currentShareSettings.isPublic})
+  });
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(payload.error||'share '+res.status);
+  currentShareSettings=payload.share;
+  renderShareModalBody('공유 설정을 저장했어요.');
+  return true;
+ }catch(e){
+  console.warn('[routepang] 공유 설정 저장 실패',e);
+  setShareStatus('공유 설정을 저장하지 못했어요.',true);
+  return false;
+ }finally{shareModalBusy=false;}
+}
+async function setSharePermission(permission){
+ if(!currentShareSettings){
+  currentShareSettings={permission,isPublic:false};
+  renderShareModalBody();
+  return;
+ }
+ currentShareSettings={...currentShareSettings,permission};
+ renderShareModalBody();
+ await saveShareSettings();
+}
+async function setSharePublic(isPublic){
+ if(!currentShareSettings){
+  currentShareSettings={permission:'read',isPublic};
+  renderShareModalBody();
+  return;
+ }
+ currentShareSettings={...currentShareSettings,isPublic};
+ renderShareModalBody();
+ await saveShareSettings();
+}
+async function issueShareCode(){
+ if(shareModalBusy||!activeTrip||activeTrip.sample||activeTrip._shared)return;
+ shareModalBusy=true;
+ setShareStatus('공유 코드를 만드는 중이에요…');
+ try{
+  if(!lastSavedSnapshots.has(activeTrip.id)||dirtyTripIds.has(activeTrip.id))await saveTripToServer(activeTrip.id);
+  const settings=currentShareSettings||{permission:'read',isPublic:false};
+  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(activeTrip.id)+'/share',{
+   method:'POST',headers:tripAccessHeaders(activeTrip,{'Content-Type':'application/json'}),
+   body:JSON.stringify({owner:getOwnerToken(),permission:settings.permission,isPublic:settings.isPublic})
+  });
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok||!payload.code)throw new Error(payload.error||'share '+res.status);
+  currentShareSettings=payload.share;
+  cacheShareCode(activeTrip.id,payload.code);
+  renderShareModalBody('공유 코드를 발급했어요.');
+ }catch(e){
+  console.warn('[routepang] 공유 코드 발급 실패',e);
+  setShareStatus('공유 코드를 만들지 못했어요. 잠시 후 다시 시도해주세요.',true);
+ }finally{shareModalBusy=false;}
+}
+async function stopSharing(){
+ if(shareModalBusy||!activeTrip)return;
+ shareModalBusy=true;
+ try{
+  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(activeTrip.id)+'/share?owner='+encodeURIComponent(getOwnerToken()),{
+   method:'DELETE',headers:tripAccessHeaders(activeTrip)
+  });
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(payload.error||'share '+res.status);
+  currentShareSettings=null;
+  cacheShareCode(activeTrip.id,'');
+  renderShareModalBody('공유를 중지했어요. 이전 코드는 더 이상 사용할 수 없어요.');
+ }catch(e){
+  console.warn('[routepang] 공유 중지 실패',e);
+  setShareStatus('공유를 중지하지 못했어요.',true);
+ }finally{shareModalBusy=false;}
+}
+async function copyShareLink(){
+ const code=(activeTrip&&activeTrip._shareCode)||cachedShareCode(activeTrip&&activeTrip.id);
+ if(!code){setShareStatus('먼저 공유 코드를 발급해주세요.',true);return;}
+ await copyTextValue(shareLinkFor(code),document.querySelector('#shareStatus'));
+}
+
+function adoptSharedTrip(row,permission,code=''){
+ const trip=normalizeLoadedTrip(row&&row.data,row&&row.id,{createdAt:row&&row.createdAt,updatedAt:row&&row.updatedAt});
+ if(!trip)return null;
+ trip._shared=true;
+ trip._permission=permission==='owner'?'owner':(permission==='edit'?'edit':'read');
+ if(trip._permission==='owner'){
+  // 내 여행이면 공유 목록에 중복으로 넣지 않는다.
+  const own=myTrips.find(t=>t.id===trip.id);
+  if(own)return own;
+ }
+ trip._shareCode=code||cachedShareCode(trip.id)||'';
+ const idx=sharedTrips.findIndex(t=>t.id===trip.id);
+ if(idx>=0)sharedTrips[idx]=trip;else sharedTrips.unshift(trip);
+ syncDisplayedTrips();renderTripList();
+ return trip;
+}
+async function joinSharedTrip(codeInput,options={}){
+ const input=document.querySelector('#joinShareCode');
+ const status=document.querySelector('#joinShareStatus');
+ const code=String(codeInput||(input&&input.value)||'').trim().toUpperCase();
+ if(!code){
+  if(status&&!options.silent){status.textContent='공유 코드를 입력해주세요.';status.classList.add('error');}
+  return null;
+ }
+ if(status&&!options.silent){status.textContent='공유된 여행을 여는 중이에요…';status.classList.remove('error');}
+ try{
+  const res=await fetch(API_BASE+'/api/share/join',{
+   method:'POST',headers:authHeaders({'Content-Type':'application/json'}),
+   body:JSON.stringify({code,owner:getOwnerToken()})
+  });
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok||!payload.trip)throw new Error(payload.error||'공유 코드를 찾을 수 없습니다.');
+  cacheShareCode(payload.trip.id,code);
+  const trip=adoptSharedTrip(payload.trip,payload.permission,code);
+  if(!trip)throw new Error('공유된 여행을 열지 못했어요.');
+  if(input)input.value='';
+  if(status)status.textContent='';
+  openTrip(trip.id);
+  return trip;
+ }catch(e){
+  console.warn('[routepang] 공유 코드 입장 실패',e);
+  if(status&&!options.silent){status.textContent=e.message||'공유 코드를 확인해주세요.';status.classList.add('error');}
+  if(options.silent)showScreen('community');
+  return null;
+ }
+}
+async function loadCommunityTrips(){
+ const grid=document.querySelector('#communityTripGrid');
+ if(!grid)return;
+ grid.innerHTML='<article class="community-card"><b>불러오는 중이에요</b><p>공개된 여행 동선이 여기에 모여요.</p></article>';
+ try{
+  const res=await fetch(API_BASE+'/api/community/trips?owner='+encodeURIComponent(getOwnerToken()),{headers:authHeaders()});
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(payload.error||'community '+res.status);
+  communityTripsCache=Array.isArray(payload.trips)?payload.trips:[];
+  if(!communityTripsCache.length){
+   grid.innerHTML='<article class="community-card"><b>아직 공개된 일정이 없어요</b><p>여행을 공유할 때 “다른 이의 여행에 공개”를 켜면 이곳에 모여요. 코드로 초대받은 여행은 위에서 바로 열 수 있어요.</p></article>';
+   return;
+  }
+  grid.innerHTML=communityTripsCache.map(row=>{
+   const t=normalizeLoadedTrip(row.data,row.id,{createdAt:row.createdAt,updatedAt:row.updatedAt});
+   if(!t)return '';
+   const total=t.days.reduce((n,d)=>n+d.places.length,0);
+   const title=tripDisplayTitle(t);
+   const sub=[fmtRange(t),t.group].filter(Boolean).join(' · ');
+   return '<button class="community-trip" type="button" onclick="openCommunityTrip(\''+esc(row.id)+'\')"><b>'+esc(title)+'</b><p>'+esc(sub||'공유된 여행 동선')+'</p><div class="trip-meta"><span>장소 '+total+'곳</span><span>'+t.days.length+'일</span><span>'+(row.permission==='edit'?'편집 가능':(row.permission==='owner'?'내 여행':'보기 전용'))+'</span></div></button>';
+  }).join('');
+ }catch(e){
+  console.warn('[routepang] 다른 이의 여행 조회 실패',e);
+  grid.innerHTML='<article class="community-card"><b>불러오지 못했어요</b><p>연결을 확인한 뒤 다른 탭을 눌렀다 다시 와주세요.</p></article>';
+ }
+}
+function openCommunityTrip(id){
+ const row=communityTripsCache.find(t=>t.id===id);
+ if(!row)return;
+ const trip=adoptSharedTrip(row,row.permission||'read',cachedShareCode(id));
+ if(trip)openTrip(trip.id);
+}
+
+function photosForActiveDay(){
+ const photos=tripPhotosByTripId.get(activeTrip&&activeTrip.id)||[];
+ return photos.filter(photo=>photo.dayIndex===current);
+}
+function setPhotoStatus(text,error=false){
+ if(activeTrip)photoStatusByTripId.set(activeTrip.id,{text:text||'',error:!!error});
+ renderPhotoSection();
+}
+function renderPhotoSection(){
+ const wrap=document.querySelector('#photoSection');
+ if(!wrap||!activeTrip||!daysData[current])return;
+ const day=daysData[current];
+ const photos=photosForActiveDay();
+ const editable=canEditTrip(activeTrip);
+ const loading=tripPhotosLoading.has(activeTrip.id);
+ const status=photoStatusByTripId.get(activeTrip.id)||{text:'',error:false};
+ const note=activeTrip.sample
+  ?'예시 여행에는 사진을 넣을 수 없어요. 복사해서 내 여행으로 만들면 날짜별로 사진을 모아둘 수 있어요.'
+  :(editable
+    ?'이 날짜의 사진을 모아두는 공간이에요. 공유하면 코드로 들어온 사람도 보고, 공개하면 다른 이의 여행에서도 보여요. 한 장은 압축 후 400KB 이하, 하루 20장까지 저장돼요.'
+    :'공유받은 여행의 날짜별 사진이에요. 보기 전용이라 사진을 추가하거나 지울 수는 없어요.');
+ wrap.innerHTML=
+  '<div class="photo-head"><h2>'+esc(day.label)+' 사진첩</h2>'
+  +(editable?'<button type="button" id="photoAddBtn" onclick="document.querySelector(\'#photoFileInput\').click()">+ 사진 추가</button>':'')
+  +'</div><p class="photo-note">'+esc(note)+'</p>'
+  +(editable?'<input id="photoFileInput" type="file" accept="image/*" multiple hidden onchange="addTripPhotos(this.files);this.value=\'\'">':'')
+  +'<div class="photo-status'+(status.error?' error':'')+'" aria-live="polite">'+esc(status.text||(loading?'사진을 불러오는 중이에요…':''))+'</div>'
+  +(photos.length
+    ?'<div class="photo-grid">'+photos.map(photo=>'<button class="photo-item" type="button" onclick="openPhotoModal(\''+esc(photo.id)+'\')" aria-label="'+esc(day.label)+' 사진 보기"><img src="'+esc(photo.dataUrl)+'" alt="'+esc(day.label)+' 여행 사진" loading="lazy"></button>').join('')+'</div>'
+    :'<div class="photo-empty">'+(loading?'사진을 불러오는 중이에요.':'아직 이 날짜의 사진이 없어요.')+'</div>');
+}
+async function loadTripPhotos(trip){
+ if(!trip||trip.sample){renderPhotoSection();return;}
+ if(tripPhotosLoading.has(trip.id))return;
+ tripPhotosLoading.add(trip.id);
+ renderPhotoSection();
+ try{
+  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/photos?owner='+encodeURIComponent(getOwnerToken()),{
+   headers:tripAccessHeaders(trip)
+  });
+  const payload=await res.json().catch(()=>({}));
+  if(res.status===404){
+   // 아직 서버에 저장되지 않은 새 여행은 사진도 아직 없다.
+   tripPhotosByTripId.set(trip.id,[]);
+   return;
+  }
+  if(!res.ok)throw new Error(payload.error||'photos '+res.status);
+  tripPhotosByTripId.set(trip.id,Array.isArray(payload.photos)?payload.photos:[]);
+  if(trip._shared&&payload.permission)trip._permission=payload.permission;
+ }catch(e){
+  console.warn('[routepang] 사진 조회 실패',e);
+  if(activeTrip&&activeTrip.id===trip.id)photoStatusByTripId.set(trip.id,{text:'사진을 불러오지 못했어요.',error:true});
+ }finally{
+  tripPhotosLoading.delete(trip.id);
+  if(activeTrip&&activeTrip.id===trip.id)renderPhotoSection();
+ }
+}
+function loadImageElement(file){
+ return new Promise((resolve,reject)=>{
+  const url=URL.createObjectURL(file);
+  const img=new Image();
+  img.onload=()=>{URL.revokeObjectURL(url);resolve(img);};
+  img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('이미지를 읽지 못했어요.'));};
+  img.src=url;
+ });
+}
+async function compressPhoto(file){
+ let source;
+ let width,height;
+ if(window.createImageBitmap){
+  try{source=await createImageBitmap(file,{imageOrientation:'from-image'});}
+  catch(e){source=await loadImageElement(file);}
+ }else source=await loadImageElement(file);
+ width=source.width;height=source.height;
+ if(!width||!height)throw new Error('이미지 크기를 확인하지 못했어요.');
+ let maxSide=1280;
+ for(let attempt=0;attempt<5;attempt++){
+  const scale=Math.min(1,maxSide/Math.max(width,height));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(width*scale));
+  canvas.height=Math.max(1,Math.round(height*scale));
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(source,0,0,canvas.width,canvas.height);
+  for(const quality of [0.78,0.68,0.58,0.48]){
+   const dataUrl=canvas.toDataURL('image/jpeg',quality);
+   const bytes=Math.floor((dataUrl.length-dataUrl.indexOf(',')-1)*3/4);
+   if(bytes<=PHOTO_MAX_BYTES)return dataUrl;
+  }
+  maxSide=Math.round(maxSide*0.75);
+ }
+ throw new Error('사진을 400KB 이하로 줄이지 못했어요. 다른 사진으로 시도해주세요.');
+}
+async function addTripPhotos(fileList){
+ const trip=activeTrip;
+ if(!trip||!canEditTrip(trip))return;
+ const files=[...(fileList||[])].filter(file=>String(file.type||'').startsWith('image/'));
+ if(!files.length){setPhotoStatus('사진 파일을 선택해주세요.',true);return;}
+ const existing=photosForActiveDay().length;
+ if(existing>=PHOTO_MAX_PER_DAY){setPhotoStatus('하루에 사진은 20장까지 저장할 수 있어요.',true);return;}
+ const selected=files.slice(0,PHOTO_MAX_PER_DAY-existing);
+ const btn=document.querySelector('#photoAddBtn');
+ if(btn)btn.disabled=true;
+ setPhotoStatus('사진을 압축해서 저장하는 중이에요…');
+ try{
+  // 사진은 서버 여행에 붙으므로, 새 여행이면 먼저 여행 자체를 저장한다.
+  if(!trip._shared&&(!lastSavedSnapshots.has(trip.id)||dirtyTripIds.has(trip.id))){
+   const saved=await saveTripToServer(trip.id);
+   if(!saved)throw new Error('여행을 먼저 저장하지 못했어요. 연결을 확인해주세요.');
+  }
+  let added=0;
+  for(const file of selected){
+   const dataUrl=await compressPhoto(file);
+   const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/photos',{
+    method:'POST',headers:tripAccessHeaders(trip,{'Content-Type':'application/json'}),
+    body:JSON.stringify({owner:getOwnerToken(),shareCode:trip._shareCode||'',dayIndex:current,dataUrl})
+   });
+   const payload=await res.json().catch(()=>({}));
+   if(!res.ok||!payload.photo)throw new Error(payload.error||'사진을 저장하지 못했어요.');
+   const all=tripPhotosByTripId.get(trip.id)||[];
+   all.push(payload.photo);
+   all.sort((a,b)=>a.dayIndex-b.dayIndex||String(a.createdAt).localeCompare(String(b.createdAt)));
+   tripPhotosByTripId.set(trip.id,all);
+   added++;
+   renderPhotoSection();
+  }
+  const skipped=files.length-selected.length;
+  setPhotoStatus(added+'장을 저장했어요.'+(skipped?' 하루 한도 때문에 '+skipped+'장은 넣지 않았어요.':''));
+ }catch(e){
+  console.warn('[routepang] 사진 저장 실패',e);
+  setPhotoStatus(e.message||'사진을 저장하지 못했어요.',true);
+ }finally{
+  const nextBtn=document.querySelector('#photoAddBtn');
+  if(nextBtn)nextBtn.disabled=false;
+ }
+}
+function openPhotoModal(photoId){
+ const photo=(tripPhotosByTripId.get(activeTrip&&activeTrip.id)||[]).find(p=>p.id===photoId);
+ if(!photo)return;
+ viewingPhotoId=photoId;
+ const day=daysData[photo.dayIndex];
+ document.querySelector('#photoModalTitle').textContent=(day?day.label:'여행')+' 사진';
+ document.querySelector('#photoModalSub').textContent=photo.createdAt?new Date(photo.createdAt).toLocaleString('ko-KR'):'';
+ document.querySelector('#photoViewerImg').src=photo.dataUrl;
+ document.querySelector('#photoDeleteBtn').hidden=!canEditTrip(activeTrip);
+ document.querySelector('#photoModal').classList.add('active');
+ rpHistPush('modal:photoModal');
+}
+function closePhotoModal(){
+ document.querySelector('#photoModal').classList.remove('active');
+ viewingPhotoId=null;
+ rpHistClose('modal:photoModal');
+}
+async function deleteCurrentPhoto(){
+ const trip=activeTrip;
+ if(!trip||!viewingPhotoId||!canEditTrip(trip))return;
+ const photoId=viewingPhotoId;
+ try{
+  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/photos/'+encodeURIComponent(photoId)+'?owner='+encodeURIComponent(getOwnerToken()),{
+   method:'DELETE',headers:tripAccessHeaders(trip)
+  });
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(payload.error||'사진을 삭제하지 못했어요.');
+  tripPhotosByTripId.set(trip.id,(tripPhotosByTripId.get(trip.id)||[]).filter(p=>p.id!==photoId));
+  closePhotoModal();
+  setPhotoStatus('사진을 삭제했어요.');
+ }catch(e){
+  console.warn('[routepang] 사진 삭제 실패',e);
+  setPhotoStatus(e.message||'사진을 삭제하지 못했어요.',true);
+ }
+}
+
 function renderRecommend(){
  const grid=document.querySelector('#popularCityGrid');if(!grid||grid.dataset.ready)return;
  const cities=[['오사카','일본','먹거리와 야경 중심'],['파리','유럽','대표 관광지와 카페'],['바르셀로나','유럽','가우디 건축 동선'],['방콕','동남아','시장과 사원, 맛집'],['다낭','동남아','해변과 근교 여행'],['로마','유럽','고대 유적과 광장'],['후쿠오카','일본','가볍게 떠나는 미식 여행'],['시드니','호주','항구와 해변 산책']];
@@ -3785,6 +4277,7 @@ function showScreen(name){
  }
  if(name==='home')renderTripList();
  if(name==='recommend')renderRecommend();
+ if(name==='community')loadCommunityTrips();
  if(name==='my')renderProfile();
  if(name==='create')resetCreateCities();
  document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));
@@ -3854,6 +4347,15 @@ function showScreen(name){
 </div></div>
 
 <div class="modal-backdrop" id="deleteTripModal" role="dialog" aria-modal="true" aria-labelledby="deleteTripTitle" onclick="if(event.target===this)closeDeleteTripModal()"><div class="modal confirm-modal"><h2 id="deleteTripTitle">이 여행을 삭제할까요?</h2><p><span class="confirm-trip-name" id="deleteTripName"></span> 여행과 저장한 장소가 삭제돼요.</p><div class="confirm-actions"><button class="confirm-cancel" id="deleteTripCancel" type="button" onclick="closeDeleteTripModal()">취소</button><button class="confirm-delete" type="button" onclick="confirmDeleteTrip()">삭제</button></div></div></div>
+<div class="modal-backdrop" id="shareModal" onclick="if(event.target===this)closeShareModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>여행 공유하기</h2><p>공유 코드를 받은 사람은 이 여행과 날짜별 사진을 볼 수 있어요. 편집을 허용하면 동선과 사진도 함께 고칠 수 있어요.</p></div><button class="icon" type="button" onclick="closeShareModal()">×</button></div>
+<div id="shareModalBody"></div>
+</div></div>
+
+<div class="modal-backdrop" id="photoModal" onclick="if(event.target===this)closePhotoModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="photoModalTitle">여행 사진</h2><p id="photoModalSub"></p></div><button class="icon" type="button" onclick="closePhotoModal()">×</button></div>
+<img class="photo-viewer-img" id="photoViewerImg" alt="여행 사진">
+<button class="soft create-submit" id="photoDeleteBtn" style="margin-top:14px" type="button" onclick="deleteCurrentPhoto()">이 사진 삭제</button>
+</div></div>
+
 </div>
 </body>
 </html>
