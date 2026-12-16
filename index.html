@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-89';
+window.__RP_BUILD='2026-12-15-90';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -216,8 +216,9 @@ window.addEventListener('load',function(){
   .city-option small{color:var(--muted)}
   .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form-field.wide{grid-column:1/-1}
   .form-field label{display:block;font-size:11.5px;color:var(--muted);font-weight:900;margin:0 0 6px}
-  .form-field input,.form-field select{width:100%;border:1px solid var(--line);border-radius:13px;padding:12px;background:#fbfcfe;outline:none}
-  .form-field input:focus,.form-field select:focus{border-color:var(--blue);background:#fff}
+  .form-field input,.form-field select,.form-field textarea{width:100%;border:1px solid var(--line);border-radius:13px;padding:12px;background:#fbfcfe;outline:none;font:inherit}
+  .form-field textarea{min-height:96px;resize:vertical;line-height:1.55}
+  .form-field input:focus,.form-field select:focus,.form-field textarea:focus{border-color:var(--blue);background:#fff}
   .trip-body h3{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   /* 도시 순서 드래그 (Pointer Events: 마우스+터치) */
   .drag-handle{width:30px;height:36px;border:0;background:transparent;color:#94a3b8;font-size:17px;font-weight:900;line-height:1;display:grid;place-items:center;flex-shrink:0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:9px;padding:0}
@@ -427,6 +428,16 @@ window.addEventListener('load',function(){
   button.place-time:active{opacity:.72}
   .stay-quick{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
   .stay-quick button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 11px;font-size:12px;font-weight:800;color:var(--ink);cursor:pointer}
+  .custom-place-add{width:100%;margin:0 0 12px;border:1px dashed #93c5fd;background:#eff6ff;color:var(--blue);border-radius:14px;padding:12px 14px;font-weight:900;cursor:pointer}
+  .custom-place-add[hidden]{display:none}
+  .custom-place-add:active{opacity:.72}
+  .place.custom-place{border-style:dashed;background:#fbfdff}
+  .place.custom-place .num{background:#7c3aed;box-shadow:0 4px 14px rgba(124,58,237,.24)}
+  .place.custom-place .place-main{cursor:default}
+  .tag.custom{background:#f5f3ff;color:#6d28d9}
+  .place-memo{margin-top:8px;padding:9px 10px;border-radius:11px;background:#fffbeb;border:1px solid #fde68a;color:#713f12;font-size:12.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+  .place-memo b{display:block;margin-bottom:2px;font-size:11px;color:#92400e}
+  .place-note-status{min-height:18px;margin-top:9px;color:#dc2626;font-size:12.5px;font-weight:800;line-height:1.45}
 
   /* 1차: 하단 탭 / 추천·다른 이의 여행·마이 / 반응형 */
   .tab-page{height:100%;overflow:auto;padding:58px 18px 104px;background:linear-gradient(180deg,#f8fbff,#fff)}
@@ -765,6 +776,7 @@ window.addEventListener('load',function(){
       <div class="sample-banner" id="sampleBanner" hidden><b>예시 여행이에요</b>동선만 둘러볼 수 있어요. 마음에 들면 복사해서 내 여행으로 만들어 수정해보세요.<button class="primary" type="button" onclick="copySampleTrip()">이 예시로 내 여행 만들기</button></div>
       <div class="search" id="placeSearch"><input id="searchInput" placeholder="장소, 역, 맛집, 카페 검색" autocomplete="off" autocapitalize="off" spellcheck="false" disabled><button class="primary" id="searchBtn" type="button">검색</button></div>
       <div class="cat-bar" id="categoryBar"><button class="cat-btn" type="button" onclick="searchCategory('맛집')">맛집</button><button class="cat-btn" type="button" onclick="searchCategory('카페')">카페</button><button class="cat-btn" type="button" onclick="searchCategory('약국')">약국</button><button class="cat-btn" type="button" onclick="searchCategory('병원')">병원</button><button class="cat-btn" type="button" onclick="searchCategory('편의점')">편의점</button><button class="cat-btn" type="button" onclick="searchCategory('마트')">마트</button></div>
+      <button class="custom-place-add" id="customPlaceAddBtn" type="button" onclick="openAddCustomPlaceModal()">＋ 자유 일정 추가 <span style="font-weight:700;opacity:.75">투어·예약 일정 등</span></button>
       <div class="planner-tools"><span class="save-status" aria-live="polite"></span><button class="lodging-chip empty" id="lodgingChip" type="button" onclick="openLodgingModal()">⌂ 숙소 설정</button><button class="planner-menu-btn" type="button" aria-label="더보기" aria-haspopup="menu" onclick="togglePlannerMenu(event)">···</button><div class="planner-menu" id="plannerMenu" role="menu" hidden><button type="button" role="menuitem" id="tripDatesMenuBtn" onclick="closePlannerMenu();openTripDatesModal()">여행 기간 수정</button><button type="button" role="menuitem" onclick="closePlannerMenu();openAddCityModal()">+ 도시 추가</button><button type="button" role="menuitem" id="travelHideToggleBtn" onclick="closePlannerMenu();toggleDayTravelHidden()">이동칸 숨기기</button><button type="button" role="menuitem" id="travelRefreshBtn" onclick="closePlannerMenu();refreshTravelTimes()">실시간으로 다시 계산</button><button type="button" role="menuitem" id="timeToggleBtn" onclick="closePlannerMenu();toggleTimeDisplay()">시간 표시 켜기</button></div></div><div class="city-bar" id="cityBar"></div><div class="days" id="days"></div>
       <div class="section-head"><h2 id="dayTitle">1일차 동선</h2><span id="routeMeta">4곳 · 약 5.2km</span></div>
       <div class="travel-tools" id="travelTools" hidden><span id="travelBasis">현지 오전 8시 출발 기준 예상</span></div>
@@ -841,7 +853,7 @@ function rpCloseLayer(layer){
  if(layer==='planner'){showScreen('home');return;}
  if(layer.startsWith('modal:')){
   const id=layer.slice(6);
-  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal};
+  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,placeNoteModal:closePlaceNoteModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal};
   const close=closers[id];
   if(close)close();
   else{const m=document.getElementById(id);if(m)m.classList.remove('active');rpHistClose(layer);}
@@ -2159,7 +2171,7 @@ function renderMap(options={}){
  if(options.focusPlace)mapOverview=false;
  if(mapOverview&&plannerVisible){renderOverviewMap(bottomPad0);return;}
  const places=daysData[current].places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
- places.forEach((p,i)=>addMapMarker(p,isLodgingMovePlace(p)?'⌂':i+1,p.name,isLodgingMovePlace(p)?'#0f766e':'#2563eb'));
+ daysData[current].places.forEach((p,i)=>{if(Number.isFinite(p.lat)&&Number.isFinite(p.lng))addMapMarker(p,isLodgingMovePlace(p)?'⌂':i+1,p.name,isLodgingMovePlace(p)?'#0f766e':'#2563eb');});
  const dayEndpoints=lodgingEndpointsForDay(activeTrip,current);
  const dayLodging=dayEndpoints.end;
  [dayEndpoints.start,dayEndpoints.end].filter((lodging,index,arr)=>lodgingHasCoords(lodging)&&arr.findIndex(item=>item&&item.id===lodging.id)===index)
@@ -3111,8 +3123,10 @@ function travelSegmentEligible(a,b){
  return straightDistanceKm(a,b)<=TRAVEL_MAX_DISTANCE_KM;
 }
 function placeTravelId(p){
- if(p.placeId)return 'id:'+p.placeId;
- return 'geo:'+Number(p.lat).toFixed(5)+','+Number(p.lng).toFixed(5);
+ if(p&&p.placeId)return 'id:'+p.placeId;
+ if(p&&p.id)return 'item:'+p.id;
+ if(hasCoords(p))return 'geo:'+Number(p.lat).toFixed(5)+','+Number(p.lng).toFixed(5);
+ return 'name:'+String((p&&p.name)||'');
 }
 function travelCacheKey(day,a,b,mode,basisKey){
  // 도보는 출발 시각과 무관하므로 계획/실시간 기준을 나눌 필요가 없다.
@@ -3587,6 +3601,103 @@ function saveStayModal(){
  place.stayMinutes=minutes;
  closeStayModal();
  render();
+}
+
+// ── 자유 일정 / 장소 메모 ───────────────────────────────
+// 투어 예약처럼 지도 장소가 없어도 제목만으로 일정에 넣을 수 있다.
+// 좌표가 없는 자유 일정은 지도 핀·이동시간 계산에서 자연스럽게 빠진다.
+function isCustomPlace(p){return !!(p&&(p.custom===true||p.type==='custom'));}
+let editingPlaceNoteIndex=null;
+let addingCustomPlace=false;
+function setPlaceNoteStatus(text){
+ const el=document.querySelector('#placeNoteStatus');
+ if(el)el.textContent=text||'';
+}
+function openAddCustomPlaceModal(){
+ if(isSampleReadOnly())return;
+ addingCustomPlace=true;
+ editingPlaceNoteIndex=null;
+ document.querySelector('#placeNoteTitle').textContent='자유 일정 추가';
+ document.querySelector('#placeNoteHint').textContent='투어·공연·예약 일정처럼 장소 검색 없이 제목만으로 넣을 수 있어요.';
+ document.querySelector('#placeNoteNameWrap').hidden=false;
+ document.querySelector('#placeNoteName').value='';
+ document.querySelector('#placeNoteMemo').value='';
+ document.querySelector('#placeNoteSaveBtn').textContent='일정에 추가하기';
+ setPlaceNoteStatus('');
+ document.querySelector('#placeNoteModal').classList.add('active');
+ rpHistPush('modal:placeNoteModal');
+ setTimeout(()=>document.querySelector('#placeNoteName')?.focus(),0);
+}
+function openPlaceMemoModal(i){
+ if(isSampleReadOnly())return;
+ const day=daysData[current];
+ const place=day&&day.places[i];
+ if(!place)return;
+ addingCustomPlace=false;
+ editingPlaceNoteIndex=i;
+ const custom=isCustomPlace(place);
+ document.querySelector('#placeNoteTitle').textContent=custom?'자유 일정 수정':'메모 '+(String(place.memo||'').trim()?'수정':'추가');
+ document.querySelector('#placeNoteHint').textContent=custom
+  ?'제목과 메모를 바꿀 수 있어요.'
+  :place.name+' 일정에 예약 정보나 기억할 내용을 적어둘 수 있어요.';
+ document.querySelector('#placeNoteNameWrap').hidden=!custom;
+ document.querySelector('#placeNoteName').value=custom?place.name:'';
+ document.querySelector('#placeNoteMemo').value=place.memo||'';
+ document.querySelector('#placeNoteSaveBtn').textContent='저장하기';
+ setPlaceNoteStatus('');
+ document.querySelector('#placeNoteModal').classList.add('active');
+ rpHistPush('modal:placeNoteModal');
+ setTimeout(()=>document.querySelector(custom?'#placeNoteName':'#placeNoteMemo')?.focus(),0);
+}
+function closePlaceNoteModal(){
+ addingCustomPlace=false;
+ editingPlaceNoteIndex=null;
+ const modal=document.querySelector('#placeNoteModal');
+ if(modal)modal.classList.remove('active');
+ rpHistClose('modal:placeNoteModal');
+}
+function savePlaceNoteModal(event){
+ if(event)event.preventDefault();
+ if(isSampleReadOnly()){closePlaceNoteModal();return;}
+ const day=daysData[current];
+ if(!day)return;
+ const memo=document.querySelector('#placeNoteMemo').value.trim().slice(0,500);
+ if(addingCustomPlace){
+  const name=document.querySelector('#placeNoteName').value.trim().slice(0,80);
+  if(!name){
+   setPlaceNoteStatus('일정 제목을 입력해주세요.');
+   document.querySelector('#placeNoteName')?.focus();
+   return;
+  }
+  day.places.push({
+   id:'custom-'+(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(16).slice(2)),
+   custom:true,
+   type:'custom',
+   name,
+   meta:'직접 추가한 일정',
+   tag:'자유 일정',
+   cls:'custom',
+   memo,
+   cityName:dayCity(activeTrip,current).name,
+   stayMinutes:60
+  });
+ }else{
+  const place=editingPlaceNoteIndex!==null?day.places[editingPlaceNoteIndex]:null;
+  if(!place){closePlaceNoteModal();return;}
+  if(isCustomPlace(place)){
+   const name=document.querySelector('#placeNoteName').value.trim().slice(0,80);
+   if(!name){
+    setPlaceNoteStatus('일정 제목을 입력해주세요.');
+    document.querySelector('#placeNoteName')?.focus();
+    return;
+   }
+   place.name=name;
+  }
+  if(memo)place.memo=memo;
+  else delete place.memo;
+ }
+ closePlaceNoteModal();
+ render();renderTripList();
 }
 
 // ── 숙소 설정 / 정보 탭 ───────────────────────────────────
@@ -4333,14 +4444,24 @@ async function saveLodgingInfo(lodgingId=''){
 function render(options={}){
  const sb=document.querySelector('#sampleBanner');if(sb)sb.hidden=!(activeTrip&&activeTrip.sample);
  const datesBtn=document.querySelector('#tripDatesMenuBtn');if(datesBtn)datesBtn.hidden=isSampleReadOnly();
+ const customAddBtn=document.querySelector('#customPlaceAddBtn');if(customAddBtn)customAddBtn.hidden=isSampleReadOnly();
  closePlaceMenus(); // 타임라인을 다시 그리면 열린 장소 메뉴 DOM이 사라지므로 히스토리 항목부터 소비
  ensureTripCities(activeTrip);
  renderDays(); const d=daysData[current];const city=dayCity(activeTrip,current);syncTimeUi(d);const timeRanges=timeDisplayOn()?placeTimeRanges(d):[];
  updatePlannerHeader();
  document.querySelector('#dayTitle').textContent=d.label+' · '+city.name+' 동선';
  document.querySelector('#routeMeta').textContent=d.places.length?d.places.length+'곳 · 지도에서 확인 중':'아직 장소가 없어요';
- const placeCardHtml=(p,i)=>`<article class="place"><div class="num">${i+1}</div><a class="place-main" href="${esc(googlePlaceUrl(p))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기"><h3>${esc(p.name)}</h3>${timeDisplayOn()?(isSampleReadOnly()?`<div class="place-time" data-place-time="${i}">${esc(placeTimeText(timeRanges[i]))}</div>`:`<button type="button" class="place-time" data-place-time="${i}" title="체류시간 수정" aria-label="${esc(p.name)} 체류시간 수정" onclick="event.preventDefault();event.stopPropagation();openStayModal(${i})">${esc(placeTimeText(timeRanges[i]))} ✎</button>`):''}<div class="meta">${esc(p.meta)}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}<span class="tag ${p.cls}">${esc(p.tag)}</span></a>${isSampleReadOnly()?'':`<div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button></div><div class="place-menu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},-1)">위로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},1)">아래로 이동</button>${timeDisplayOn()?`<button type="button" role="menuitem" onclick="closePlaceMenus();openStayModal(${i})">체류시간 수정</button>`:''}<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();removePlace(${i})">삭제</button></div>`}</article>`;
- const placesHtml=d.places.length?d.places.map((p,i)=>`<div class="place-drag-wrap" data-drag-item>${placeCardHtml(p,i)}${i<d.places.length-1?travelLineHtml(d,p,d.places[i+1],i):''}</div>`).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색해서 추가해보세요.<br>추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
+ const placeCardHtml=(p,i)=>{
+  const custom=isCustomPlace(p);
+  const memo=String(p.memo||'').trim();
+  const mainInner=`<h3>${esc(p.name)}</h3>${timeDisplayOn()?(isSampleReadOnly()?`<div class="place-time" data-place-time="${i}">${esc(placeTimeText(timeRanges[i]))}</div>`:`<button type="button" class="place-time" data-place-time="${i}" title="체류시간 수정" aria-label="${esc(p.name)} 체류시간 수정" onclick="event.preventDefault();event.stopPropagation();openStayModal(${i})">${esc(placeTimeText(timeRanges[i]))} ✎</button>`):''}<div class="meta">${esc(p.meta||'')}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}${memo?`<div class="place-memo"><b>메모</b>${esc(memo)}</div>`:''}<span class="tag ${esc(p.cls||'')}">${esc(p.tag||'')}</span>`;
+  const main=custom
+   ?`<div class="place-main">${mainInner}</div>`
+   :`<a class="place-main" href="${esc(googlePlaceUrl(p))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기">${mainInner}</a>`;
+  const actions=isSampleReadOnly()?'':`<div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button></div><div class="place-menu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},-1)">위로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},1)">아래로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();openPlaceMemoModal(${i})">${custom?'제목·메모 수정':(memo?'메모 수정':'메모 추가')}</button>${timeDisplayOn()?`<button type="button" role="menuitem" onclick="closePlaceMenus();openStayModal(${i})">체류시간 수정</button>`:''}<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();removePlace(${i})">삭제</button></div>`;
+  return `<article class="place${custom?' custom-place':''}"><div class="num">${i+1}</div>${main}${actions}</article>`;
+ };
+ const placesHtml=d.places.length?d.places.map((p,i)=>`<div class="place-drag-wrap" data-drag-item>${placeCardHtml(p,i)}${i<d.places.length-1?travelLineHtml(d,p,d.places[i+1],i):''}</div>`).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색하거나, 자유 일정으로 투어·예약 일정을 추가해보세요.<br>장소를 추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
  const lodgingStartPair=travelPairAt(-1,d),lodgingEndPair=travelPairAt(d.places.length-1,d);
  const lodgingStartHtml=lodgingStartPair?travelLineHtml(d,lodgingStartPair.a,lodgingStartPair.b,-1,lodgingStartPair.label):'';
  const lodgingEndHtml=lodgingEndPair?travelLineHtml(d,lodgingEndPair.a,lodgingEndPair.b,d.places.length-1,lodgingEndPair.label):'';
@@ -7458,6 +7579,15 @@ initAuthAndTrips();
 <div class="form-field"><label>체류시간 (분)</label><input id="stayMinutes" type="number" min="5" max="1440" step="5" inputmode="numeric" placeholder="예: 90"></div>
 <div class="stay-quick"><button type="button" onclick="setStayQuick(30)">30분</button><button type="button" onclick="setStayQuick(45)">45분</button><button type="button" onclick="setStayQuick(60)">1시간</button><button type="button" onclick="setStayQuick(90)">1시간 30분</button><button type="button" onclick="setStayQuick(120)">2시간</button><button type="button" onclick="setStayQuick(180)">3시간</button></div>
 <button class="primary create-submit" style="margin-top:18px" type="button" onclick="saveStayModal()">저장하기</button>
+</div></div>
+
+<div class="modal-backdrop" id="placeNoteModal" role="dialog" aria-modal="true" aria-labelledby="placeNoteTitle" onclick="if(event.target===this)closePlaceNoteModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="placeNoteTitle">자유 일정 추가</h2><p id="placeNoteHint">투어·공연·예약 일정처럼 장소 검색 없이 제목만으로 넣을 수 있어요.</p></div><button class="icon" type="button" aria-label="닫기" onclick="closePlaceNoteModal()">×</button></div>
+<form onsubmit="savePlaceNoteModal(event)">
+<div class="form-field" id="placeNoteNameWrap"><label for="placeNoteName">일정 제목</label><input id="placeNoteName" maxlength="80" placeholder="예: 근교 투어, 공항 픽업, 공연 관람" autocomplete="off"></div>
+<div class="form-field" style="margin-top:12px"><label for="placeNoteMemo">메모 (선택)</label><textarea id="placeNoteMemo" maxlength="500" placeholder="예: 오전 8시 호텔 앞 집합, 예약번호와 준비물"></textarea></div>
+<div class="place-note-status" id="placeNoteStatus" aria-live="polite"></div>
+<button class="primary create-submit" id="placeNoteSaveBtn" style="margin-top:8px" type="submit">일정에 추가하기</button>
+</form>
 </div></div>
 
 <div class="modal-backdrop" id="deleteTripModal" role="dialog" aria-modal="true" aria-labelledby="deleteTripTitle" onclick="if(event.target===this)closeDeleteTripModal()"><div class="modal confirm-modal"><h2 id="deleteTripTitle">이 여행을 삭제할까요?</h2><p><span class="confirm-trip-name" id="deleteTripName"></span> 여행과 저장한 장소가 삭제돼요.</p><div class="confirm-actions"><button class="confirm-cancel" id="deleteTripCancel" type="button" onclick="closeDeleteTripModal()">취소</button><button class="confirm-delete" type="button" onclick="confirmDeleteTrip()">삭제</button></div></div></div>
