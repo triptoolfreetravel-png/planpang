@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-81';
+window.__RP_BUILD='2026-12-15-82';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -5635,6 +5635,25 @@ async function runAiFillDay(){
   const mustExcludedFinal=mustItems.filter(item=>!mustReflected.includes(item)
    &&(isOtherCityMustItem(item,city)||excludedPool.some(v=>normPlaceText(v)===normPlaceText(item)||mustItemRepresented(item,[{name:v}],city))));
   const mustMissedFinal=mustItems.filter(item=>!mustReflected.includes(item)&&!mustExcludedFinal.includes(item));
+  if(added<=0){
+   // 검증 탈락·중복·하루 상한으로 한 곳도 못 넣었으면 성공이 아니다.
+   // 이번 실행에서 들어갔다 빠진 장소가 남지 않게 되돌리고, 무료 체험도
+   // 차감하지 않은 채 다시 시도할 수 있게 실패로 안내한다.
+   const addedSet=new Set(addedThisRun.map(a=>a.place));
+   day.places=day.places.filter(p=>!addedSet.has(p));
+   const fullDay=day.places.length>=7;
+   throw new Error(fullDay
+    ?'이 날짜 일정이 이미 가득 차서 AI 장소를 넣지 못했어요. 장소를 비우고 다시 시도해주세요.'
+    :'AI가 고른 장소를 일정에 넣지 못했어요. 다시 시도해주세요.');
+  }
+  if(payload.requiresConfirm){
+   try{
+    await fetch(API_BASE+'/api/ai/fill-day/confirm',{
+     method:'POST',headers:authHeaders({'Content-Type':'application/json'}),
+     body:JSON.stringify({tripId:trip.id})
+    });
+   }catch(e){console.warn('[routepang] AI 사용 기록 실패',e);}
+  }
   markAiFreeUsed();
   mapOverview=false;mapFitPending=true;
   render();renderTripList(); // render가 자동 저장 흐름을 탄다
