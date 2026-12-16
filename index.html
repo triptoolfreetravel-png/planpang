@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-73';
+window.__RP_BUILD='2026-12-15-74';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -209,7 +209,7 @@ window.addEventListener('load',function(){
   .city-option.active{border-color:var(--blue);background:var(--blue-soft);color:var(--blue)}
   .city-option span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .city-option small{color:var(--muted)}
-  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form-field.wide{grid-column:1/-1}
   .form-field label{display:block;font-size:11.5px;color:var(--muted);font-weight:900;margin:0 0 6px}
   .form-field input,.form-field select{width:100%;border:1px solid var(--line);border-radius:13px;padding:12px;background:#fbfcfe;outline:none}
   .form-field input:focus,.form-field select:focus{border-color:var(--blue);background:#fff}
@@ -1451,6 +1451,93 @@ function normalizeFlights(value){
  return flights;
 }
 function lodgingHasCoords(lodging){return !!(lodging&&Number.isFinite(lodging.lat)&&Number.isFinite(lodging.lng));}
+function placeCoords(place){
+ const loc=place&&place.location;
+ if(!loc)return null;
+ const lat=typeof loc.lat==='function'?loc.lat():Number(loc.lat);
+ const lng=typeof loc.lng==='function'?loc.lng():Number(loc.lng);
+ return Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180?{lat,lng}:null;
+}
+function lodgingCandidateFromPlace(place,fallbackName='선택한 숙소'){
+ const coords=placeCoords(place);
+ if(!coords)return null;
+ return {
+  name:place.displayName||fallbackName,
+  address:place.formattedAddress||'',
+  placeId:place.id||'',
+  lat:coords.lat,lng:coords.lng
+ };
+}
+async function fetchExactLodgingCandidate(candidate){
+ if(!candidate)return null;
+ // 선택 당시 좌표(특히 지도 클릭 좌표)를 믿지 않고, placeId의 구글 장소 좌표를
+ // 저장 직전에 다시 받아 그 값만 쓴다. 주소 검색 결과도 같은 경로를 탄다.
+ if(candidate.placeId&&mapsReady&&window.google&&google.maps){
+  const {Place}=await google.maps.importLibrary('places');
+  const place=new Place({id:candidate.placeId});
+  await place.fetchFields({fields:['displayName','formattedAddress','location','id']});
+  const exact=lodgingCandidateFromPlace(place,candidate.name||'선택한 숙소');
+  if(!exact)throw new Error('exact lodging location missing');
+  return {...candidate,...exact,name:candidate.name||exact.name,address:exact.address||candidate.address||''};
+ }
+ const lat=Number(candidate.lat),lng=Number(candidate.lng);
+ if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat<-90||lat>90||lng<-180||lng>180)return null;
+ return {...candidate,lat,lng};
+}
+async function resolveLodgingAddress(address,city){
+ const query=String(address||'').trim();
+ if(!query||!mapsReady||!window.google||!google.maps)return null;
+ const center=cityCenterOf(city||dayCity(activeTrip,current));
+ const {Place}=await google.maps.importLibrary('places');
+ const {places}=await Place.searchByText({
+  textQuery:query,
+  fields:['displayName','formattedAddress','location','id'],
+  locationBias:{center:{lat:center.lat,lng:center.lng},radius:50000},
+  language:'ko',
+  maxResultCount:5
+ });
+ // 주소 정확도는 구글 관련도 순서를 믿고, 도시에서 터무니없이 먼 결과만 거른다.
+ const candidates=(places||[]).map(place=>lodgingCandidateFromPlace(place,query)).filter(Boolean)
+  .map(candidate=>({...candidate,_dist:haversineMeters(center,candidate)}));
+ const best=candidates.find(candidate=>candidate._dist<=150000);
+ if(!best)return null;
+ const {_dist,...candidate}=best;
+ return fetchExactLodgingCandidate(candidate);
+}
+const lodgingCoordsChecked=new Set();
+let lodgingCoordsRepairing=false;
+async function repairLodgingCoords(){
+ if(lodgingCoordsRepairing||!mapsReady||!activeTrip||isSampleReadOnly()||infoFormDirty)return;
+ const trip=activeTrip;
+ const targets=tripLodgings(trip).filter(lodging=>lodging.placeId
+  &&!lodgingCoordsChecked.has(trip.id+':'+lodging.id+':'+lodging.placeId+':'+lodging.lat+','+lodging.lng));
+ if(!targets.length)return;
+ lodgingCoordsRepairing=true;
+ try{
+  let changed=false;
+  const lodgings=tripLodgings(trip);
+  for(const target of targets){
+   lodgingCoordsChecked.add(trip.id+':'+target.id+':'+target.placeId+':'+target.lat+','+target.lng);
+   try{
+    const exact=await fetchExactLodgingCandidate(target);
+    if(!exact)continue;
+    const index=lodgings.findIndex(lodging=>lodging.id===target.id);
+    if(index<0)continue;
+    const before=lodgings[index];
+    if(!lodgingHasCoords(before)||haversineMeters(before,exact)>30){
+     lodgings[index]=normalizeLodging({...before,...exact,id:before.id,name:before.name||exact.name});
+     changed=true;
+    }
+   }catch(e){console.warn('[routepang] 숙소 좌표 보정 실패',e);}
+  }
+  if(changed&&activeTrip===trip){
+   setTripLodgings(trip,lodgings);
+   mapOverview=false;mapFitPending=true;
+   render();renderTripList();
+   syncInfoBudget('숙소 위치를 구글 장소 좌표로 다시 맞췄어요.');
+  }
+ }finally{lodgingCoordsRepairing=false;}
+}
 function sameCityName(a,b){
  const norm=v=>String(v||'').trim().toLowerCase().replace(/\s+/g,'');
  return !!norm(a)&&norm(a)===norm(b);
@@ -2121,8 +2208,9 @@ function closeSearchResults(){
  rpHistClose('search');
 }
 function normalizeSearchPlace(place,center){
- if(!place||!place.location)return null;
- const lat=place.location.lat(),lng=place.location.lng();
+ const coords=placeCoords(place);
+ if(!coords)return null;
+ const {lat,lng}=coords;
  return{
   name:place.displayName||'이름 없는 장소',
   address:place.formattedAddress||'',
@@ -2413,9 +2501,10 @@ function attachCustomAutocomplete(opts){
    const request={
     input:query,
     language:'ko',
-    region:'KR',
     sessionToken:ctrl.sessionToken
    };
+   // 숙소는 해외 주소가 많아 한국 지역으로 기울이지 않는다.
+   if(opts.region!==null)request.region=opts.region||'KR';
    if(opts.includedPrimaryTypes&&opts.includedPrimaryTypes.length)request.includedPrimaryTypes=opts.includedPrimaryTypes;
    const bias=typeof opts.locationBias==='function'?opts.locationBias():opts.locationBias;
    if(bias){request.locationBias=bias;request.origin=bias.center;}
@@ -3337,7 +3426,7 @@ function renderLodgingModal(){
  }
  if(candidate){
   candidate.innerHTML=pendingLodgingCandidate
-   ?'<div class="lodging-candidate"><b>'+esc(pendingLodgingCandidate.name)+'</b><span>'+esc(pendingLodgingCandidate.address||'주소 정보 없음')+'</span><button class="primary create-submit" style="margin-top:11px" type="button" onclick="confirmLodgingCandidate()">이 숙소로 설정</button></div>'
+   ?'<div class="lodging-candidate"><b>⌂ '+esc(pendingLodgingCandidate.name)+'</b><span>'+esc(pendingLodgingCandidate.address||'주소 정보 없음')+'<br>지도 핀은 이 주소의 구글 장소 위치에 찍혀요.</span><button class="primary create-submit" style="margin-top:11px" type="button" onclick="confirmLodgingCandidate()">이 숙소로 설정</button></div>'
    :'';
  }
  if(deleteBtn)deleteBtn.hidden=!lodging;
@@ -3364,10 +3453,18 @@ function closeLodgingModal(){
  if(autocompleteControllers.lodging)autocompleteControllers.lodging.hideDropdown();
  rpHistClose('modal:lodgingModal');
 }
-function selectLodgingCandidate(i){
+async function selectLodgingCandidate(i){
  const it=lodgingSearchResults[i];if(!it)return;
- pendingLodgingCandidate={name:it.name,address:it.address||'',placeId:it.placeId||'',lat:it.lat,lng:it.lng};
- renderLodgingModal();setLodgingStatus('선택한 숙소가 맞으면 아래 버튼으로 설정해주세요.');
+ setLodgingStatus('선택한 숙소의 정확한 위치를 확인 중이에요…');
+ try{
+  pendingLodgingCandidate=await fetchExactLodgingCandidate({name:it.name,address:it.address||'',placeId:it.placeId||'',lat:it.lat,lng:it.lng});
+  if(!pendingLodgingCandidate)throw new Error('no coords');
+  renderLodgingModal();setLodgingStatus('주소와 위치가 맞으면 아래 버튼으로 설정해주세요.');
+ }catch(e){
+  console.warn('[routepang] 숙소 정확한 좌표 조회 실패',e);
+  pendingLodgingCandidate=null;renderLodgingModal();
+  setLodgingStatus('정확한 위치를 확인하지 못했어요. 다시 선택해주세요.',true);
+ }
 }
 async function runLodgingSearch(){
  if(isSampleReadOnly())return;
@@ -3384,11 +3481,12 @@ async function runLodgingSearch(){
  setLodgingStatus('숙소를 찾는 중이에요…');
  try{
   const {Place}=await google.maps.importLibrary('places');
-  const textQuery=query.includes(city.name)?query:query+' '+city.name;
+  const addressLike=/\d/.test(query)||/(street|road|avenue|drive|lane|place|st\.?|rd\.?|ave\.?|길|로|번지)/i.test(query);
+  const textQuery=addressLike||query.includes(city.name)?query:query+' '+city.name;
   const {places}=await Place.searchByText({
    textQuery,
    fields:SEARCH_LIST_FIELDS,
-   locationBias:{center:{lat:center.lat,lng:center.lng},radius:30000},
+   locationBias:{center:{lat:center.lat,lng:center.lng},radius:50000},
    language:'ko',
    maxResultCount:8
   });
@@ -3407,6 +3505,7 @@ function attachLodgingAutocomplete(){
  if(input&&mapsReady)input.disabled=false;
  const ctrl=attachCustomAutocomplete({
   key:'lodging',
+  region:null,
   inputSelector:'#lodgingSearchInput',
   wrapSelector:'#lodgingSearchWrap',
   locationBias:()=>{
@@ -3417,22 +3516,24 @@ function attachLodgingAutocomplete(){
   onSelect:async(placePrediction)=>{
    const place=placePrediction.toPlace();
    await place.fetchFields({fields:['displayName','formattedAddress','location','id','rating','userRatingCount','utcOffsetMinutes']});
-   if(!place.location){setLodgingStatus('좌표가 없는 장소라 숙소로 설정할 수 없어요.',true);return;}
-   pendingLodgingCandidate={
-    name:place.displayName||'선택한 숙소',
-    address:place.formattedAddress||'',
-    placeId:place.id||'',
-    lat:place.location.lat(),lng:place.location.lng()
-   };
+   pendingLodgingCandidate=lodgingCandidateFromPlace(place);
+   if(!pendingLodgingCandidate){setLodgingStatus('좌표가 없는 장소라 숙소로 설정할 수 없어요.',true);return;}
    lodgingSearchResults=[];
    renderLodgingModal();
-   setLodgingStatus('선택한 숙소가 맞으면 아래 버튼으로 설정해주세요.');
+   setLodgingStatus('주소와 위치가 맞으면 아래 버튼으로 설정해주세요.');
   }
  });
  if(ctrl)ctrl.refresh();
 }
-function setTripLodging(candidate){
+async function setTripLodging(candidate){
  if(isSampleReadOnly()||!candidate)return;
+ try{
+  candidate=await fetchExactLodgingCandidate(candidate);
+ }catch(e){
+  console.warn('[routepang] 숙소 저장 전 좌표 확인 실패',e);
+  candidate=null;
+ }
+ if(!candidate){setLodgingStatus('정확한 숙소 위치를 확인하지 못해 저장하지 않았어요. 다시 선택해주세요.',true);return;}
  if(infoFormDirty){
   const collected=collectInfoForms();
   if(collected.error){setInfoStatus(collected.error,true);return;}
@@ -3460,7 +3561,7 @@ function setTripLodging(candidate){
  editingLodgingIds.delete(saved.id);justSavedInfoCard='lodging:'+saved.id;
  closePoiCard();closeSearchResults();closeLodgingModal();
  mapOverview=false;mapFitPending=true;
- render(lodgingHasCoords(saved)?{focusPlace:saved}:{});renderTripList();
+ render(lodgingHasCoords(saved)?{focusPlace:saved,firstPlace:true}:{});renderTripList();
  syncInfoBudget('숙소 위치를 저장했어요.');
 }
 function confirmLodgingCandidate(){setTripLodging(pendingLodgingCandidate);}
@@ -3592,6 +3693,7 @@ function lodgingEntryFields(lodging,index){
   +'</span></div></div>'
   +'<div class="form-grid">'
   +infoField('숙소 이름',prefix+'Name',lodging.name,'text','예: 호텔 이름')
+  +infoField('숙소 주소',prefix+'Address',lodging.address,'text','에어비앤비는 주소만 넣어도 돼요').replace('class="form-field"','class="form-field wide"')
   +infoField('금액 ('+infoBudgetCurrency()+')',prefix+'Amount',lodging.amount||'','number','예산에 자동 반영','min="0" step="any" inputmode="decimal"')
   +infoField('체크인 날짜',prefix+'CheckInDate',lodging.checkInDate,'date')
   +infoField('체크인 시간',prefix+'CheckInTime',lodging.checkInTime,'time')
@@ -3818,9 +3920,14 @@ function collectLodgingForm(options={}){
   };
   const amountResult=readInfoAmount('lodging'+index+'Amount');
   if(amountResult.error)return amountResult;
+  const enteredAddress=value('Address');
+  const addressChanged=enteredAddress!==(prev.address||'');
   const lodging=normalizeLodging({
    ...prev,id,
    name:value('Name'),
+   address:enteredAddress,
+   // 주소를 직접 바꾸면 예전 좌표·placeId를 버린다. 저장할 때 새 주소 좌표로 다시 찾는다.
+   ...(addressChanged?{placeId:'',lat:null,lng:null}:{}),
    cityName:prev.cityName||dayCity(activeTrip,current).name,
    checkInDate:value('CheckInDate'),checkInTime:value('CheckInTime'),
    checkOutDate:value('CheckOutDate'),checkOutTime:value('CheckOutTime'),
@@ -3880,10 +3987,23 @@ function deleteLodgingEntry(lodgingId){
  render();renderTripList();
  syncInfoBudget('숙소를 지웠어요. 예산 금액도 함께 정리했어요.');
 }
-function saveLodgingInfo(lodgingId=''){
+async function saveLodgingInfo(lodgingId=''){
  if(!canViewTripInfo(activeTrip))return;
  const collected=collectInfoForms();
  if(collected.error){setInfoStatus(collected.error,true);return;}
+ // 에어비앤비처럼 주소만 넣은 숙소는 저장할 때 주소 좌표를 찾아 핀을 찍는다.
+ for(let i=0;i<collected.lodgings.length;i++){
+  const lodging=collected.lodgings[i];
+  if(lodgingId&&lodging.id!==lodgingId)continue;
+  if(lodging.address&&!lodgingHasCoords(lodging)){
+   setInfoStatus('숙소 주소의 정확한 위치를 찾는 중이에요…');
+   try{
+    const city=(activeTrip.cities||[]).find(c=>sameCityName(c.name,lodging.cityName))||dayCity(activeTrip,current);
+    const exact=await resolveLodgingAddress(lodging.address,city);
+    if(exact)collected.lodgings[i]=normalizeLodging({...lodging,...exact,id:lodging.id,name:lodging.name||exact.name});
+   }catch(e){console.warn('[routepang] 숙소 주소 좌표 조회 실패',e);}
+  }
+ }
  if(lodgingId&&!collected.lodgings.some(lodging=>lodging.id===lodgingId)){
   setInfoStatus('숙소 내용을 먼저 입력해주세요.',true);return;
  }
@@ -3912,7 +4032,7 @@ function render(options={}){
  renderLodgingChip();
  scheduleTravelTimes();
  const pins=document.querySelector('#mapPins');
- if(mapsReady&&gmap){renderMap(options);}
+ if(mapsReady&&gmap){renderMap(options);repairLodgingCoords();}
  else if(pins&&(d.places.length||lodgingHasCoords(lodgingForDay(activeTrip,current)))){pins.style.display='';const fallbackLodging=lodgingForDay(activeTrip,current);const fallbackPoints=[...d.places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)),...(lodgingHasCoords(fallbackLodging)?[fallbackLodging]:[])];const lats=fallbackPoints.map(p=>p.lat),lngs=fallbackPoints.map(p=>p.lng);const la0=Math.min(...lats),la1=Math.max(...lats),ln0=Math.min(...lngs),ln1=Math.max(...lngs);const pinPos=p=>({x:ln1>ln0?12+76*(p.lng-ln0)/(ln1-ln0):50,y:la1>la0?82-64*(p.lat-la0)/(la1-la0):50});pins.innerHTML=d.places.map((p,i)=>{const pos=pinPos(p);return `<div class="map-pin" style="left:${pos.x}%;top:${pos.y}%">${i+1}</div>`}).join('')+(lodgingHasCoords(fallbackLodging)?(()=>{const pos=pinPos(fallbackLodging);return `<div class="map-pin lodging" style="left:${pos.x}%;top:${pos.y}%">⌂</div>`;})():'')}
  else if(pins){pins.innerHTML='';}
  applyPlannerTab();
