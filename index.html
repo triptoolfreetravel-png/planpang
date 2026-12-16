@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-76';
+window.__RP_BUILD='2026-12-15-77';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -2039,7 +2039,7 @@ function renderOverviewMap(bottomPad){
  dayPoints.forEach((places,di)=>{
   places.forEach(p=>{addMapMarker(p,di+1,(di+1)+'일차 · '+p.name);bounds.extend({lat:p.lat,lng:p.lng});hasPoint=true;});
   const overviewDayLodging=lodgingForDay(activeTrip,di);
-  const routePath=lodgingHasCoords(overviewDayLodging)&&places.length?[overviewDayLodging,...places]:places;
+  const routePath=lodgingHasCoords(overviewDayLodging)&&places.length?[overviewDayLodging,...places,overviewDayLodging]:places;
   dashedLine(routePath,'#2563eb',4);
  });
  // 장소가 없는 도시는 도시 중심점으로 표시
@@ -2089,7 +2089,7 @@ function renderMap(options={}){
  if(focusLodging&&(!dayLodging||focusLodging.id!==dayLodging.id)){
   addMapMarker({...focusLodging,name:focusLodging.name||'숙소',meta:'숙소 기준점 · 일정 장소가 아니에요'},'⌂','숙소 · '+(focusLodging.name||'숙소 위치'),'#0f766e',19,null,960);
  }
- const routePath=lodgingHasCoords(dayLodging)&&places.length?[dayLodging,...places]:places;
+ const routePath=lodgingHasCoords(dayLodging)&&places.length?[dayLodging,...places,dayLodging]:places;
  if(routePath.length>1)gpolyline=dashedLine(routePath,'#2563eb',4);
  if(options.focusPlace){
   if(options.firstPlace){
