@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-90';
+window.__RP_BUILD='2026-12-15-91';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -633,6 +633,10 @@ window.addEventListener('load',function(){
   .explore-place button,.card-actions button{border:0;border-radius:999px;background:var(--blue-soft);color:var(--blue);padding:9px 12px;font:inherit;font-size:12.5px;font-weight:900;cursor:pointer;flex:0 0 auto}
   .card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
   .card-actions .primary-action{background:var(--blue);color:#fff}
+  .affiliate-hotel-link{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#eef4ff;color:var(--blue);padding:9px 12px;font-size:12.5px;font-weight:900;text-decoration:none;flex:0 0 auto}
+  .affiliate-hotel-link.info{width:100%;padding:13px 14px;border-radius:14px;font-size:14px;box-sizing:border-box}
+  .affiliate-note{display:block;color:var(--muted);font-size:10.5px;line-height:1.45;margin-top:5px}
+  .card-actions .affiliate-note{flex-basis:100%}
   .community-trip{cursor:default}
   .community-author{color:var(--blue);font-size:12.5px;font-weight:900}
   .comment-list{display:grid;gap:10px;margin:14px 0;max-height:46dvh;overflow:auto}
@@ -1198,6 +1202,36 @@ const API_BASE='https://planpang-server-production-9341132d.up.railway.app';
 let gmap=null,gmarkers=[],gsearchMarkers=[],gpolyline=null,gpolylines=[],ginfo=null,mapsReady=false;
 const autocompleteControllers={};
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const TRIP_AFFILIATE_PARAMS='Allianceid=11739631&SID=338514436&trip_sub3=D22255158';
+const TRIP_HOTEL_CITY_IDS={'오사카':219,'파리':192,'바르셀로나':40795,'방콕':359,'로마':343,'후쿠오카':248,'시드니':501};
+function tripHotelUrl(cityName,checkIn,checkOut){
+ const cityId=TRIP_HOTEL_CITY_IDS[String(cityName||'').trim()];
+ if(!cityId)return 'https://kr.trip.com/hotels?'+TRIP_AFFILIATE_PARAMS;
+ let url='https://kr.trip.com/hotels/list?city='+cityId+'&'+TRIP_AFFILIATE_PARAMS;
+ if(/^\d{4}-\d{2}-\d{2}$/.test(checkIn||'')&&/^\d{4}-\d{2}-\d{2}$/.test(checkOut||'')&&checkOut>checkIn)url+='&checkin='+checkIn+'&checkout='+checkOut;
+ return url;
+}
+function affiliateHotelButton(cityName,label,checkIn,checkOut,extraClass=''){
+ return '<a class="affiliate-hotel-link'+(extraClass?' '+extraClass:'')+'" href="'+esc(tripHotelUrl(cityName,checkIn,checkOut))+'" target="_blank" rel="noopener sponsored">'+esc(label)+'</a>'
+  +'<span class="affiliate-note">트립닷컴 제휴 링크예요. 예약 시 트립툴이 수수료를 받을 수 있어요.</span>';
+}
+function infoAffiliateHotelButtons(){
+ const seen=new Map();
+ (activeTrip.days||[]).forEach(day=>{
+  const city=(activeTrip.cities||[])[day.cityIndex]||(activeTrip.cities||[])[0];
+  if(!city||!city.name)return;
+  const dates=(activeTrip.days||[]).filter(d=>d.cityIndex===day.cityIndex&&/^\d{4}-\d{2}-\d{2}$/.test(d.dateISO||'')).map(d=>d.dateISO).sort();
+  if(seen.has(city.name))return;
+  let checkOut='';
+  if(dates.length){
+   const next=new Date(dates[dates.length-1]+'T00:00:00');next.setDate(next.getDate()+1);
+   checkOut=next.getFullYear()+'-'+String(next.getMonth()+1).padStart(2,'0')+'-'+String(next.getDate()).padStart(2,'0');
+  }
+  seen.set(city.name,affiliateHotelButton(city.name,city.name+' 숙소 보기',dates[0]||activeTrip.start,checkOut||activeTrip.end,'info'));
+ });
+ if(!seen.size)seen.set('',affiliateHotelButton(activeTrip.city,'이 도시 숙소 보기',activeTrip.start,activeTrip.end,'info'));
+ return [...seen.values()].join('');
+}
 
 // ── 내 여행 저장 (익명 기기 식별자 + 로컬 백업) ─────────
 // 로그인 전에는 이 브라우저의 익명 토큰으로 서버에 저장한다.
@@ -4150,7 +4184,7 @@ function renderInfoSection(){
   +'<div class="info-card"><h2>숙소</h2><p class="info-note">필요한 숙소만 직접 추가해주세요. 숙소를 옮긴다면 여러 곳을 추가하고 체크인·체크아웃 날짜 범위를 정해주세요. 이름이나 주소를 입력하면 구글지도 검색 결과가 바로 뜨고, 고르면 지도에 핀이 찍혀요. 그 날짜 AI 동선은 해당 숙소 기준으로 짜요. 금액은 예산 사전 지출에 자동으로 반영돼요.</p>'
   +(lodgings.length
    ?'<div class="info-saved-list">'+lodgings.map((lodging,index)=>lodgingEntryFields(lodging,index)).join('')+'</div>'
-   :'<div class="info-empty">아직 추가한 숙소가 없어요.</div>')
+   :'<div class="info-empty">아직 추가한 숙소가 없어요.</div><div class="info-actions">'+infoAffiliateHotelButtons()+'</div>')
   +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="addLodgingEntry()">숙소 추가 +</button></div>'
   +'<p class="info-amount-note">금액을 비우거나 숙소를 지우면 예산에 반영된 금액도 함께 사라져요. 같은 금액이 두 번 들어가지 않게 한 건으로만 관리해요.</p></div>'
   +'<div class="info-status" id="infoStatus" aria-live="polite"></div>';
@@ -7377,7 +7411,7 @@ function renderExplore(){
  const routes=EXPLORE_ROUTES.filter(route=>exploreCityFilter==='전체'||route.city===exploreCityFilter);
  grid.innerHTML=routes.map(route=>'<article class="explore-card"><span class="explore-city">'+esc(route.city)+' · '+esc(route.country)+'</span><h3>'+esc(route.title)+'</h3><p>'+esc(route.desc)+'</p>'
   +'<div class="explore-places">'+route.places.map((place,index)=>'<div class="explore-place"><div class="explore-place-main"><b>'+(index+1)+'. '+esc(place.name)+'</b><span>'+esc(place.meta)+(place.rating?' · ★ '+Number(place.rating).toFixed(1):'')+'</span></div><button type="button" onclick="openExploreSaveModal(\''+esc(route.id)+'\','+index+')">담기</button></div>').join('')+'</div>'
-  +'<div class="card-actions"><button type="button" class="primary-action" onclick="copyExploreRoute(\''+esc(route.id)+'\')">동선 전체 내 여행으로 복사</button><button type="button" onclick="startTripWithCity(\''+esc(route.city)+'\',\''+esc(route.country)+'\')">'+esc(route.city)+' 새 여행</button></div></article>').join('');
+  +'<div class="card-actions"><button type="button" class="primary-action" onclick="copyExploreRoute(\''+esc(route.id)+'\')">동선 전체 내 여행으로 복사</button><button type="button" onclick="startTripWithCity(\''+esc(route.city)+'\',\''+esc(route.country)+'\')">'+esc(route.city)+' 새 여행</button>'+affiliateHotelButton(route.city,route.city+' 숙소 가격 보기')+'</div></article>').join('');
  const cityGrid=document.querySelector('#popularCityGrid');
  if(cityGrid&&!cityGrid.dataset.ready){
   const cities=[['오사카','일본','먹거리와 야경 중심'],['파리','유럽','대표 관광지와 카페'],['바르셀로나','유럽','가우디 건축 동선'],['방콕','동남아','시장과 사원, 맛집'],['다낭','동남아','해변과 근교 여행'],['로마','유럽','고대 유적과 광장'],['후쿠오카','일본','가볍게 떠나는 미식 여행'],['시드니','호주','항구와 해변 산책']];
