@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-88';
+window.__RP_BUILD='2026-12-15-89';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -304,6 +304,9 @@ window.addEventListener('load',function(){
   .confirm-actions button{min-height:52px;border-radius:15px;font-size:15px;font-weight:900;touch-action:manipulation;cursor:pointer}
   .confirm-cancel{border:1px solid var(--line);background:#fff;color:var(--ink)}
   .confirm-delete{border:0;background:#dc2626;color:#fff}
+  .trip-dates-summary{margin-top:14px;border:1px solid var(--line);border-radius:14px;background:#fbfcfe;padding:12px 13px;color:var(--muted);font-size:12.5px;font-weight:750;line-height:1.55}
+  .trip-dates-warning{margin-top:10px;border:1px solid #fecaca;border-radius:14px;background:#fef2f2;padding:12px 13px;color:#991b1b;font-size:12.5px;font-weight:800;line-height:1.55}
+  .trip-dates-warning[hidden]{display:none}
 
   /* 지도/일정 시트 높이 드래그 조절 */
   #screen-planner aside{height:var(--sheet-h,52%);max-height:none;display:flex;flex-direction:column;overflow:hidden;padding:0 14px 12px;transition:height .25s ease}
@@ -762,7 +765,7 @@ window.addEventListener('load',function(){
       <div class="sample-banner" id="sampleBanner" hidden><b>예시 여행이에요</b>동선만 둘러볼 수 있어요. 마음에 들면 복사해서 내 여행으로 만들어 수정해보세요.<button class="primary" type="button" onclick="copySampleTrip()">이 예시로 내 여행 만들기</button></div>
       <div class="search" id="placeSearch"><input id="searchInput" placeholder="장소, 역, 맛집, 카페 검색" autocomplete="off" autocapitalize="off" spellcheck="false" disabled><button class="primary" id="searchBtn" type="button">검색</button></div>
       <div class="cat-bar" id="categoryBar"><button class="cat-btn" type="button" onclick="searchCategory('맛집')">맛집</button><button class="cat-btn" type="button" onclick="searchCategory('카페')">카페</button><button class="cat-btn" type="button" onclick="searchCategory('약국')">약국</button><button class="cat-btn" type="button" onclick="searchCategory('병원')">병원</button><button class="cat-btn" type="button" onclick="searchCategory('편의점')">편의점</button><button class="cat-btn" type="button" onclick="searchCategory('마트')">마트</button></div>
-      <div class="planner-tools"><span class="save-status" aria-live="polite"></span><button class="lodging-chip empty" id="lodgingChip" type="button" onclick="openLodgingModal()">⌂ 숙소 설정</button><button class="planner-menu-btn" type="button" aria-label="더보기" aria-haspopup="menu" onclick="togglePlannerMenu(event)">···</button><div class="planner-menu" id="plannerMenu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlannerMenu();openAddCityModal()">+ 도시 추가</button><button type="button" role="menuitem" id="travelHideToggleBtn" onclick="closePlannerMenu();toggleDayTravelHidden()">이동칸 숨기기</button><button type="button" role="menuitem" id="travelRefreshBtn" onclick="closePlannerMenu();refreshTravelTimes()">실시간으로 다시 계산</button><button type="button" role="menuitem" id="timeToggleBtn" onclick="closePlannerMenu();toggleTimeDisplay()">시간 표시 켜기</button></div></div><div class="city-bar" id="cityBar"></div><div class="days" id="days"></div>
+      <div class="planner-tools"><span class="save-status" aria-live="polite"></span><button class="lodging-chip empty" id="lodgingChip" type="button" onclick="openLodgingModal()">⌂ 숙소 설정</button><button class="planner-menu-btn" type="button" aria-label="더보기" aria-haspopup="menu" onclick="togglePlannerMenu(event)">···</button><div class="planner-menu" id="plannerMenu" role="menu" hidden><button type="button" role="menuitem" id="tripDatesMenuBtn" onclick="closePlannerMenu();openTripDatesModal()">여행 기간 수정</button><button type="button" role="menuitem" onclick="closePlannerMenu();openAddCityModal()">+ 도시 추가</button><button type="button" role="menuitem" id="travelHideToggleBtn" onclick="closePlannerMenu();toggleDayTravelHidden()">이동칸 숨기기</button><button type="button" role="menuitem" id="travelRefreshBtn" onclick="closePlannerMenu();refreshTravelTimes()">실시간으로 다시 계산</button><button type="button" role="menuitem" id="timeToggleBtn" onclick="closePlannerMenu();toggleTimeDisplay()">시간 표시 켜기</button></div></div><div class="city-bar" id="cityBar"></div><div class="days" id="days"></div>
       <div class="section-head"><h2 id="dayTitle">1일차 동선</h2><span id="routeMeta">4곳 · 약 5.2km</span></div>
       <div class="travel-tools" id="travelTools" hidden><span id="travelBasis">현지 오전 8시 출발 기준 예상</span></div>
       <div class="time-tools" id="timeTools" hidden><label>시작 시간 <input id="dayStartTime" type="time" value="09:00" onchange="setDayStartTime(this.value)"></label><span>체류시간과 이동시간으로 도착~종료가 자동 계산돼요.</span></div>
@@ -838,7 +841,7 @@ function rpCloseLayer(layer){
  if(layer==='planner'){showScreen('home');return;}
  if(layer.startsWith('modal:')){
   const id=layer.slice(6);
-  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal};
+  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal};
   const close=closers[id];
   if(close)close();
   else{const m=document.getElementById(id);if(m)m.classList.remove('active');rpHistClose(layer);}
@@ -4329,6 +4332,7 @@ async function saveLodgingInfo(lodgingId=''){
 
 function render(options={}){
  const sb=document.querySelector('#sampleBanner');if(sb)sb.hidden=!(activeTrip&&activeTrip.sample);
+ const datesBtn=document.querySelector('#tripDatesMenuBtn');if(datesBtn)datesBtn.hidden=isSampleReadOnly();
  closePlaceMenus(); // 타임라인을 다시 그리면 열린 장소 메뉴 DOM이 사라지므로 히스토리 항목부터 소비
  ensureTripCities(activeTrip);
  renderDays(); const d=daysData[current];const city=dayCity(activeTrip,current);syncTimeUi(d);const timeRanges=timeDisplayOn()?placeTimeRanges(d):[];
@@ -4424,6 +4428,222 @@ function openAddCityModal(forDayIndex=null){
  document.querySelector('#addCityModal').classList.add('active');rpHistPush('modal:addCityModal');
 }
 function closeAddCityModal(){document.querySelector('#addCityModal').classList.remove('active');addCityForDayIndex=null;rpHistClose('modal:addCityModal');}
+// ── 여행 기간 수정 ────────────────────────────────────────
+// 기존 일정은 순서 그대로 두고, 늘어난 날짜는 뒤에 빈 날짜로 붙인다.
+// 줄이면 뒤 날짜부터 사라지므로 장소·사진이 있는 날짜는 한 번 더 확인한다.
+let pendingTripDatesConfirm='';
+function tripDateAtISO(start,offset){
+ const m=String(start||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+ if(!m)return '';
+ const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]+offset));
+ return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');
+}
+function tripDateCount(start,end){
+ const a=Date.parse(start+'T00:00:00Z'),b=Date.parse(end+'T00:00:00Z');
+ if(!Number.isFinite(a)||!Number.isFinite(b))return 0;
+ return Math.round((b-a)/86400000)+1;
+}
+function currentTripStartISO(){
+ return validInfoDate(activeTrip&&activeTrip.start)
+  ||validInfoDate(daysData[0]&&daysData[0].dateISO)
+  ||isoDate(new Date());
+}
+function currentTripEndISO(){
+ const start=currentTripStartISO();
+ return validInfoDate(activeTrip&&activeTrip.end)
+  ||validInfoDate(daysData[daysData.length-1]&&daysData[daysData.length-1].dateISO)
+  ||tripDateAtISO(start,Math.max(0,daysData.length-1));
+}
+function removedTripDateContent(newCount){
+ const removed=daysData.slice(newCount);
+ const photos=(tripPhotosByTripId.get(activeTrip&&activeTrip.id)||[])
+  .filter(photo=>photo.dayIndex>=newCount);
+ return {
+  days:removed,
+  places:removed.reduce((sum,day)=>sum+(Array.isArray(day.places)?day.places.length:0),0),
+  photos,
+  photosLoaded:!!(activeTrip&&tripPhotosByTripId.has(activeTrip.id))
+ };
+}
+function setTripDatesStatus(text,error=false){
+ const el=document.querySelector('#tripDatesStatus');
+ if(el){el.textContent=text||'';el.classList.toggle('error',!!error);}
+}
+function syncTripDatesSummary(resetConfirm=false){
+ if(resetConfirm){
+  pendingTripDatesConfirm='';
+  const warning=document.querySelector('#tripDatesWarning');
+  if(warning){warning.hidden=true;warning.textContent='';}
+  const btn=document.querySelector('#tripDatesSaveBtn');
+  if(btn)btn.textContent='기간 변경하기';
+  setTripDatesStatus('');
+ }
+ const start=document.querySelector('#tripDatesStart')?.value||'';
+ const end=document.querySelector('#tripDatesEnd')?.value||'';
+ const summary=document.querySelector('#tripDatesSummary');
+ if(!summary)return;
+ const count=tripDateCount(start,end);
+ if(!validInfoDate(start)||!validInfoDate(end)||count<1){
+  summary.textContent='종료일은 시작일과 같거나 그 뒤 날짜로 골라주세요.';
+  return;
+ }
+ if(count>90){
+  summary.textContent='여행 기간은 최대 90일까지 늘릴 수 있어요.';
+  return;
+ }
+ const oldCount=daysData.length;
+ if(start===currentTripStartISO()&&end===currentTripEndISO()&&count===oldCount){
+  summary.textContent='지금 기간과 같아요. ('+oldCount+'일)';
+ }else if(count>oldCount){
+  summary.textContent=oldCount+'일 → '+count+'일 · 뒤에 빈 날짜 '+(count-oldCount)+'일이 추가돼요. 기존 일정 순서는 그대로예요.';
+ }else if(count<oldCount){
+  const removed=removedTripDateContent(count);
+  const contents=[];
+  if(removed.places)contents.push('장소 '+removed.places+'곳');
+  if(removed.photos.length)contents.push('사진 '+removed.photos.length+'장');
+  summary.textContent=oldCount+'일 → '+count+'일 · 뒤에서 '+(oldCount-count)+'일이 줄어요.'
+   +(contents.length?' 삭제될 날짜에 '+contents.join('과 ')+'이 있어 저장할 때 한 번 더 확인할게요.':'')
+   +(!removed.photosLoaded?' 사진은 저장할 때 확인해요.':'');
+ }else{
+  summary.textContent='기간은 '+count+'일 그대로고 날짜만 바뀌어요. 기존 일정 순서는 그대로예요.';
+ }
+}
+async function ensureTripPhotosLoaded(trip){
+ if(!trip||trip.sample)return true;
+ if(tripPhotosByTripId.has(trip.id))return true;
+ if(tripPhotosLoading.has(trip.id)){
+  for(let i=0;i<50&&tripPhotosLoading.has(trip.id);i++){
+   await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  return tripPhotosByTripId.has(trip.id);
+ }
+ tripPhotosLoading.add(trip.id);
+ try{
+  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/photos?owner='+encodeURIComponent(getOwnerToken()),{
+   headers:tripAccessHeaders(trip)
+  });
+  if(res.status===404){tripPhotosByTripId.set(trip.id,[]);return true;}
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(payload.error||'photos '+res.status);
+  tripPhotosByTripId.set(trip.id,Array.isArray(payload.photos)?payload.photos:[]);
+  return true;
+ }catch(e){
+  console.warn('[routepang] 기간 수정 전 사진 조회 실패',e);
+  return false;
+ }finally{
+  tripPhotosLoading.delete(trip.id);
+ }
+}
+function openTripDatesModal(){
+ if(isSampleReadOnly()||!activeTrip)return;
+ ensureTripCities(activeTrip);
+ document.querySelector('#tripDatesStart').value=currentTripStartISO();
+ document.querySelector('#tripDatesEnd').value=currentTripEndISO();
+ syncTripDatesSummary(true);
+ document.querySelector('#tripDatesModal').classList.add('active');
+ rpHistPush('modal:tripDatesModal');
+ // 줄일 때 사진 삭제 여부를 정확히 안내하려고 미리 불러둔다.
+ ensureTripPhotosLoaded(activeTrip).then(()=>{
+  if(document.querySelector('#tripDatesModal').classList.contains('active'))syncTripDatesSummary();
+ });
+}
+function closeTripDatesModal(){
+ document.querySelector('#tripDatesModal').classList.remove('active');
+ pendingTripDatesConfirm='';
+ rpHistClose('modal:tripDatesModal');
+}
+async function saveTripDates(){
+ if(isSampleReadOnly()||!activeTrip)return;
+ const trip=activeTrip;
+ const start=document.querySelector('#tripDatesStart').value;
+ const end=document.querySelector('#tripDatesEnd').value;
+ const count=tripDateCount(start,end);
+ if(!validInfoDate(start)||!validInfoDate(end)||count<1){
+  setTripDatesStatus('종료일은 시작일과 같거나 그 뒤 날짜로 골라주세요.',true);return;
+ }
+ if(count>90){
+  setTripDatesStatus('여행 기간은 최대 90일까지 늘릴 수 있어요.',true);return;
+ }
+ if(start===currentTripStartISO()&&end===currentTripEndISO()&&count===daysData.length){
+  closeTripDatesModal();return;
+ }
+ const btn=document.querySelector('#tripDatesSaveBtn');
+ btn.disabled=true;
+ try{
+  let removed=removedTripDateContent(count);
+  if(count<daysData.length){
+   const photosOk=await ensureTripPhotosLoaded(trip);
+   if(activeTrip!==trip)return;
+   if(!photosOk){
+    setTripDatesStatus('삭제될 날짜의 사진을 확인하지 못했어요. 연결을 확인하고 다시 시도해주세요.',true);
+    return;
+   }
+   removed=removedTripDateContent(count);
+   if(removed.places||removed.photos.length){
+    const confirmKey=[start,end,removed.places,removed.photos.map(photo=>photo.id).join(',')].join('|');
+    if(pendingTripDatesConfirm!==confirmKey){
+     pendingTripDatesConfirm=confirmKey;
+     const details=removed.days.map((day,index)=>{
+      const photoCount=removed.photos.filter(photo=>photo.dayIndex===count+index).length;
+      const parts=[];
+      if(day.places&&day.places.length)parts.push('장소 '+day.places.length+'곳');
+      if(photoCount)parts.push('사진 '+photoCount+'장');
+      return (day.label||((count+index+1)+'일차'))+(day.date?' · '+day.date:'')+(parts.length?' ('+parts.join(', ')+')':'');
+     }).join(', ');
+     const warning=document.querySelector('#tripDatesWarning');
+     warning.textContent='줄어드는 날짜의 일정이 삭제돼요: '+details+'. 되돌릴 수 없어요. 정말 변경하려면 아래 버튼을 한 번 더 눌러주세요.';
+     warning.hidden=false;
+     btn.textContent='삭제하고 기간 변경하기';
+     setTripDatesStatus('');
+     return;
+    }
+   }
+  }
+  const retained=daysData.slice(0,count);
+  const lastCityIndex=retained.length?retained[retained.length-1].cityIndex:0;
+  while(retained.length<count){
+   retained.push({label:'',date:'',dateISO:'',cityIndex:lastCityIndex,transfer:{},startTime:'09:00',places:[]});
+  }
+  retained.forEach((day,index)=>{
+   const dateISO=tripDateAtISO(start,index);
+   const d=new Date(dateISO+'T00:00:00');
+   day.label=(index+1)+'일차';
+   day.dateISO=dateISO;
+   day.date=(d.getMonth()+1)+'월 '+d.getDate()+'일';
+   if(!Array.isArray(day.places))day.places=[];
+   if(!day.transfer||typeof day.transfer!=='object'||Array.isArray(day.transfer))day.transfer={};
+  });
+  if(retained[0])retained[0].transfer={};
+  daysData.splice(0,daysData.length,...retained);
+  trip.start=start;trip.end=end;
+  current=Math.min(current,count-1);
+  pendingTripDatesConfirm='';
+  closeTripDatesModal();
+  mapOverview=false;mapFitPending=true;applyLocationBias();
+  updatePlannerHeader();renderTripList();render();
+  if(removed.photos.length){
+   const results=await Promise.allSettled(removed.photos.map(async photo=>{
+    const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/photos/'+encodeURIComponent(photo.id)+'?owner='+encodeURIComponent(getOwnerToken()),{
+     method:'DELETE',headers:tripAccessHeaders(trip)
+    });
+    const payload=await res.json().catch(()=>({}));
+    if(!res.ok)throw new Error(payload.error||'사진 삭제 실패');
+    return photo.id;
+   }));
+   const deletedIds=new Set(results.filter(r=>r.status==='fulfilled').map(r=>r.value));
+   if(deletedIds.size){
+    tripPhotosByTripId.set(trip.id,(tripPhotosByTripId.get(trip.id)||[]).filter(photo=>!deletedIds.has(photo.id)));
+    if(activeTrip===trip)renderPhotoSection();
+   }
+   if(deletedIds.size<removed.photos.length){
+    console.warn('[routepang] 기간 축소 후 일부 사진 삭제 실패');
+    setSaveStatus('기간은 바꿨어요. 일부 사진 삭제는 실패했어요.');
+   }
+  }
+ }finally{
+  btn.disabled=false;
+ }
+}
 function renderPlannerCityChips(){
  ensureTripCities(activeTrip);
  const cur=document.querySelector('#plannerCurrentCities');
@@ -7196,6 +7416,17 @@ initAuthAndTrips();
 <div class="modal-backdrop" id="addCityModal" onclick="if(event.target===this)closeAddCityModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>도시 추가</h2><p>여행에 도시를 추가하면 날짜별로 배정할 수 있어요.</p></div><button class="icon" onclick="closeAddCityModal()">×</button></div>
 <div class="search" id="plannerCitySearchWrap" style="margin:0 0 12px"><input id="plannerCitySearch" placeholder="전 세계 도시 검색 (예: 프라하, 리옹)" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
 <div class="field-label">현재 여행 도시</div><div class="create-hint">≡를 끌어서 이동 순서를 바꾸면 도시별 날짜 수와 넣어둔 일정이 도시를 따라 함께 이동해요.</div><div id="plannerCurrentCities"></div><div class="field-label">인기 도시</div><div class="city-grid" id="plannerCityChips"></div>
+</div></div>
+
+<div class="modal-backdrop" id="tripDatesModal" role="dialog" aria-modal="true" aria-labelledby="tripDatesTitle" onclick="if(event.target===this)closeTripDatesModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="tripDatesTitle">여행 기간 수정</h2><p>날짜를 늘리면 뒤에 빈 날짜가 추가돼요. 줄이면 뒤 날짜부터 사라지고, 일정이 있는 날짜는 삭제 전에 한 번 더 확인할게요.</p></div><button class="icon" type="button" aria-label="닫기" onclick="closeTripDatesModal()">×</button></div>
+<div class="form-grid">
+ <div class="form-field"><label for="tripDatesStart">시작일</label><input id="tripDatesStart" type="date" onchange="syncTripDatesSummary(true)"></div>
+ <div class="form-field"><label for="tripDatesEnd">종료일</label><input id="tripDatesEnd" type="date" onchange="syncTripDatesSummary(true)"></div>
+</div>
+<div class="trip-dates-summary" id="tripDatesSummary" aria-live="polite"></div>
+<div class="trip-dates-warning" id="tripDatesWarning" role="alert" hidden></div>
+<div class="share-status" id="tripDatesStatus" aria-live="polite"></div>
+<button class="primary create-submit" id="tripDatesSaveBtn" style="margin-top:14px" type="button" onclick="saveTripDates()">기간 변경하기</button>
 </div></div>
 
 <div class="modal-backdrop" id="transferModal" onclick="if(event.target===this)closeTransferModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="transferTitle">도시 이동</h2><p>아는 만큼만 적어두면 돼요. 전부 선택 입력이에요.</p></div><button class="icon" onclick="closeTransferModal()">×</button></div>
