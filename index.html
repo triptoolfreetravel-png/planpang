@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-72';
+window.__RP_BUILD='2026-12-15-73';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -658,6 +658,22 @@ window.addEventListener('load',function(){
   .info-amount-note{color:var(--muted);font-size:11.5px;line-height:1.5;margin-top:8px}
   .info-status{min-height:20px;color:var(--blue);font-size:12.5px;font-weight:800;line-height:1.5}
   .info-status.error{color:#dc2626}
+  .info-saved-list{display:grid;gap:10px}
+  .info-saved-card{border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,#fff,#fbfcfe);padding:14px;box-shadow:0 6px 18px rgba(15,23,42,.05)}
+  .info-saved-card.just-saved{animation:info-card-pop .45s cubic-bezier(.2,1.35,.35,1);border-color:#93c5fd;box-shadow:0 10px 26px rgba(37,99,235,.16)}
+  @keyframes info-card-pop{0%{opacity:0;transform:translateY(10px) scale(.965)}65%{opacity:1;transform:translateY(-2px) scale(1.012)}100%{opacity:1;transform:none}}
+  .info-saved-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .info-saved-title{display:flex;align-items:center;gap:8px;min-width:0}
+  .info-saved-title b{font-size:15px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .info-saved-badge{flex:0 0 auto;border-radius:999px;background:#dcfce7;color:#15803d;padding:3px 8px;font-size:11px;font-weight:900}
+  .info-edit-btn{flex:0 0 auto;border:0;border-radius:999px;background:var(--blue-soft);color:var(--blue);padding:8px 12px;font:inherit;font-size:12.5px;font-weight:900;cursor:pointer}
+  .info-saved-lines{display:grid;gap:3px;margin-top:9px;color:var(--muted);font-size:12.5px;line-height:1.55}
+  .info-saved-lines strong{color:var(--ink);font-weight:800}
+  .info-editor{border:1px solid #bfdbfe;border-radius:16px;background:#f8fbff;padding:14px}
+  .info-editor .flight-entry,.info-editor .lodging-entry{border-top:0;padding-top:0}
+  .info-editor-actions{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:12px}
+  .info-editor-actions .create-submit{width:auto;margin:0}
+  @media(max-width:480px){.info-editor-actions{grid-template-columns:1fr}.info-editor-actions .create-submit{width:100%}}
 
 </style>
 </head>
@@ -3273,6 +3289,9 @@ let lodgingSearchResults=[];
 let lodgingTargetId='';
 let infoFormDirty=false;
 let infoRenderedTripId='';
+let editingFlightIds=new Set();
+let editingLodgingIds=new Set();
+let justSavedInfoCard='';
 function lodgingRangeLabel(lodging){
  const when=[
   lodging&&(lodging.checkInDate||lodging.checkInTime)?'체크인 '+formatInfoDateTime(lodging.checkInDate,lodging.checkInTime):'',
@@ -3438,6 +3457,7 @@ function setTripLodging(candidate){
  }
  setTripLodgings(activeTrip,lodgings);
  lodgingTargetId='';pendingLodgingCandidate=null;lodgingSearchResults=[];infoFormDirty=false;
+ editingLodgingIds.delete(saved.id);justSavedInfoCard='lodging:'+saved.id;
  closePoiCard();closeSearchResults();closeLodgingModal();
  mapOverview=false;mapFitPending=true;
  render(lodgingHasCoords(saved)?{focusPlace:saved}:{});renderTripList();
@@ -3461,7 +3481,7 @@ function deleteTripLodging(lodgingId=''){
   applyCollectedInfoForms(collected);
  }
  setTripLodgings(activeTrip,tripLodgings(activeTrip).filter(lodging=>lodging.id!==id));
- lodgingTargetId='';pendingLodgingCandidate=null;lodgingSearchResults=[];infoFormDirty=false;
+ lodgingTargetId='';pendingLodgingCandidate=null;lodgingSearchResults=[];infoFormDirty=false;editingLodgingIds.delete(id);justSavedInfoCard='';
  mapOverview=false;mapFitPending=true;
  render();renderTripList();
  if(document.querySelector('#lodgingModal').classList.contains('active')){
@@ -3497,7 +3517,32 @@ function flightEntrySummary(entry,index){
  const labels=entry.type==='roundtrip'?['가는 편','오는 편']:['항공편'];
  const lines=entry.legs.map((leg,i)=>flightLegSummaryText(labels[i],leg));
  if(entry.amount)lines.push('금액 '+formatInfoAmount(entry.amount)+' · 예산 사전 지출 반영');
- return '<div class="info-summary-row"><b>항공 '+(index+1)+' · '+typeLabel+'</b><span>'+esc(lines.join(' / '))+'</span></div>';
+ const justSaved=justSavedInfoCard==='flight:'+entry.id;
+ return '<article class="info-saved-card'+(justSaved?' just-saved':'')+'" data-saved-flight-card="'+esc(entry.id)+'">'
+  +'<div class="info-saved-head"><div class="info-saved-title"><b>✈ 항공 '+(index+1)+' · '+typeLabel+'</b><span class="info-saved-badge">저장됨</span></div>'
+  +'<button class="info-edit-btn" type="button" onclick="editFlightEntry(\''+esc(entry.id)+'\')">편집</button></div>'
+  +'<div class="info-saved-lines">'+lines.map(line=>'<span>'+esc(line)+'</span>').join('')+'</div></article>';
+}
+function lodgingEntrySummary(lodging,index){
+ const title=lodging.name||('숙소 '+(index+1));
+ const lines=[
+  lodging.address||lodging.cityName||'위치 미입력',
+  lodgingRangeLabel(lodging),
+  lodgingHasCoords(lodging)?'지도 핀·AI 동선 기준 연결됨':'위치 좌표 없음',
+  lodging.amount?'금액 '+formatInfoAmount(lodging.amount)+' · 예산 사전 지출 반영':''
+ ].filter(Boolean);
+ const justSaved=justSavedInfoCard==='lodging:'+lodging.id;
+ return '<article class="info-saved-card'+(justSaved?' just-saved':'')+'" data-saved-lodging-card="'+esc(lodging.id)+'">'
+  +'<div class="info-saved-head"><div class="info-saved-title"><b>⌂ '+esc(title)+'</b><span class="info-saved-badge">저장됨</span></div>'
+  +'<button class="info-edit-btn" type="button" onclick="editLodgingEntry(\''+esc(lodging.id)+'\')">편집</button></div>'
+  +'<div class="info-saved-lines">'+lines.map(line=>'<span>'+esc(line)+'</span>').join('')+'</div></article>';
+}
+function focusInfoEditor(kind,id){
+ setTimeout(()=>{
+  const selector=kind==='flight'?'[data-flight-entry][data-flight-id="'+CSS.escape(id)+'"] input, [data-flight-entry][data-flight-id="'+CSS.escape(id)+'"] select':'[data-lodging-entry][data-lodging-id="'+CSS.escape(id)+'"] input';
+  const input=document.querySelector(selector);
+  if(input)input.focus({preventScroll:true});
+ },60);
 }
 function infoField(label,id,value,type='text',placeholder='',attrs=''){
  return '<div class="form-field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" value="'+esc(value||'')+'" placeholder="'+esc(placeholder)+'" '+attrs+'></div>';
@@ -3520,8 +3565,10 @@ function flightEntryFields(entry,index){
   ?flightLegFields(prefix+'Leg0','가는 편',entry.legs[0],activeTrip.start||'')
    +flightLegFields(prefix+'Leg1','오는 편',entry.legs[1],activeTrip.end||'')
   :flightLegFields(prefix+'Leg0','항공편',entry.legs[0],activeTrip.start||'');
- return '<div class="flight-entry" data-flight-entry="'+index+'" data-flight-id="'+esc(entry.id)+'">'
-  +'<div class="flight-entry-head"><h3>✈ 항공 '+(index+1)+'</h3><span>'+typeLabel+'</span></div>'
+ const editing=editingFlightIds.has(entry.id);
+ return (editing?'':flightEntrySummary(entry,index))
+  +'<div class="info-editor"'+(editing?'':' hidden')+'><div class="flight-entry" data-flight-entry="'+index+'" data-flight-id="'+esc(entry.id)+'">'
+  +'<div class="flight-entry-head"><h3>✈ 항공 '+(index+1)+' '+(editing?'편집':'')+'</h3><span>'+typeLabel+'</span></div>'
   +'<div class="form-grid">'
   +'<div class="form-field"><label for="'+prefix+'Type">예약 형태</label><select id="'+prefix+'Type" onchange="changeFlightEntryType(\''+esc(entry.id)+'\',this.value)">'
   +'<option value="oneway"'+(entry.type==='oneway'?' selected':'')+'>편도</option>'
@@ -3530,13 +3577,16 @@ function flightEntryFields(entry,index){
   +infoField('금액 ('+infoBudgetCurrency()+')',prefix+'Amount',entry.amount||'','number','이 항공 건 금액을 한 번만 입력','min="0" step="any" inputmode="decimal"')
   +'</div>'
   +legFields
-  +'<div class="info-actions"><button class="soft create-submit" style="color:#dc2626" type="button" onclick="deleteFlightEntry(\''+esc(entry.id)+'\')">이 항공 지우기</button></div></div>';
+  +'<div class="info-editor-actions"><button class="primary create-submit" type="button" onclick="saveFlightInfo(\''+esc(entry.id)+'\')">항공 저장</button>'
+  +'<button class="soft create-submit" style="color:#dc2626" type="button" onclick="deleteFlightEntry(\''+esc(entry.id)+'\')">이 항공 지우기</button></div></div></div>';
 }
 function lodgingEntryFields(lodging,index){
  const prefix='lodging'+index;
  const title=lodging.name||('숙소 '+(index+1));
- return '<div class="lodging-entry" data-lodging-entry="'+index+'" data-lodging-id="'+esc(lodging.id)+'">'
-  +'<div class="lodging-entry-head"><h3>⌂ '+esc(title)+'</h3><span>'+esc(lodgingRangeLabel(lodging))+'</span></div>'
+ const editing=editingLodgingIds.has(lodging.id);
+ return (editing?'':lodgingEntrySummary(lodging,index))
+  +'<div class="info-editor"'+(editing?'':' hidden')+'><div class="lodging-entry" data-lodging-entry="'+index+'" data-lodging-id="'+esc(lodging.id)+'">'
+  +'<div class="lodging-entry-head"><h3>⌂ '+esc(title)+(editing?' 편집':'')+'</h3><span>'+esc(lodgingRangeLabel(lodging))+'</span></div>'
   +'<div class="info-summary"><div class="info-summary-row"><b>'+esc(lodging.address||lodging.cityName||'위치 미입력')+'</b><span>'
   +esc([lodgingHasCoords(lodging)?'지도 핀·AI 기준 연결됨':'위치 좌표 없음',lodging.amount?'금액 '+formatInfoAmount(lodging.amount)+' · 예산 반영':''].filter(Boolean).join(' · '))
   +'</span></div></div>'
@@ -3548,8 +3598,9 @@ function lodgingEntryFields(lodging,index){
   +infoField('체크아웃 날짜',prefix+'CheckOutDate',lodging.checkOutDate,'date')
   +infoField('체크아웃 시간',prefix+'CheckOutTime',lodging.checkOutTime,'time')
   +'</div>'
-  +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="openLodgingModal(\''+esc(lodging.id)+'\')">'+(lodgingHasCoords(lodging)?'위치 바꾸기':'위치 검색해서 설정')+'</button>'
-  +'<button class="soft create-submit" style="color:#dc2626" type="button" onclick="deleteLodgingEntry(\''+esc(lodging.id)+'\')">이 숙소 지우기</button></div></div>';
+  +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="openLodgingModal(\''+esc(lodging.id)+'\')">'+(lodgingHasCoords(lodging)?'위치 바꾸기':'위치 검색해서 설정')+'</button></div>'
+  +'<div class="info-editor-actions"><button class="primary create-submit" type="button" onclick="saveLodgingInfo(\''+esc(lodging.id)+'\')">숙소 저장</button>'
+  +'<button class="soft create-submit" style="color:#dc2626" type="button" onclick="deleteLodgingEntry(\''+esc(lodging.id)+'\')">이 숙소 지우기</button></div></div></div>';
 }
 function setInfoStatus(text,error=false){
  const el=document.querySelector('#infoStatus');
@@ -3558,6 +3609,7 @@ function setInfoStatus(text,error=false){
 function renderInfoSection(){
  const section=document.querySelector('#infoSection');if(!section||!activeTrip)return;
  if(infoFormDirty&&infoRenderedTripId===activeTrip.id)return;
+ if(infoRenderedTripId!==activeTrip.id){editingFlightIds=new Set();editingLodgingIds=new Set();justSavedInfoCard='';}
  infoRenderedTripId=activeTrip.id;
  if(!canViewTripInfo(activeTrip)){
   section.innerHTML='<div class="info-card"><h2>여행 정보</h2><p class="info-note">항공편과 숙소 위치는 여행 주인과 편집 권한이 있는 사람만 볼 수 있어요.</p></div>';
@@ -3568,26 +3620,41 @@ function renderInfoSection(){
  section.innerHTML=
   '<div class="info-card"><h2>항공</h2><p class="info-note">필요한 항공만 직접 추가해주세요. 편도와 왕복을 각각 여러 건 넣을 수 있고, 왕복으로 함께 예약했다면 금액은 한 건에 한 번만 적으면 예산 사전 지출에 반영돼요. 항공 시간이 있는 날은 AI가 일정 강도를 조절해요.</p>'
   +(flights.length
-   ?'<div class="info-summary">'+flights.map((entry,index)=>flightEntrySummary(entry,index)).join('')+'</div>'
-    +'<div class="info-form">'+flights.map((entry,index)=>flightEntryFields(entry,index)).join('')+'</div>'
+   ?'<div class="info-saved-list">'+flights.map((entry,index)=>flightEntryFields(entry,index)).join('')+'</div>'
    :'<div class="info-empty">아직 추가한 항공이 없어요.</div>')
-  +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="addFlightEntry()">항공 추가 +</button>'
-  +(flights.length?'<button class="primary create-submit" type="button" onclick="saveFlightInfo()">항공 정보 저장</button>':'')
-  +'</div>'
+  +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="addFlightEntry()">항공 추가 +</button></div>'
   +'<p class="info-amount-note">금액을 비우거나 항공을 지우면 예산에 반영된 금액도 함께 사라져요. 같은 항공 건은 예산에 한 번만 들어가요.</p></div>'
   +'<div class="info-card"><h2>숙소</h2><p class="info-note">필요한 숙소만 직접 추가해주세요. 숙소를 옮긴다면 여러 곳을 추가하고 체크인·체크아웃 날짜 범위를 정해주세요. 그 날짜 AI 동선은 해당 숙소 기준으로 짜요. 금액은 예산 사전 지출에 자동으로 반영돼요.</p>'
   +(lodgings.length
-   ?'<div class="info-form">'+lodgings.map((lodging,index)=>lodgingEntryFields(lodging,index)).join('')+'</div>'
+   ?'<div class="info-saved-list">'+lodgings.map((lodging,index)=>lodgingEntryFields(lodging,index)).join('')+'</div>'
    :'<div class="info-empty">아직 추가한 숙소가 없어요.</div>')
-  +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="addLodgingEntry()">숙소 추가 +</button>'
-  +(lodgings.length?'<button class="primary create-submit" type="button" onclick="saveLodgingInfo()">숙소 정보 저장</button>':'')
-  +'</div>'
+  +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="addLodgingEntry()">숙소 추가 +</button></div>'
   +'<p class="info-amount-note">금액을 비우거나 숙소를 지우면 예산에 반영된 금액도 함께 사라져요. 같은 금액이 두 번 들어가지 않게 한 건으로만 관리해요.</p></div>'
   +'<div class="info-status" id="infoStatus" aria-live="polite"></div>';
  section.querySelectorAll('input,select').forEach(input=>{
   input.addEventListener('input',()=>{infoFormDirty=true;});
   input.addEventListener('change',()=>{infoFormDirty=true;});
  });
+ if(justSavedInfoCard){
+  const savedKey=justSavedInfoCard;
+  setTimeout(()=>{if(justSavedInfoCard===savedKey)justSavedInfoCard='';},600);
+ }
+}
+function editFlightEntry(flightId){
+ if(!canViewTripInfo(activeTrip))return;
+ const collected=collectInfoForms();
+ if(collected.error){setInfoStatus(collected.error,true);return;}
+ applyCollectedInfoForms(collected);infoFormDirty=false;justSavedInfoCard='';
+ editingFlightIds.add(flightId);
+ render();focusInfoEditor('flight',flightId);
+}
+function editLodgingEntry(lodgingId){
+ if(!canViewTripInfo(activeTrip))return;
+ const collected=collectInfoForms();
+ if(collected.error){setInfoStatus(collected.error,true);return;}
+ applyCollectedInfoForms(collected);infoFormDirty=false;justSavedInfoCard='';
+ editingLodgingIds.add(lodgingId);
+ render();focusInfoEditor('lodging',lodgingId);
 }
 function readInfoAmount(id){
  const el=document.querySelector('#'+id);
@@ -3650,19 +3717,21 @@ function addFlightEntry(){
  const collected=collectInfoForms();
  if(collected.error){setInfoStatus(collected.error,true);return;}
  if(collected.flights.length>=20){setInfoStatus('항공은 최대 20건까지 넣을 수 있어요.',true);return;}
- collected.flights.push(normalizeFlightEntry({
+ const entry=normalizeFlightEntry({
   id:newFlightId(),type:'oneway',amount:null,
   legs:[{...emptyFlightLeg(),departureDate:activeTrip.start||'',arrivalDate:activeTrip.start||''}]
- }));
- applyCollectedInfoForms(collected);infoFormDirty=false;
- render();setInfoStatus('항공을 추가했어요. 편도·왕복을 고르고 내용을 적어 저장해주세요.');
+ });
+ collected.flights.push(entry);
+ applyCollectedInfoForms(collected);infoFormDirty=false;justSavedInfoCard='';
+ editingFlightIds.add(entry.id);
+ render();setInfoStatus('항공을 추가했어요. 편도·왕복을 고르고 내용을 적어 저장해주세요.');focusInfoEditor('flight',entry.id);
 }
 function deleteFlightEntry(flightId){
  if(!canViewTripInfo(activeTrip))return;
  const collected=collectInfoForms();
  if(collected.error){setInfoStatus(collected.error,true);return;}
  collected.flights=collected.flights.filter(entry=>entry.id!==flightId);
- applyCollectedInfoForms(collected);infoFormDirty=false;
+ applyCollectedInfoForms(collected);infoFormDirty=false;editingFlightIds.delete(flightId);justSavedInfoCard='';
  render();renderTripList();
  syncInfoBudget('항공을 지웠어요. 예산 금액도 함께 정리했어요.');
 }
@@ -3703,11 +3772,16 @@ async function syncInfoBudget(message){
   if(activeTrip&&activeTrip.id===trip.id)setInfoStatus(message+' 연결되면 예산에도 반영돼요.');
  }
 }
-function saveFlightInfo(){
+function saveFlightInfo(flightId=''){
  if(!canViewTripInfo(activeTrip))return;
- const collected=collectInfoForms({keepBlankFlights:false});
+ const collected=collectInfoForms();
  if(collected.error){setInfoStatus(collected.error,true);return;}
- for(const entry of collected.flights){
+ const target=flightId?collected.flights.find(entry=>entry.id===flightId):null;
+ if(flightId&&(!target||!flightEntryHasInfo(target))){
+  setInfoStatus('항공 내용을 먼저 입력해주세요.',true);return;
+ }
+ const entriesToValidate=flightId?[target]:collected.flights.filter(flightEntryHasInfo);
+ for(const entry of entriesToValidate){
   for(const leg of entry.legs){
    const dep=infoDateTimeValue(leg.departureDate,leg.departureTime);
    const arr=infoDateTimeValue(leg.arrivalDate,leg.arrivalTime);
@@ -3722,8 +3796,10 @@ function saveFlightInfo(){
   }
  }
  applyCollectedInfoForms(collected);infoFormDirty=false;
+ if(flightId){editingFlightIds.delete(flightId);justSavedInfoCard='flight:'+flightId;}
+ else{editingFlightIds.clear();justSavedInfoCard='';}
  render();
- syncInfoBudget('항공 정보를 저장했어요. 금액은 건별로 예산에 반영했어요.');
+ syncInfoBudget('항공을 저장했어요. 금액은 건별로 예산에 반영했어요.');
 }
 function collectLodgingForm(options={}){
  const entries=[...document.querySelectorAll('[data-lodging-entry]')];
@@ -3782,15 +3858,17 @@ function addLodgingEntry(){
  const lodgings=collected.lodgings;
  if(lodgings.length>=20){setInfoStatus('숙소는 최대 20곳까지 넣을 수 있어요.',true);return;}
  const last=[...lodgings].sort((a,b)=>String(a.checkOutDate||a.checkInDate||'').localeCompare(String(b.checkOutDate||b.checkInDate||''))).pop();
- lodgings.push(normalizeLodging({
+ const lodging=normalizeLodging({
   id:newLodgingId(),name:'숙소 '+(lodgings.length+1),
   cityName:dayCity(activeTrip,current).name,
   checkInDate:(last&&(last.checkOutDate||last.checkInDate))||activeTrip.start||'',
   checkOutDate:activeTrip.end||''
- }));
+ });
+ lodgings.push(lodging);
  collected.lodgings=lodgings;
- applyCollectedInfoForms(collected);infoFormDirty=false;
- render();setInfoStatus('숙소를 추가했어요. 이름·날짜 범위·금액을 적고 저장해주세요.');
+ applyCollectedInfoForms(collected);infoFormDirty=false;justSavedInfoCard='';
+ editingLodgingIds.add(lodging.id);
+ render();setInfoStatus('숙소를 추가했어요. 이름·날짜 범위·금액을 적고 저장해주세요.');focusInfoEditor('lodging',lodging.id);
 }
 function deleteLodgingEntry(lodgingId){
  if(!canViewTripInfo(activeTrip))return;
@@ -3798,19 +3876,24 @@ function deleteLodgingEntry(lodgingId){
  if(collected.error){setInfoStatus(collected.error,true);return;}
  collected.lodgings=collected.lodgings.filter(lodging=>lodging.id!==lodgingId);
  applyCollectedInfoForms(collected);
- infoFormDirty=false;mapOverview=false;mapFitPending=true;
+ infoFormDirty=false;editingLodgingIds.delete(lodgingId);justSavedInfoCard='';mapOverview=false;mapFitPending=true;
  render();renderTripList();
  syncInfoBudget('숙소를 지웠어요. 예산 금액도 함께 정리했어요.');
 }
-function saveLodgingInfo(){
+function saveLodgingInfo(lodgingId=''){
  if(!canViewTripInfo(activeTrip))return;
  const collected=collectInfoForms();
  if(collected.error){setInfoStatus(collected.error,true);return;}
+ if(lodgingId&&!collected.lodgings.some(lodging=>lodging.id===lodgingId)){
+  setInfoStatus('숙소 내용을 먼저 입력해주세요.',true);return;
+ }
  applyCollectedInfoForms(collected);infoFormDirty=false;
+ if(lodgingId){editingLodgingIds.delete(lodgingId);justSavedInfoCard='lodging:'+lodgingId;}
+ else{editingLodgingIds.clear();justSavedInfoCard='';}
  render();
  syncInfoBudget(collected.lodgings.some(lodgingHasCoords)
-  ?'숙소 정보를 저장했어요. 날짜별 지도 핀·AI 기준과 예산 금액에 반영했어요.'
-  :'숙소 정보를 저장했어요. 위치를 검색해 설정하면 지도 핀과 AI 기준에도 연결돼요.');
+  ?'숙소를 저장했어요. 날짜별 지도 핀·AI 기준과 예산 금액에 반영했어요.'
+  :'숙소를 저장했어요. 위치를 검색해 설정하면 지도 핀과 AI 기준에도 연결돼요.');
 }
 
 function render(options={}){
