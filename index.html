@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-74';
+window.__RP_BUILD='2026-12-15-75';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -672,6 +672,9 @@ window.addEventListener('load',function(){
   .info-editor{border:1px solid #bfdbfe;border-radius:16px;background:#f8fbff;padding:14px}
   .info-editor .flight-entry,.info-editor .lodging-entry{border-top:0;padding-top:0}
   .info-editor-actions{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:12px}
+  .lodging-ac-wrap{position:relative;z-index:900}
+  .lodging-ac-wrap:focus-within{z-index:1300}
+  .lodging-search-hint{color:var(--muted);font-size:11.5px;line-height:1.5;margin:-2px 0 10px}
   .info-editor-actions .create-submit{width:auto;margin:0}
   @media(max-width:480px){.info-editor-actions{grid-template-columns:1fr}.info-editor-actions .create-submit{width:100%}}
 
@@ -2078,6 +2081,12 @@ function renderMap(options={}){
  if(lodgingHasCoords(dayLodging)){
   addMapMarker({...dayLodging,name:dayLodging.name||'숙소',meta:'숙소 기준점 · 일정 장소가 아니에요'},'⌂','숙소 · '+(dayLodging.name||'숙소 위치'),'#0f766e',19,null,950);
  }
+ // 정보 탭에서 방금 고른 숙소는 오늘 날짜 범위가 아니어도 핀을 바로 보여준다.
+ const focusLodging=options.focusPlace&&options.focusPlace.id
+  ?tripLodgings(activeTrip).find(lodging=>lodging.id===options.focusPlace.id&&lodgingHasCoords(lodging)):null;
+ if(focusLodging&&(!dayLodging||focusLodging.id!==dayLodging.id)){
+  addMapMarker({...focusLodging,name:focusLodging.name||'숙소',meta:'숙소 기준점 · 일정 장소가 아니에요'},'⌂','숙소 · '+(focusLodging.name||'숙소 위치'),'#0f766e',19,null,960);
+ }
  if(places.length>1)gpolyline=dashedLine(places,'#2563eb',4);
  if(options.focusPlace){
   if(options.firstPlace){
@@ -2441,7 +2450,14 @@ function formattableText(v){
 function attachCustomAutocomplete(opts){
  const input=document.querySelector(opts.inputSelector);
  const wrap=document.querySelector(opts.wrapSelector);
- if(!input||!wrap||autocompleteControllers[opts.key])return autocompleteControllers[opts.key]||null;
+ if(!input||!wrap)return null;
+ const existingCtrl=autocompleteControllers[opts.key];
+ if(existingCtrl){
+  if(existingCtrl.input===input&&existingCtrl.dropdown.parentElement===wrap)return existingCtrl;
+  // 정보 탭처럼 DOM이 다시 그려지는 화면은 옛 입력칸에 붙은 컨트롤러를 버리고 새로 붙인다.
+  clearTimeout(existingCtrl.timer);clearTimeout(existingCtrl.blurTimer);existingCtrl.seq++;
+  delete autocompleteControllers[opts.key];
+ }
  const dropdown=document.createElement('div');
  dropdown.className='ac-dropdown';
  dropdown.hidden=true;
@@ -3648,6 +3664,95 @@ function focusInfoEditor(kind,id){
 function infoField(label,id,value,type='text',placeholder='',attrs=''){
  return '<div class="form-field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" value="'+esc(value||'')+'" placeholder="'+esc(placeholder)+'" '+attrs+'></div>';
 }
+function lodgingSearchField(label,id,value,placeholder){
+ return '<div class="form-field wide"><label for="'+id+'">'+label+'</label><div class="lodging-ac-wrap" id="'+id+'Wrap"><input id="'+id+'" type="text" value="'+esc(value||'')+'" placeholder="'+esc(placeholder)+'" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>';
+}
+async function applyInfoLodgingCandidate(lodgingId,candidate,source){
+ if(!canViewTripInfo(activeTrip)||!candidate)return;
+ const exact=await fetchExactLodgingCandidate(candidate);
+ if(!exact)throw new Error('no coords');
+ const collected=collectInfoForms();
+ if(collected.error){setInfoStatus(collected.error,true);return;}
+ const index=collected.lodgings.findIndex(lodging=>lodging.id===lodgingId);
+ if(index<0)return;
+ const prev=collected.lodgings[index];
+ // 주소로 찾은 경우 사용자가 직접 적어둔 숙소 이름은 그대로 둔다.
+ const keepName=source==='address'&&prev.name&&!/^숙소\s*\d+$/.test(prev.name);
+ const saved=normalizeLodging({
+  ...prev,...exact,id:prev.id,
+  name:keepName?prev.name:(exact.name||prev.name),
+  address:exact.address||prev.address,
+  cityName:prev.cityName||dayCity(activeTrip,current).name
+ },prev.id);
+ collected.lodgings[index]=saved;
+ applyCollectedInfoForms(collected);
+ infoFormDirty=false;justSavedInfoCard='';
+ editingLodgingIds.add(saved.id);
+ mapOverview=false;mapFitPending=true;
+ render({focusPlace:saved,firstPlace:true});
+ renderTripList();
+ setInfoStatus('지도에 숙소 핀을 찍었어요. 날짜·금액을 확인하고 숙소 저장을 눌러주세요.');
+ const entry=document.querySelector('[data-lodging-entry][data-lodging-id="'+CSS.escape(saved.id)+'"]');
+ const inputs=entry?entry.querySelectorAll('input'):[];
+ const targetInput=source==='address'?inputs[1]:inputs[0];
+ if(targetInput)targetInput.focus({preventScroll:true});
+}
+async function resolveInfoLodgingQuery(lodgingId,query,source){
+ const q=String(query||'').trim();
+ if(!q||/^숙소\s*\d+$/.test(q))return;
+ if(!mapsReady||!window.google||!google.maps){setInfoStatus('지도를 불러온 뒤 검색 결과가 떠요. 잠시 후 다시 입력해보세요.',true);return;}
+ setInfoStatus('구글지도에서 숙소를 찾는 중이에요…');
+ try{
+  const lodging=tripLodgings(activeTrip).find(item=>item.id===lodgingId);
+  const city=(activeTrip.cities||[]).find(c=>lodging&&sameCityName(c.name,lodging.cityName))||dayCity(activeTrip,current);
+  const exact=await resolveLodgingAddress(q,city);
+  if(!exact){setInfoStatus('찾지 못했어요. 숙소 이름이나 주소를 조금 바꿔 입력해보세요.',true);return;}
+  await applyInfoLodgingCandidate(lodgingId,exact,source);
+ }catch(e){
+  console.warn('[routepang] 정보 탭 숙소 검색 실패',e);
+  setInfoStatus('숙소 위치를 확인하지 못했어요. 검색 결과에서 다시 골라주세요.',true);
+ }
+}
+function attachInfoLodgingAutocomplete(){
+ // 다시 그려진 정보 탭에서 사라진 입력칸의 컨트롤러는 정리한다.
+ Object.keys(autocompleteControllers).forEach(key=>{
+  const ctrl=autocompleteControllers[key];
+  if(key.startsWith('infoLodging')&&ctrl&&!ctrl.input.isConnected){
+   clearTimeout(ctrl.timer);clearTimeout(ctrl.blurTimer);ctrl.seq++;
+   delete autocompleteControllers[key];
+  }
+ });
+ document.querySelectorAll('[data-lodging-entry]').forEach(entry=>{
+  const lodgingId=entry.dataset.lodgingId;if(!lodgingId)return;
+  const index=entry.dataset.lodgingEntry;
+  [['Name','name'],['Address','address']].forEach(([suffix,source])=>{
+   const inputId='lodging'+index+suffix;
+   attachCustomAutocomplete({
+    key:'infoLodging'+suffix+'-'+lodgingId,
+    region:null,
+    inputSelector:'#'+inputId,
+    wrapSelector:'#'+inputId+'Wrap',
+    locationBias:()=>{
+     const lodging=tripLodgings(activeTrip).find(item=>item.id===lodgingId);
+     const city=(activeTrip.cities||[]).find(c=>lodging&&sameCityName(c.name,lodging.cityName))||dayCity(activeTrip,current);
+     const c=cityCenterOf(city);
+     return{center:{lat:c.lat,lng:c.lng},radius:50000};
+    },
+    onEnter:()=>{
+     const input=document.querySelector('#'+inputId);
+     resolveInfoLodgingQuery(lodgingId,input?input.value:'',source);
+    },
+    onSelect:async(placePrediction)=>{
+     const place=placePrediction.toPlace();
+     await place.fetchFields({fields:['displayName','formattedAddress','location','id']});
+     const candidate=lodgingCandidateFromPlace(place);
+     if(!candidate){setInfoStatus('좌표가 없는 장소라 숙소로 설정할 수 없어요.',true);return;}
+     await applyInfoLodgingCandidate(lodgingId,candidate,source);
+    }
+   });
+  });
+ });
+}
 function flightLegFields(prefix,title,leg,defaultDate){
  return '<div class="info-leg"><h3>'+title+'</h3><div class="form-grid">'
   +infoField('출발 공항',prefix+'From',leg.from,'text','예: 인천 ICN')
@@ -3691,16 +3796,16 @@ function lodgingEntryFields(lodging,index){
   +'<div class="info-summary"><div class="info-summary-row"><b>'+esc(lodging.address||lodging.cityName||'위치 미입력')+'</b><span>'
   +esc([lodgingHasCoords(lodging)?'지도 핀·AI 기준 연결됨':'위치 좌표 없음',lodging.amount?'금액 '+formatInfoAmount(lodging.amount)+' · 예산 반영':''].filter(Boolean).join(' · '))
   +'</span></div></div>'
+  +'<p class="lodging-search-hint">숙소 이름이나 주소를 입력하면 구글지도 검색 결과가 바로 떠요. 결과를 고르면 지도에 핀이 찍혀요.</p>'
   +'<div class="form-grid">'
-  +infoField('숙소 이름',prefix+'Name',lodging.name,'text','예: 호텔 이름')
-  +infoField('숙소 주소',prefix+'Address',lodging.address,'text','에어비앤비는 주소만 넣어도 돼요').replace('class="form-field"','class="form-field wide"')
+  +lodgingSearchField('숙소 이름 검색',prefix+'Name',lodging.name,'예: 시드니 샹그릴라')
+  +lodgingSearchField('숙소 주소 검색',prefix+'Address',lodging.address,'에어비앤비는 주소만 넣어도 돼요')
   +infoField('금액 ('+infoBudgetCurrency()+')',prefix+'Amount',lodging.amount||'','number','예산에 자동 반영','min="0" step="any" inputmode="decimal"')
   +infoField('체크인 날짜',prefix+'CheckInDate',lodging.checkInDate,'date')
   +infoField('체크인 시간',prefix+'CheckInTime',lodging.checkInTime,'time')
   +infoField('체크아웃 날짜',prefix+'CheckOutDate',lodging.checkOutDate,'date')
   +infoField('체크아웃 시간',prefix+'CheckOutTime',lodging.checkOutTime,'time')
   +'</div>'
-  +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="openLodgingModal(\''+esc(lodging.id)+'\')">'+(lodgingHasCoords(lodging)?'위치 바꾸기':'위치 검색해서 설정')+'</button></div>'
   +'<div class="info-editor-actions"><button class="primary create-submit" type="button" onclick="saveLodgingInfo(\''+esc(lodging.id)+'\')">숙소 저장</button>'
   +'<button class="soft create-submit" style="color:#dc2626" type="button" onclick="deleteLodgingEntry(\''+esc(lodging.id)+'\')">이 숙소 지우기</button></div></div></div>';
 }
@@ -3726,7 +3831,7 @@ function renderInfoSection(){
    :'<div class="info-empty">아직 추가한 항공이 없어요.</div>')
   +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="addFlightEntry()">항공 추가 +</button></div>'
   +'<p class="info-amount-note">금액을 비우거나 항공을 지우면 예산에 반영된 금액도 함께 사라져요. 같은 항공 건은 예산에 한 번만 들어가요.</p></div>'
-  +'<div class="info-card"><h2>숙소</h2><p class="info-note">필요한 숙소만 직접 추가해주세요. 숙소를 옮긴다면 여러 곳을 추가하고 체크인·체크아웃 날짜 범위를 정해주세요. 그 날짜 AI 동선은 해당 숙소 기준으로 짜요. 금액은 예산 사전 지출에 자동으로 반영돼요.</p>'
+  +'<div class="info-card"><h2>숙소</h2><p class="info-note">필요한 숙소만 직접 추가해주세요. 숙소를 옮긴다면 여러 곳을 추가하고 체크인·체크아웃 날짜 범위를 정해주세요. 이름이나 주소를 입력하면 구글지도 검색 결과가 바로 뜨고, 고르면 지도에 핀이 찍혀요. 그 날짜 AI 동선은 해당 숙소 기준으로 짜요. 금액은 예산 사전 지출에 자동으로 반영돼요.</p>'
   +(lodgings.length
    ?'<div class="info-saved-list">'+lodgings.map((lodging,index)=>lodgingEntryFields(lodging,index)).join('')+'</div>'
    :'<div class="info-empty">아직 추가한 숙소가 없어요.</div>')
@@ -3737,6 +3842,7 @@ function renderInfoSection(){
   input.addEventListener('input',()=>{infoFormDirty=true;});
   input.addEventListener('change',()=>{infoFormDirty=true;});
  });
+ attachInfoLodgingAutocomplete();
  if(justSavedInfoCard){
   const savedKey=justSavedInfoCard;
   setTimeout(()=>{if(justSavedInfoCard===savedKey)justSavedInfoCard='';},600);
@@ -3966,7 +4072,7 @@ function addLodgingEntry(){
  if(lodgings.length>=20){setInfoStatus('숙소는 최대 20곳까지 넣을 수 있어요.',true);return;}
  const last=[...lodgings].sort((a,b)=>String(a.checkOutDate||a.checkInDate||'').localeCompare(String(b.checkOutDate||b.checkInDate||''))).pop();
  const lodging=normalizeLodging({
-  id:newLodgingId(),name:'숙소 '+(lodgings.length+1),
+  id:newLodgingId(),name:'',
   cityName:dayCity(activeTrip,current).name,
   checkInDate:(last&&(last.checkOutDate||last.checkInDate))||activeTrip.start||'',
   checkOutDate:activeTrip.end||''
@@ -3975,7 +4081,7 @@ function addLodgingEntry(){
  collected.lodgings=lodgings;
  applyCollectedInfoForms(collected);infoFormDirty=false;justSavedInfoCard='';
  editingLodgingIds.add(lodging.id);
- render();setInfoStatus('숙소를 추가했어요. 이름·날짜 범위·금액을 적고 저장해주세요.');focusInfoEditor('lodging',lodging.id);
+ render();setInfoStatus('숙소 이름이나 주소를 입력하면 구글지도 검색 결과가 떠요. 결과를 고르면 지도에 핀이 찍혀요.');focusInfoEditor('lodging',lodging.id);
 }
 function deleteLodgingEntry(lodgingId){
  if(!canViewTripInfo(activeTrip))return;
@@ -3995,13 +4101,14 @@ async function saveLodgingInfo(lodgingId=''){
  for(let i=0;i<collected.lodgings.length;i++){
   const lodging=collected.lodgings[i];
   if(lodgingId&&lodging.id!==lodgingId)continue;
-  if(lodging.address&&!lodgingHasCoords(lodging)){
-   setInfoStatus('숙소 주소의 정확한 위치를 찾는 중이에요…');
+  const query=lodging.address||(lodging.name&&!/^숙소\s*\d+$/.test(lodging.name)?lodging.name:'');
+  if(query&&!lodgingHasCoords(lodging)){
+   setInfoStatus('숙소의 정확한 위치를 구글지도에서 찾는 중이에요…');
    try{
     const city=(activeTrip.cities||[]).find(c=>sameCityName(c.name,lodging.cityName))||dayCity(activeTrip,current);
-    const exact=await resolveLodgingAddress(lodging.address,city);
-    if(exact)collected.lodgings[i]=normalizeLodging({...lodging,...exact,id:lodging.id,name:lodging.name||exact.name});
-   }catch(e){console.warn('[routepang] 숙소 주소 좌표 조회 실패',e);}
+    const exact=await resolveLodgingAddress(query,city);
+    if(exact)collected.lodgings[i]=normalizeLodging({...lodging,...exact,id:lodging.id,name:lodging.name||exact.name,address:exact.address||lodging.address});
+   }catch(e){console.warn('[routepang] 숙소 좌표 조회 실패',e);}
   }
  }
  if(lodgingId&&!collected.lodgings.some(lodging=>lodging.id===lodgingId)){
@@ -4010,10 +4117,12 @@ async function saveLodgingInfo(lodgingId=''){
  applyCollectedInfoForms(collected);infoFormDirty=false;
  if(lodgingId){editingLodgingIds.delete(lodgingId);justSavedInfoCard='lodging:'+lodgingId;}
  else{editingLodgingIds.clear();justSavedInfoCard='';}
- render();
- syncInfoBudget(collected.lodgings.some(lodgingHasCoords)
-  ?'숙소를 저장했어요. 날짜별 지도 핀·AI 기준과 예산 금액에 반영했어요.'
-  :'숙소를 저장했어요. 위치를 검색해 설정하면 지도 핀과 AI 기준에도 연결돼요.');
+ const savedTarget=lodgingId?collected.lodgings.find(lodging=>lodging.id===lodgingId):null;
+ if(savedTarget&&lodgingHasCoords(savedTarget)){mapOverview=false;mapFitPending=true;}
+ render(savedTarget&&lodgingHasCoords(savedTarget)?{focusPlace:savedTarget,firstPlace:true}:{});
+ syncInfoBudget(savedTarget&&lodgingHasCoords(savedTarget)
+  ?'숙소를 저장했어요. 지도 핀·AI 기준과 예산 금액에 반영했어요.'
+  :'숙소를 저장했어요. 이름이나 주소를 입력해 검색 결과를 고르면 지도 핀과 AI 기준에도 연결돼요.');
 }
 
 function render(options={}){
