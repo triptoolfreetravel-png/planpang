@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-84';
+window.__RP_BUILD='2026-12-15-85';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -4700,6 +4700,7 @@ function createTrip(){
 syncDates();
 
 let selectedPace='적당히';
+let aiFillScope='day';
 let aiStyleHint='';
 function toggleAiStyle(style){
  const idx=selectedStyles.indexOf(style);
@@ -4717,6 +4718,15 @@ function toggleAiStyle(style){
  renderAiOptions();
 }
 function renderAiOptions(){
+ const scopeGrid=document.querySelector('#aiScopeGrid');
+ if(scopeGrid){
+  const totalDays=(typeof daysData!=='undefined'&&Array.isArray(daysData))?daysData.length:0;
+  scopeGrid.innerHTML=[['day','이 날짜만'],['all','전체 날짜'+(totalDays?' ('+totalDays+'일)':'')]].map(([v,label])=>`<button type="button" class="city ${aiFillScope===v?'active':''}" aria-pressed="${aiFillScope===v}" onclick="aiFillScope='${v}';renderAiOptions();refreshAiModalState()">${label}</button>`).join('');
+  const scopeHint=document.querySelector('#aiScopeHint');
+  if(scopeHint)scopeHint.textContent=aiFillScope==='all'
+   ?'날짜 순서대로 하나씩 채워요. 날짜마다 숙소·항공편·스타일·추가 요청을 반영하고, 가득 찬 날짜는 건너뛰어요. 중간에 실패해도 이미 채운 날짜는 남아요.'
+   :'지금 보고 있는 날짜만 채워요.';
+ }
  document.querySelector('#aiStyleGrid').innerHTML=['맛집 중심','관광 중심','역사·문화','사진 스팟','쇼핑 중심','현지처럼'].map(g=>`<button type="button" class="city ${selectedStyles.includes(g)?'active':''}" aria-pressed="${selectedStyles.includes(g)}" onclick="toggleAiStyle('${g}')">${g}</button>`).join('');
  const hint=document.querySelector('#aiStyleHint');
  if(hint)hint.textContent=aiStyleHint||(selectedStyles.length>=2?'2개를 골랐어요. 다른 스타일을 누르면 먼저 고른 것부터 바뀌어요.':'최대 2개까지 고를 수 있어요.');
@@ -4787,16 +4797,17 @@ function refreshAiModalState(){
  const day=daysData[current];const city=dayCity(activeTrip,current);
  if(btn){
   btn.disabled=aiFillRunning;
-  btn.textContent=aiFillRunning?'AI가 동선을 짜고 있어요…':(!currentUser?'로그인하고 AI 무료로 쓰기':'AI로 이 날짜 채우기');
+  btn.textContent=aiFillRunning?'AI가 동선을 짜고 있어요…':(!currentUser?'로그인하고 AI 무료로 쓰기':(aiFillScope==='all'?'AI로 전체 날짜 채우기':'AI로 이 날짜 채우기'));
  }
  if(!aiFillRunning&&!document.querySelector('#aiStatus').dataset.keep){
   setAiStatus(!currentUser
    ?'AI 일정은 로그인 후 무료로 쓸 수 있어요. 직접 짜는 동선은 로그인 없이도 전부 무료예요.'
-   :'<b>'+esc(day.label)+' · '+esc(city.name)+'</b> 동선을 AI가 무료로 채워드려요. 실제 장소만 확인해서 넣어요.');
+   :(aiFillScope==='all'?'<b>전체 '+daysData.length+'일</b> 동선을 날짜 순서대로 AI가 무료로 채워드려요. 실제 장소만 확인해서 넣어요.':'<b>'+esc(day.label)+' · '+esc(city.name)+'</b> 동선을 AI가 무료로 채워드려요. 실제 장소만 확인해서 넣어요.'));
  }
 }
 function openAiModal(){
  if(isSampleReadOnly())return;
+ aiFillScope='day';
  aiStyleHint='';
  renderAiOptions();
  const st=document.querySelector('#aiStatus');if(st)delete st.dataset.keep;
@@ -5413,24 +5424,23 @@ function rebuildAiDay(mode){
  if(aiFillRunning)return;
  runAiFillDay({rebuildMode:mode==='clear-all'?'clear-all':'keep-manual'});
 }
-async function runAiFillDay(options={}){
- if(aiFillRunning)return;
- if(!currentUser){closeAiModal();showScreen('login');return;}
- if(activeTrip.sample)return; // 예시는 보기 전용이라 AI 채우기도 막는다.
- const trip=activeTrip,dayIndex=current,day=daysData[dayIndex],city=dayCity(trip,dayIndex);
- const rebuildMode=options&&options.rebuildMode;
- if(!rebuildMode&&day.places.length>=7){showAiRebuildOptions();return;}
+function aiFillInputs(){
+ return {
+  mustVisitText:(document.querySelector('#aiMustVisit').value||'').trim(),
+  avoid:(document.querySelector('#aiAvoid').value||'').trim(),
+  extraRequest:(document.querySelector('#aiExtraRequest')?.value||'').trim(),
+  styles:selectedStyles.slice(0,2),
+  pace:selectedPace
+ };
+}
+async function fillAiOneDay({trip,dayIndex,rebuildMode,inputs,onVerify,otherDaysPlaces,fillScope}){
+ const day=daysData[dayIndex],city=dayCity(trip,dayIndex);
  // 다시 짜다 실패하면 원래 일정을 되돌릴 수 있게 먼저 복사해둔다.
  const rebuildSnapshot=rebuildMode?JSON.parse(JSON.stringify(day.places)):null;
  if(rebuildMode==='clear-all')day.places=[];
  else if(rebuildMode==='keep-manual')day.places=day.places.filter(place=>!isAiGeneratedPlace(place));
- const mustVisitText=(document.querySelector('#aiMustVisit').value||'').trim();
+ const mustVisitText=inputs.mustVisitText;
  const mustItems=parseMustVisitItems(mustVisitText);
- aiFillRunning=true;
- const st=document.querySelector('#aiStatus');if(st)st.dataset.keep='1';
- refreshAiModalState();
- setAiStatus('AI가 <b>'+esc(city.name)+' '+esc(day.label)+'</b> 동선을 짜고 있어요…');
- showAiLoading(city.name,day.label);
  try{
   const aiController=('AbortController' in window)?new AbortController():null;
   const aiTimeout=aiController?setTimeout(()=>aiController.abort(),95000):null;
@@ -5444,19 +5454,23 @@ async function runAiFillDay(options={}){
     city:city.name,
     country:city.country||city.region||'',
     date:day.dateISO||day.date||'',
-    styles:selectedStyles.slice(0,2),
-    style:selectedStyles.slice(0,2).join(', '),
-    pace:selectedPace,
+    styles:inputs.styles,
+    style:inputs.styles.join(', '),
+    pace:inputs.pace,
     mustVisit:mustVisitText,
-    avoid:(document.querySelector('#aiAvoid').value||'').trim(),
-    extraRequest:(document.querySelector('#aiExtraRequest')?.value||'').trim(),
+    avoid:inputs.avoid,
+    extraRequest:inputs.extraRequest,
     lodging:lodgingWithoutAmount(lodgingEndpointsForDay(trip,dayIndex).end||lodgingEndpointsForDay(trip,dayIndex).start),
     startLodging:lodgingWithoutAmount(lodgingEndpointsForDay(trip,dayIndex).start),
     endLodging:lodgingWithoutAmount(lodgingEndpointsForDay(trip,dayIndex).end),
     lodgings:tripLodgings(trip).map(lodgingWithoutAmount),
     flights:flightsWithoutAmount(tripFlights(trip)),
     cityCenter:(()=>{const c=cityCenterOf(city);return {name:city.name,lat:c.lat,lng:c.lng};})(),
-    existingPlaces:day.places.map(p=>p.name)
+    existingPlaces:day.places.map(p=>p.name),
+    fillScope:fillScope||'day',
+    tripDayIndex:dayIndex+1,
+    tripDayCount:trip.days.length,
+    otherDaysPlaces:(otherDaysPlaces||[]).map(p=>p.name).filter(Boolean).slice(0,80)
    }),
    signal:aiController?aiController.signal:undefined
    });
@@ -5480,11 +5494,13 @@ async function runAiFillDay(options={}){
    err.status=res.status;err.retryable=payload.retryable!==false;
    throw err;
   }
-  updateAiLoadingStep('장소 정보 확인 중');
-  setAiStatus('AI가 고른 장소를 실제 장소인지 확인하고 있어요…');
+  if(onVerify)onVerify();
+  else{updateAiLoadingStep('장소 정보 확인 중');setAiStatus('AI가 고른 장소를 실제 장소인지 확인하고 있어요…');}
   day.places.forEach(p=>{delete p.aiOrderIndex;});
   const existingIds=new Set(day.places.map(p=>p.placeId).filter(Boolean));
   const existingNames=new Set(day.places.map(p=>p.name));
+  const otherIds=new Set((otherDaysPlaces||[]).map(p=>p.placeId).filter(Boolean));
+  const otherNames=new Set((otherDaysPlaces||[]).map(p=>p.name).filter(Boolean));
   const hadExisting=day.places.length>0;
   let added=0,skipped=0;const mustExcluded=[];const mustRemoved=[];const addedThisRun=[];
   const mustCount=()=>mustItems.filter(item=>mustItemRepresented(item,day.places,city)).length;
@@ -5527,6 +5543,9 @@ async function runAiFillDay(options={}){
    if([dayEndpoints.start,dayEndpoints.end].some(dayLodging=>dayLodging&&((verified.placeId&&dayLodging.placeId===verified.placeId)
     ||(lodgingHasCoords(dayLodging)&&Math.abs(verified.lat-dayLodging.lat)<1e-6&&Math.abs(verified.lng-dayLodging.lng)<1e-6)))){
     skipped++;continue; // 숙소는 기준점이라 일정 장소로 넣지 않는다.
+   }
+   if((verified.placeId&&otherIds.has(verified.placeId))||otherNames.has(verified.name)){
+    skipped++;continue; // 전체 채우기에서 다른 날짜와 같은 장소를 반복하지 않는다.
    }
    if((verified.placeId&&existingIds.has(verified.placeId))||existingNames.has(verified.name)){
     // 이미 일정에 있는 같은 장소면 표기가 달라도 반영으로 표시한다.
@@ -5669,7 +5688,7 @@ async function runAiFillDay(options={}){
    emptyError.code=fullDay?'ai_day_full':'ai_empty';
    throw emptyError;
   }
-  mapOverview=false;mapFitPending=true;
+  if(dayIndex===current){mapOverview=false;mapFitPending=true;}
   render();renderTripList(); // render가 자동 저장 흐름을 탄다
   const resultHtml='<p><b>'+added+'곳</b>을 '+esc(day.label)+' 일정에 넣었어요.</p>'
    +(mustItems.length?'<p>꼭 가고 싶은 곳 '+mustDone+'/'+mustItems.length+'곳 반영했어요.'
@@ -5677,19 +5696,38 @@ async function runAiFillDay(options={}){
    +(mustExcludedFinal.length?'<p>제외: <b>'+esc(mustExcludedFinal.join(', '))+'</b><br>하루에 다 넣기 어려워 제외했어요. 다른 날짜에 넣어보세요.</p>':'')
    +(mustMissedFinal.length?'<p>찾지 못한 곳: <b>'+esc(mustMissedFinal.join(', '))+'</b></p>':'')
    +(skipped?'<p>확인되지 않은 '+skipped+'곳은 제외했어요.</p>':'');
-  setAiStatus(resultHtml);
-  if(added||mustItems.length){
-   aiFillRunning=false;
-   document.querySelector('#aiModal').classList.remove('active');
-   showAiResult(resultHtml,'modal:aiModal');
-  }
+  return {added,skipped,resultHtml,dayLabel:day.label,cityName:city.name};
  }catch(e){
-  console.warn('[routepang] AI 채우기 실패',e);
   if(rebuildSnapshot){
    // 새 동선을 만들지 못했으면 비우기 전 일정으로 되돌린다.
    day.places=rebuildSnapshot;
    render();renderTripList();
   }
+  throw e;
+ }
+}
+async function runAiFillDay(options={}){
+ if(aiFillRunning)return;
+ if(!currentUser){closeAiModal();showScreen('login');return;}
+ if(activeTrip.sample)return; // 예시는 보기 전용이라 AI 채우기도 막는다.
+ if(aiFillScope==='all'&&!options.rebuildMode)return runAiFillAllDays();
+ const trip=activeTrip,dayIndex=current,day=daysData[dayIndex],city=dayCity(trip,dayIndex);
+ const rebuildMode=options&&options.rebuildMode;
+ if(!rebuildMode&&day.places.length>=7){showAiRebuildOptions();return;}
+ const inputs=aiFillInputs();
+ aiFillRunning=true;
+ const st=document.querySelector('#aiStatus');if(st)st.dataset.keep='1';
+ refreshAiModalState();
+ setAiStatus('AI가 <b>'+esc(city.name)+' '+esc(day.label)+'</b> 동선을 짜고 있어요…');
+ showAiLoading(city.name,day.label);
+ try{
+  const result=await fillAiOneDay({trip,dayIndex,rebuildMode,inputs,fillScope:'day'});
+  setAiStatus(result.resultHtml);
+  aiFillRunning=false;
+  document.querySelector('#aiModal').classList.remove('active');
+  showAiResult(result.resultHtml,'modal:aiModal');
+ }catch(e){
+  console.warn('[routepang] AI 채우기 실패',e);
   if(e&&e.code==='ai_day_full'&&!rebuildMode){
    showAiRebuildOptions();
   }else{
@@ -5699,13 +5737,83 @@ async function runAiFillDay(options={}){
     :(e&&e.message&&!/^ai \d+$/.test(e.message)?e.message:'AI 동선 만들기에 실패했어요. 잠시 후 다시 시도해주세요.');
    const retryCall=rebuildMode?("runAiFillDay({rebuildMode:'"+rebuildMode+"'})"):'runAiFillDay()';
    const retryButton=(e&&(e.code==='ai_daily_limit'||e.code==='ai_login_required'))?'':'<br><button type="button" class="ai-retry-btn" onclick="'+retryCall+'">다시 시도</button>';
-   setAiStatus(message+(rebuildSnapshot?'<br>원래 일정은 그대로 되돌려놨어요.':'')+retryButton);
+   setAiStatus(message+(rebuildMode?'<br>원래 일정은 그대로 되돌려놨어요.':'')+retryButton);
   }
  }finally{
   hideAiLoading();
   aiFillRunning=false;
   refreshAiModalState();
  }
+}
+async function runAiFillAllDays(){
+ const trip=activeTrip;
+ const inputs=aiFillInputs();
+ const allMustItems=parseMustVisitItems(inputs.mustVisitText);
+ const totalDays=daysData.length;
+ const results=[];
+ let stopped=false;
+ aiFillRunning=true;
+ const st=document.querySelector('#aiStatus');if(st)st.dataset.keep='1';
+ refreshAiModalState();
+ try{
+  for(let dayIndex=0;dayIndex<totalDays;dayIndex++){
+   const day=daysData[dayIndex],city=dayCity(trip,dayIndex);
+   const progress='전체 '+totalDays+'일 중 '+(dayIndex+1)+'일차';
+   showAiLoading(city.name,day.label+' · '+progress);
+   setAiStatus('<b>'+esc(progress)+'</b> · '+esc(city.name)+' '+esc(day.label)+' 동선을 짜고 있어요…');
+   if(day.places.length>=7){
+    results.push({dayLabel:day.label,cityName:city.name,status:'skipped',message:'이미 가득 차 있어 건너뛰었어요.'});
+    continue;
+   }
+   // 꼭 가고 싶은 곳은 여행 전체에서 한 번만 반영되게, 이미 들어간 항목은 빼고 보낸다.
+   const remainingMust=allMustItems.filter(item=>!daysData.some((d,i)=>mustItemRepresented(item,d.places,dayCity(trip,i))));
+   const otherDaysPlaces=daysData.flatMap((d,i)=>i===dayIndex?[]:d.places);
+   try{
+    const result=await fillAiOneDay({
+     trip,dayIndex,fillScope:'all',otherDaysPlaces,
+     inputs:{...inputs,mustVisitText:remainingMust.join(', ')},
+     onVerify:()=>{
+      updateAiLoadingStep('장소 정보 확인 중');
+      setAiStatus('<b>'+esc(progress)+'</b> · AI가 고른 장소를 실제 장소인지 확인하고 있어요…');
+     }
+    });
+    results.push({dayLabel:day.label,cityName:city.name,status:'done',added:result.added});
+    // 날짜가 끝날 때마다 바로 저장해 중간에 실패해도 된 날짜는 남는다.
+    render();renderTripList();schedulePersistActiveTrip();
+   }catch(e){
+    console.warn('[routepang] AI 전체 채우기 날짜 실패',dayIndex,e);
+    const timedOut=e&&(e.name==='AbortError');
+    const message=timedOut?'생성이 오래 걸려 멈췄어요.'
+     :(e&&e.message&&!/^ai \d+$/.test(e.message)?e.message:'AI 동선 만들기에 실패했어요.');
+    results.push({dayLabel:day.label,cityName:city.name,status:'failed',message});
+    if(e&&(e.code==='ai_daily_limit'||e.code==='ai_login_required')){stopped=true;break;}
+   }
+  }
+ }finally{
+  hideAiLoading();
+  aiFillRunning=false;
+ }
+ const done=results.filter(r=>r.status==='done');
+ const totalAdded=done.reduce((sum,r)=>sum+(r.added||0),0);
+ const lines=results.map(r=>{
+  if(r.status==='done')return '<p><b>'+esc(r.dayLabel)+' · '+esc(r.cityName)+'</b> — '+r.added+'곳 넣었어요.</p>';
+  if(r.status==='skipped')return '<p><b>'+esc(r.dayLabel)+' · '+esc(r.cityName)+'</b> — '+esc(r.message)+'</p>';
+  return '<p><b>'+esc(r.dayLabel)+' · '+esc(r.cityName)+'</b> — 실패했어요. '+esc(r.message)+'</p>';
+ }).join('');
+ const notTried=totalDays-results.length;
+ const summary='<p><b>전체 '+totalDays+'일 중 '+done.length+'일</b>을 채웠어요. 모두 '+totalAdded+'곳을 넣었어요.</p>'
+  +lines
+  +(notTried>0?'<p>남은 '+notTried+'일은 아직 채우지 않았어요.</p>':'')
+  +(done.length&&results.some(r=>r.status!=='done')?'<p>채운 날짜 일정은 그대로 저장해뒀어요.</p>':'');
+ render();renderTripList();schedulePersistActiveTrip();
+ if(totalAdded>0){
+  setAiStatus(summary);
+  document.querySelector('#aiModal').classList.remove('active');
+  showAiResult(summary,'modal:aiModal');
+ }else{
+  setAiStatus(summary+(stopped?'':'<br><button type="button" class="ai-retry-btn" onclick="runAiFillDay()">다시 시도</button>'));
+ }
+ refreshAiModalState();
 }
 
 // ── 왼쪽 가장자리 스와이프 뒤로가기 (아이폰/갤럭시 제스처 습관) ──
@@ -6931,6 +7039,7 @@ initAuthAndTrips();
 </script>
 
 <div class="modal-backdrop" id="aiModal" onclick="if(event.target===this)closeAiModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>AI에게 맡기기 전에</h2><p>취향을 알려주면 동선과 맛집을 더 잘 맞춰드릴게요. 로그인하면 AI 일정을 무료로 만들 수 있어요.</p></div><button class="icon" onclick="closeAiModal()">×</button></div>
+<div class="field-label">채울 범위</div><div class="city-grid" id="aiScopeGrid" style="grid-template-columns:repeat(2,1fr)"></div><div id="aiScopeHint" aria-live="polite" style="color:var(--muted);font-size:12px;font-weight:700;margin-top:8px;line-height:1.55"></div>
 <div class="field-label">여행 스타일 <span style="color:var(--muted);font-size:13px">최대 2개</span></div><div class="city-grid" id="aiStyleGrid"></div><div id="aiStyleHint" aria-live="polite" style="color:var(--muted);font-size:12px;font-weight:700;margin-top:8px"></div>
 <div class="field-label">일정 속도</div><div class="city-grid" id="aiPaceGrid"></div>
 <div class="field-label">꼭 가고 싶은 곳</div><input class="text-input" id="aiMustVisit" placeholder="예: 사그라다 파밀리아, 꿀대구 맛집">
