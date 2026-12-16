@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-77';
+window.__RP_BUILD='2026-12-15-78';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -3002,7 +3002,33 @@ function manualTravelText(settings){
  if(settings.memo)parts.push(settings.memo);
  return parts.join(' · ');
 }
-function travelLineHtml(day,a,b,index){
+function lodgingTravelEndpoint(dayIndex=current){
+ const lodging=lodgingForDay(activeTrip,dayIndex);
+ if(!lodgingHasCoords(lodging))return null;
+ const city=dayCity(activeTrip,dayIndex);
+ return {...lodging,lat:Number(lodging.lat),lng:Number(lodging.lng),name:lodging.name||lodging.address||'숙소',cityName:lodging.cityName||(city&&city.name)||''};
+}
+function isSameTravelEndpoint(a,b){
+ if(!a||!b)return false;
+ if(a.placeId&&b.placeId&&a.placeId===b.placeId)return true;
+ return hasCoords(a)&&hasCoords(b)&&straightDistanceKm(a,b)<0.03;
+}
+function travelPairAt(index,day=daysData[current]){
+ if(!day||!Array.isArray(day.places)||!day.places.length)return null;
+ const lodging=lodgingTravelEndpoint(current);
+ if(index===-1){
+  const b=day.places[0];
+  return lodging&&!isSameTravelEndpoint(lodging,b)?{a:lodging,b,index,label:'숙소 출발'}:null;
+ }
+ if(index===day.places.length-1){
+  const a=day.places[index];
+  return lodging&&!isSameTravelEndpoint(a,lodging)?{a,b:lodging,index,label:'숙소 복귀'}:null;
+ }
+ if(index>=0&&index<day.places.length-1)return {a:day.places[index],b:day.places[index+1],index,label:''};
+ return null;
+}
+function travelLineHtml(day,a,b,index,label=''){
+ if(!a||!b)return '';
  const settings=travelSegmentSettings(a,b);
  const manual=isManualTravel(settings);
  if(!travelSegmentEligible(a,b)&&!manual&&!settings.hidden)return '';
@@ -3014,14 +3040,16 @@ function travelLineHtml(day,a,b,index){
  const transitKey=travelCacheKey(day,a,b,'TRANSIT',basis.key);
  const drivingKey=travelCacheKey(day,a,b,'DRIVING',basis.key);
  const directionsMode=manual?TRAVEL_MANUAL_MODES[settings.mode].directions:'transit';
- const text=manual?esc(manualTravelText(settings))+' <span class="travel-manual-badge">(직접 입력)</span>':'이동 시간 계산 중…';
- return `<div class="travel-line-wrap"><a class="travel-line" href="${esc(googleDirectionsUrl(a,b,directionsMode))}" target="_blank" rel="noopener" data-manual="${manual?'1':''}" data-travel-walk="${esc(walkKey)}" data-travel-transit="${esc(transitKey)}" data-travel-driving="${esc(drivingKey)}" data-directions-transit="${esc(googleDirectionsUrl(a,b,'transit'))}" data-directions-walking="${esc(googleDirectionsUrl(a,b,'walking'))}" data-directions-driving="${esc(googleDirectionsUrl(a,b,'driving'))}" title="구글지도에서 길찾기 열기"><span data-travel-text>${text}</span><span class="travel-arrow">›</span></a>${isSampleReadOnly()?'':`<button class="travel-edit" type="button" onclick="openSegmentModal(${index})" title="이동수단 직접 입력" aria-label="${esc(a.name)}에서 ${esc(b.name)} 이동수단 편집">✎</button>`}</div>`;
+ const labelText=label?esc(label)+' · ':'';
+ const text=labelText+(manual?esc(manualTravelText(settings))+' <span class="travel-manual-badge">(직접 입력)</span>':'이동 시간 계산 중…');
+ return `<div class="travel-line-wrap"><a class="travel-line" href="${esc(googleDirectionsUrl(a,b,directionsMode))}" target="_blank" rel="noopener" data-manual="${manual?'1':''}" data-travel-label="${esc(label)}" data-travel-walk="${esc(walkKey)}" data-travel-transit="${esc(transitKey)}" data-travel-driving="${esc(drivingKey)}" data-directions-transit="${esc(googleDirectionsUrl(a,b,'transit'))}" data-directions-walking="${esc(googleDirectionsUrl(a,b,'walking'))}" data-directions-driving="${esc(googleDirectionsUrl(a,b,'driving'))}" title="구글지도에서 길찾기 열기"><span data-travel-text>${text}</span><span class="travel-arrow">›</span></a>${isSampleReadOnly()?'':`<button class="travel-edit" type="button" onclick="openSegmentModal(${index})" title="이동수단 직접 입력" aria-label="${esc(a.name)}에서 ${esc(b.name)} 이동수단 편집">✎</button>`}</div>`;
 }
 let editingSegmentIndex=null;
 function openSegmentModal(index){
  if(isSampleReadOnly())return;
  const day=daysData[current];if(!day)return;
- const a=day.places[index],b=day.places[index+1];if(!a||!b)return;
+ const pair=travelPairAt(index,day);if(!pair)return;
+ const {a,b}=pair;
  editingSegmentIndex=index;
  const settings=travelSegmentSettings(a,b);
  document.querySelector('#segmentTitle').textContent=a.name+' → '+b.name;
@@ -3044,7 +3072,8 @@ function closeSegmentModal(){
 }
 function saveSegmentSettings(settings){
  const day=daysData[current];if(!day||editingSegmentIndex===null)return;
- const a=day.places[editingSegmentIndex],b=day.places[editingSegmentIndex+1];if(!a||!b)return;
+ const pair=travelPairAt(editingSegmentIndex,day);if(!pair)return;
+ const {a,b}=pair;
  if(!activeTrip.travelSegments||typeof activeTrip.travelSegments!=='object'||Array.isArray(activeTrip.travelSegments))activeTrip.travelSegments={};
  const key=travelSegmentKey(a,b);
  if(!settings||(!isManualTravel(settings)&&!settings.hidden))delete activeTrip.travelSegments[key];
@@ -3069,7 +3098,8 @@ function resetSegmentToAuto(){
 }
 function unhideTravelSegment(index){
  const day=daysData[current];if(!day)return;
- const a=day.places[index],b=day.places[index+1];if(!a||!b)return;
+ const pair=travelPairAt(index,day);if(!pair)return;
+ const {a,b}=pair;
  const settings={...travelSegmentSettings(a,b),hidden:false};
  if(!activeTrip.travelSegments)activeTrip.travelSegments={};
  const key=travelSegmentKey(a,b);
@@ -3078,11 +3108,14 @@ function unhideTravelSegment(index){
  render();
 }
 function dayTravelPairs(){
- const day=daysData[current];if(!day)return [];
+ const day=daysData[current];if(!day||!day.places.length)return [];
  const pairs=[];
- for(let i=0;i<day.places.length-1;i++){
-  const a=day.places[i],b=day.places[i+1],settings=travelSegmentSettings(a,b);
-  if(travelSegmentEligible(a,b)||isManualTravel(settings)||settings.hidden)pairs.push({a,b,settings,index:i});
+ // -1은 숙소→첫 장소, 마지막 인덱스는 마지막 장소→숙소다. 현재 순서에서 매번
+ // 다시 만들므로 첫/마지막 장소를 수동으로 추가·삭제·이동해도 구간이 따라간다.
+ for(let i=-1;i<day.places.length;i++){
+  const pair=travelPairAt(i,day);if(!pair)continue;
+  const {a,b,label}=pair,settings=travelSegmentSettings(a,b);
+  if(travelSegmentEligible(a,b)||isManualTravel(settings)||settings.hidden)pairs.push({a,b,settings,index:i,label});
  }
  return pairs;
 }
@@ -3111,8 +3144,9 @@ function paintTravelLine(el){
  const driving=travelCache.get(el.dataset.travelDriving);
  const textEl=el.querySelector('[data-travel-text]');
  if(!textEl)return;
+ const labelPrefix=el.dataset.travelLabel?el.dataset.travelLabel+' · ':'';
  if(travelServiceUnavailable){
-  textEl.textContent='이동 시간을 불러오지 못했어요';
+  textEl.textContent=labelPrefix+'이동 시간을 불러오지 못했어요';
   return;
  }
  const walkOk=walk&&walk.status==='ok',transitOk=transit&&transit.status==='ok';
@@ -3135,11 +3169,11 @@ function paintTravelLine(el){
  const loading=(!walk||walk.status==='loading')||(!transit||transit.status==='loading')||(!driving||driving.status==='loading');
  // walk가 skipped면 60분 이상이라 표시 대상이 아니므로 parts/loading에서 자연히 빠진다.
  if(parts.length){
-  textEl.innerHTML=esc(parts.join(' · '))+' <span class="travel-expected">(예상'+(loading?' · 계산 중':'')+')</span>';
+  textEl.innerHTML=esc(labelPrefix+parts.join(' · '))+' <span class="travel-expected">(예상'+(loading?' · 계산 중':'')+')</span>';
  }else if(loading){
-  textEl.textContent='이동 시간 계산 중…';
+  textEl.textContent=labelPrefix+'이동 시간 계산 중…';
  }else{
-  textEl.textContent='이동 시간 계산 불가';
+  textEl.textContent=labelPrefix+'이동 시간 계산 불가';
  }
 }
 function paintTravelLines(){
@@ -3151,11 +3185,9 @@ function currentTravelSegments(){
  const day=daysData[current];
  if(!day)return [];
  const segments=[];
- for(let i=0;i<day.places.length-1;i++){
-  const a=day.places[i],b=day.places[i+1];
-  const settings=travelSegmentSettings(a,b);
+ dayTravelPairs().forEach(({a,b,settings})=>{
   if(travelSegmentEligible(a,b)&&!settings.hidden&&!isManualTravel(settings))segments.push({day,a,b,basis:travelBasisFor(day,current)});
- }
+ });
  return segments;
 }
 function updateTravelTools(){
@@ -4138,7 +4170,10 @@ function render(options={}){
  document.querySelector('#routeMeta').textContent=d.places.length?d.places.length+'곳 · 지도에서 확인 중':'아직 장소가 없어요';
  const placeCardHtml=(p,i)=>`<article class="place"><div class="num">${i+1}</div><a class="place-main" href="${esc(googlePlaceUrl(p))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기"><h3>${esc(p.name)}</h3>${timeDisplayOn()?(isSampleReadOnly()?`<div class="place-time" data-place-time="${i}">${esc(placeTimeText(timeRanges[i]))}</div>`:`<button type="button" class="place-time" data-place-time="${i}" title="체류시간 수정" aria-label="${esc(p.name)} 체류시간 수정" onclick="event.preventDefault();event.stopPropagation();openStayModal(${i})">${esc(placeTimeText(timeRanges[i]))} ✎</button>`):''}<div class="meta">${esc(p.meta)}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}<span class="tag ${p.cls}">${esc(p.tag)}</span></a>${isSampleReadOnly()?'':`<div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button></div><div class="place-menu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},-1)">위로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},1)">아래로 이동</button>${timeDisplayOn()?`<button type="button" role="menuitem" onclick="closePlaceMenus();openStayModal(${i})">체류시간 수정</button>`:''}<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();removePlace(${i})">삭제</button></div>`}</article>`;
  const placesHtml=d.places.length?d.places.map((p,i)=>`<div class="place-drag-wrap" data-drag-item>${placeCardHtml(p,i)}${i<d.places.length-1?travelLineHtml(d,p,d.places[i+1],i):''}</div>`).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색해서 추가해보세요.<br>추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
- document.querySelector('#timeline').innerHTML=transferCardHtml()+placesHtml;
+ const lodgingStartPair=travelPairAt(-1,d),lodgingEndPair=travelPairAt(d.places.length-1,d);
+ const lodgingStartHtml=lodgingStartPair?travelLineHtml(d,lodgingStartPair.a,lodgingStartPair.b,-1,lodgingStartPair.label):'';
+ const lodgingEndHtml=lodgingEndPair?travelLineHtml(d,lodgingEndPair.a,lodgingEndPair.b,d.places.length-1,lodgingEndPair.label):'';
+ document.querySelector('#timeline').innerHTML=transferCardHtml()+lodgingStartHtml+placesHtml+lodgingEndHtml;
  // 이동 카드(도시 간)는 드래그 대상이 아니고 항상 맨 위에 고정된다.
  if(!isSampleReadOnly())attachDragList(document.querySelector('#timeline'),reorderPlace);
  renderLodgingChip();
