@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-78';
+window.__RP_BUILD='2026-12-15-79';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1579,6 +1579,19 @@ function lodgingForDay(trip=activeTrip,dayIndex=current){
  candidates.sort((a,b)=>String(b.checkInDate||'').localeCompare(String(a.checkInDate||'')));
  return candidates[0]||null;
 }
+function lodgingEndpointsForDay(trip=activeTrip,dayIndex=current){
+ if(!trip||!Array.isArray(trip.days)||!trip.days.length)return {start:null,end:null};
+ const safeIndex=Math.max(0,Math.min(dayIndex,trip.days.length-1));
+ const city=dayCity(trip,safeIndex);
+ const date=tripDayDateISO(trip,safeIndex);
+ const end=lodgingForDay(trip,safeIndex);
+ // 숙소 변경일: 전날 밤 숙소(오늘 체크아웃)에서 출발해 오늘 체크인 숙소로 복귀한다.
+ const previous=tripLodgings(trip).filter(lodging=>date&&lodging.checkOutDate===date
+  &&lodging.checkInDate&&lodging.checkInDate<date
+  &&(!lodging.cityName||!city||sameCityName(lodging.cityName,city.name)))
+  .sort((a,b)=>String(b.checkInDate||'').localeCompare(String(a.checkInDate||'')))[0]||null;
+ return {start:previous&&(!end||previous.id!==end.id)?previous:end,end};
+}
 function lodgingWithoutAmount(lodging){
  return lodging?{...lodging,amount:null}:null;
 }
@@ -2038,8 +2051,12 @@ function renderOverviewMap(bottomPad){
  // 날짜별 장소 핀(라벨=일차)과 도시 내 동선
  dayPoints.forEach((places,di)=>{
   places.forEach(p=>{addMapMarker(p,di+1,(di+1)+'일차 · '+p.name);bounds.extend({lat:p.lat,lng:p.lng});hasPoint=true;});
-  const overviewDayLodging=lodgingForDay(activeTrip,di);
-  const routePath=lodgingHasCoords(overviewDayLodging)&&places.length?[overviewDayLodging,...places,overviewDayLodging]:places;
+  const overviewEndpoints=lodgingEndpointsForDay(activeTrip,di);
+  const routePath=places.length?[
+   ...(lodgingHasCoords(overviewEndpoints.start)?[overviewEndpoints.start]:[]),
+   ...places,
+   ...(lodgingHasCoords(overviewEndpoints.end)?[overviewEndpoints.end]:[])
+  ]:places;
   dashedLine(routePath,'#2563eb',4);
  });
  // 장소가 없는 도시는 도시 중심점으로 표시
@@ -2079,17 +2096,21 @@ function renderMap(options={}){
  if(mapOverview&&plannerVisible){renderOverviewMap(bottomPad0);return;}
  const places=daysData[current].places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
  places.forEach((p,i)=>addMapMarker(p,i+1,p.name));
- const dayLodging=lodgingForDay(activeTrip,current);
- if(lodgingHasCoords(dayLodging)){
-  addMapMarker({...dayLodging,name:dayLodging.name||'숙소',meta:'숙소 기준점 · 일정 장소가 아니에요'},'⌂','숙소 · '+(dayLodging.name||'숙소 위치'),'#0f766e',19,null,950);
- }
+ const dayEndpoints=lodgingEndpointsForDay(activeTrip,current);
+ const dayLodging=dayEndpoints.end;
+ [dayEndpoints.start,dayEndpoints.end].filter((lodging,index,arr)=>lodgingHasCoords(lodging)&&arr.findIndex(item=>item&&item.id===lodging.id)===index)
+  .forEach(lodging=>addMapMarker({...lodging,name:lodging.name||'숙소',meta:'숙소 기준점 · 일정 장소가 아니에요'},'⌂','숙소 · '+(lodging.name||'숙소 위치'),'#0f766e',19,null,950));
  // 정보 탭에서 방금 고른 숙소는 오늘 날짜 범위가 아니어도 핀을 바로 보여준다.
  const focusLodging=options.focusPlace&&options.focusPlace.id
   ?tripLodgings(activeTrip).find(lodging=>lodging.id===options.focusPlace.id&&lodgingHasCoords(lodging)):null;
- if(focusLodging&&(!dayLodging||focusLodging.id!==dayLodging.id)){
+ if(focusLodging&&focusLodging.id!==(dayEndpoints.start||{}).id&&focusLodging.id!==(dayEndpoints.end||{}).id){
   addMapMarker({...focusLodging,name:focusLodging.name||'숙소',meta:'숙소 기준점 · 일정 장소가 아니에요'},'⌂','숙소 · '+(focusLodging.name||'숙소 위치'),'#0f766e',19,null,960);
  }
- const routePath=lodgingHasCoords(dayLodging)&&places.length?[dayLodging,...places,dayLodging]:places;
+ const routePath=places.length?[
+  ...(lodgingHasCoords(dayEndpoints.start)?[dayEndpoints.start]:[]),
+  ...places,
+  ...(lodgingHasCoords(dayEndpoints.end)?[dayEndpoints.end]:[])
+ ]:places;
  if(routePath.length>1)gpolyline=dashedLine(routePath,'#2563eb',4);
  if(options.focusPlace){
   if(options.firstPlace){
@@ -2102,8 +2123,9 @@ function renderMap(options={}){
   }
   mapFitPending=false;
  }else if(mapFitPending&&plannerVisible){
-  if(!places.length&&lodgingHasCoords(dayLodging)){
-   gmap.setCenter({lat:dayLodging.lat,lng:dayLodging.lng});gmap.setZoom(15);
+  if(!places.length&&(lodgingHasCoords(dayEndpoints.start)||lodgingHasCoords(dayEndpoints.end))){
+   const lodgingCenter=dayEndpoints.end&&lodgingHasCoords(dayEndpoints.end)?dayEndpoints.end:dayEndpoints.start;
+   gmap.setCenter({lat:lodgingCenter.lat,lng:lodgingCenter.lng});gmap.setZoom(15);
   }else if(!places.length){
    const c=cityCenterOf(dayCity());
    gmap.setCenter({lat:c.lat,lng:c.lng});gmap.setZoom(c.zoom||12);
@@ -2113,7 +2135,7 @@ function renderMap(options={}){
   }else{
    const bounds=new google.maps.LatLngBounds();
    places.forEach(p=>bounds.extend({lat:p.lat,lng:p.lng}));
-   if(lodgingHasCoords(dayLodging))bounds.extend({lat:dayLodging.lat,lng:dayLodging.lng});
+   [dayEndpoints.start,dayEndpoints.end].forEach(lodging=>{if(lodgingHasCoords(lodging))bounds.extend({lat:lodging.lat,lng:lodging.lng});});
    gmap.fitBounds(bounds,{top:76,right:44,bottom:bottomPad0,left:44});
   }
   mapFitPending=false;
@@ -3002,8 +3024,8 @@ function manualTravelText(settings){
  if(settings.memo)parts.push(settings.memo);
  return parts.join(' · ');
 }
-function lodgingTravelEndpoint(dayIndex=current){
- const lodging=lodgingForDay(activeTrip,dayIndex);
+function lodgingTravelEndpoint(dayIndex=current,kind='end'){
+ const lodging=lodgingEndpointsForDay(activeTrip,dayIndex)[kind];
  if(!lodgingHasCoords(lodging))return null;
  const city=dayCity(activeTrip,dayIndex);
  return {...lodging,lat:Number(lodging.lat),lng:Number(lodging.lng),name:lodging.name||lodging.address||'숙소',cityName:lodging.cityName||(city&&city.name)||''};
@@ -3015,13 +3037,12 @@ function isSameTravelEndpoint(a,b){
 }
 function travelPairAt(index,day=daysData[current]){
  if(!day||!Array.isArray(day.places)||!day.places.length)return null;
- const lodging=lodgingTravelEndpoint(current);
  if(index===-1){
-  const b=day.places[0];
+  const lodging=lodgingTravelEndpoint(current,'start'),b=day.places[0];
   return lodging&&!isSameTravelEndpoint(lodging,b)?{a:lodging,b,index,label:'숙소 출발'}:null;
  }
  if(index===day.places.length-1){
-  const a=day.places[index];
+  const lodging=lodgingTravelEndpoint(current,'end'),a=day.places[index];
   return lodging&&!isSameTravelEndpoint(a,lodging)?{a,b:lodging,index,label:'숙소 복귀'}:null;
  }
  if(index>=0&&index<day.places.length-1)return {a:day.places[index],b:day.places[index+1],index,label:''};
@@ -3442,17 +3463,21 @@ function lodgingRangeLabel(lodging){
 function renderLodgingChip(){
  const chip=document.querySelector('#lodgingChip');if(!chip)return;
  const lodgings=tripLodgings(activeTrip);
- const lodging=lodgingForDay(activeTrip,current);
+ const endpoints=lodgingEndpointsForDay(activeTrip,current);
+ const lodging=endpoints.end||endpoints.start;
+ const moving=endpoints.start&&endpoints.end&&endpoints.start.id!==endpoints.end.id;
  const editable=!isSampleReadOnly();
  chip.hidden=!editable&&!lodgings.length;
  chip.disabled=!editable;
  chip.classList.toggle('empty',!lodging);
- chip.textContent=lodging
-  ?('⌂ 숙소 · '+(lodging.name||lodging.address||'위치 설정됨'))
-  :(lodgings.length?('⌂ 숙소 '+lodgings.length+'곳 · 오늘 숙소 없음'):'⌂ 숙소 설정');
- chip.title=lodging
-  ?((lodging.name||'숙소')+(lodging.address?' · '+lodging.address:'')+' · '+lodgingRangeLabel(lodging))
-  :'숙소 위치와 날짜 범위를 정보 탭에서 설정';
+ chip.textContent=moving
+  ?('⌂ 숙소 이동 · '+(endpoints.start.name||'이전 숙소')+' → '+(endpoints.end.name||'새 숙소'))
+  :(lodging?('⌂ 숙소 · '+(lodging.name||lodging.address||'위치 설정됨'))
+  :(lodgings.length?('⌂ 숙소 '+lodgings.length+'곳 · 오늘 숙소 없음'):'⌂ 숙소 설정'));
+ chip.title=moving
+  ?((endpoints.start.name||'이전 숙소')+'에서 출발해 '+(endpoints.end.name||'새 숙소')+'로 복귀')
+  :(lodging?((lodging.name||'숙소')+(lodging.address?' · '+lodging.address:'')+' · '+lodgingRangeLabel(lodging))
+  :'숙소 위치와 날짜 범위를 정보 탭에서 설정');
 }
 function setLodgingStatus(text,error=false){
  const el=document.querySelector('#lodgingStatus');
@@ -4180,7 +4205,7 @@ function render(options={}){
  scheduleTravelTimes();
  const pins=document.querySelector('#mapPins');
  if(mapsReady&&gmap){renderMap(options);repairLodgingCoords();}
- else if(pins&&(d.places.length||lodgingHasCoords(lodgingForDay(activeTrip,current)))){pins.style.display='';const fallbackLodging=lodgingForDay(activeTrip,current);const fallbackPoints=[...d.places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)),...(lodgingHasCoords(fallbackLodging)?[fallbackLodging]:[])];const lats=fallbackPoints.map(p=>p.lat),lngs=fallbackPoints.map(p=>p.lng);const la0=Math.min(...lats),la1=Math.max(...lats),ln0=Math.min(...lngs),ln1=Math.max(...lngs);const pinPos=p=>({x:ln1>ln0?12+76*(p.lng-ln0)/(ln1-ln0):50,y:la1>la0?82-64*(p.lat-la0)/(la1-la0):50});pins.innerHTML=d.places.map((p,i)=>{const pos=pinPos(p);return `<div class="map-pin" style="left:${pos.x}%;top:${pos.y}%">${i+1}</div>`}).join('')+(lodgingHasCoords(fallbackLodging)?(()=>{const pos=pinPos(fallbackLodging);return `<div class="map-pin lodging" style="left:${pos.x}%;top:${pos.y}%">⌂</div>`;})():'')}
+ else if(pins&&(d.places.length||lodgingHasCoords(lodgingEndpointsForDay(activeTrip,current).start)||lodgingHasCoords(lodgingEndpointsForDay(activeTrip,current).end))){pins.style.display='';const fallbackEndpoints=lodgingEndpointsForDay(activeTrip,current);const fallbackLodgings=[fallbackEndpoints.start,fallbackEndpoints.end].filter((lodging,index,arr)=>lodgingHasCoords(lodging)&&arr.findIndex(item=>item&&item.id===lodging.id)===index);const fallbackPoints=[...d.places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)),...fallbackLodgings];const lats=fallbackPoints.map(p=>p.lat),lngs=fallbackPoints.map(p=>p.lng);const la0=Math.min(...lats),la1=Math.max(...lats),ln0=Math.min(...lngs),ln1=Math.max(...lngs);const pinPos=p=>({x:ln1>ln0?12+76*(p.lng-ln0)/(ln1-ln0):50,y:la1>la0?82-64*(p.lat-la0)/(la1-la0):50});pins.innerHTML=d.places.map((p,i)=>{const pos=pinPos(p);return `<div class="map-pin" style="left:${pos.x}%;top:${pos.y}%">${i+1}</div>`}).join('')+fallbackLodgings.map(lodging=>{const pos=pinPos(lodging);return `<div class="map-pin lodging" style="left:${pos.x}%;top:${pos.y}%">⌂</div>`;}).join('')}
  else if(pins){pins.innerHTML='';}
  applyPlannerTab();
  renderPhotoSection();
@@ -4739,7 +4764,8 @@ function refreshAiModalState(){
  const baseNote=document.querySelector('#aiBaseNote');
  if(baseNote&&activeTrip&&daysData[current]){
   const city=dayCity(activeTrip,current);
-  const lodging=lodgingForDay(activeTrip,current);
+  const lodgingEndpoints=lodgingEndpointsForDay(activeTrip,current);
+  const lodging=lodgingEndpoints.end||lodgingEndpoints.start;
   const flights=tripFlights(activeTrip);
   const date=daysData[current].dateISO||'';
   const flightNotes=[];
@@ -4753,9 +4779,11 @@ function refreshAiModalState(){
     if(!flightNotes.includes(note))flightNotes.push(note);
    }
   }));
-  baseNote.textContent=(lodgingHasCoords(lodging)
+  baseNote.textContent=(lodgingEndpoints.start&&lodgingEndpoints.end&&lodgingEndpoints.start.id!==lodgingEndpoints.end.id
+   ?'⌂ 숙소 이동일이에요. '+(lodgingEndpoints.start.name||'이전 숙소')+'에서 출발해 '+(lodgingEndpoints.end.name||'새 숙소')+'로 복귀하는 기준으로 짜요.'
+   :(lodgingHasCoords(lodging)
    ?'⌂ 숙소 '+(lodging.name||'위치')+'를 하루 시작·끝 기준으로 써요.'
-   :'숙소가 없어 '+city.name+' 시내 중심·대표 역을 기준으로 짜요. 정보 탭에서 숙소를 넣으면 그 위치 기준이 돼요.')
+   :'숙소가 없어 '+city.name+' 시내 중심·대표 역을 기준으로 짜요. 정보 탭에서 숙소를 넣으면 그 위치 기준이 돼요.'))
    +(flightNotes.length?' '+flightNotes.join(' · ')+'.':'');
  }
  const btn=document.querySelector('#aiFillDayBtn');
@@ -5050,8 +5078,9 @@ function orderAiDayPlaces(day,addedPlaces,city,hadExisting,anchor=null){
   for(let i=0;i<order.length;i++)for(let j=i+1;j<order.length;j++){
    if(originalOrder.get(order[i])>originalOrder.get(order[j]))inversions++;
   }
-  const anchorKm=anchor&&order.length
-   ?aiDistanceKm(anchor,order[0])*0.45+aiDistanceKm(order[order.length-1],anchor)*0.85
+  const anchorStart=anchor&&(anchor.start||anchor),anchorEnd=anchor&&(anchor.end||anchor);
+  const anchorKm=order.length
+   ?(anchorStart?aiDistanceKm(anchorStart,order[0])*0.45:0)+(anchorEnd?aiDistanceKm(order[order.length-1],anchorEnd)*0.85:0)
    :0;
   return metrics.distanceKm+metrics.crossings*12+anchorKm+inversions*0.01;
  };
@@ -5164,7 +5193,7 @@ function orderAiDayPlaces(day,addedPlaces,city,hadExisting,anchor=null){
    for(let i=0;i<partial.length;i++)for(let j=i+1;j<partial.length;j++){
     if(originalOrder.get(partial[i])>originalOrder.get(partial[j]))inversions++;
    }
-   const anchorKm=anchor&&partial.length?aiDistanceKm(anchor,partial[0])*0.45:0;
+   const anchorStart=anchor&&(anchor.start||anchor);const anchorKm=anchorStart&&partial.length?aiDistanceKm(anchorStart,partial[0])*0.45:0;
    return metrics.distanceKm+metrics.crossings*12+anchorKm+inversions*0.01;
   };
   const search=()=>{
@@ -5317,7 +5346,9 @@ async function runAiFillDay(){
     mustVisit:mustVisitText,
     avoid:(document.querySelector('#aiAvoid').value||'').trim(),
     extraRequest:(document.querySelector('#aiExtraRequest')?.value||'').trim(),
-    lodging:lodgingWithoutAmount(lodgingForDay(trip,dayIndex)),
+    lodging:lodgingWithoutAmount(lodgingEndpointsForDay(trip,dayIndex).end||lodgingEndpointsForDay(trip,dayIndex).start),
+    startLodging:lodgingWithoutAmount(lodgingEndpointsForDay(trip,dayIndex).start),
+    endLodging:lodgingWithoutAmount(lodgingEndpointsForDay(trip,dayIndex).end),
     lodgings:tripLodgings(trip).map(lodgingWithoutAmount),
     flights:flightsWithoutAmount(tripFlights(trip)),
     cityCenter:(()=>{const c=cityCenterOf(city);return {name:city.name,lat:c.lat,lng:c.lng};})(),
@@ -5371,9 +5402,9 @@ async function runAiFillDay(){
     skipped++;continue;
    }
    if(!verified){skipped++;continue;}
-   const dayLodging=lodgingForDay(trip,dayIndex);
-   if(dayLodging&&((verified.placeId&&dayLodging.placeId===verified.placeId)
-    ||(lodgingHasCoords(dayLodging)&&Math.abs(verified.lat-dayLodging.lat)<1e-6&&Math.abs(verified.lng-dayLodging.lng)<1e-6))){
+   const dayEndpoints=lodgingEndpointsForDay(trip,dayIndex);
+   if([dayEndpoints.start,dayEndpoints.end].some(dayLodging=>dayLodging&&((verified.placeId&&dayLodging.placeId===verified.placeId)
+    ||(lodgingHasCoords(dayLodging)&&Math.abs(verified.lat-dayLodging.lat)<1e-6&&Math.abs(verified.lng-dayLodging.lng)<1e-6)))){
     skipped++;continue; // 숙소는 기준점이라 일정 장소로 넣지 않는다.
    }
    if((verified.placeId&&existingIds.has(verified.placeId))||existingNames.has(verified.name)){
@@ -5484,7 +5515,7 @@ async function runAiFillDay(){
     day.places=day.places.filter(pl=>pl!==removed);added--;
    }
   }
-  const aiAnchor=(()=>{const lodging=lodgingForDay(trip,dayIndex);return lodgingHasCoords(lodging)?lodging:cityCenterOf(city);})();
+  const aiAnchor=(()=>{const endpoints=lodgingEndpointsForDay(trip,dayIndex);const center=cityCenterOf(city);return {start:lodgingHasCoords(endpoints.start)?endpoints.start:center,end:lodgingHasCoords(endpoints.end)?endpoints.end:center};})();
   added-=orderAiDayPlaces(day,addedThisRun.map(a=>a.place),city,hadExisting,aiAnchor).length;
   const mustReflected=mustItems.filter(item=>mustItemRepresented(item,day.places,city));
   const mustDone=mustReflected.length;
