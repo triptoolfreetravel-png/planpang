@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-91';
+window.__RP_BUILD='2026-12-15-92';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -633,8 +633,10 @@ window.addEventListener('load',function(){
   .explore-place button,.card-actions button{border:0;border-radius:999px;background:var(--blue-soft);color:var(--blue);padding:9px 12px;font:inherit;font-size:12.5px;font-weight:900;cursor:pointer;flex:0 0 auto}
   .card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
   .card-actions .primary-action{background:var(--blue);color:#fff}
-  .affiliate-hotel-link{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#eef4ff;color:var(--blue);padding:9px 12px;font-size:12.5px;font-weight:900;text-decoration:none;flex:0 0 auto}
+  .affiliate-hotel-link,.affiliate-tour-link{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#eef4ff;color:var(--blue);padding:9px 12px;font-size:12.5px;font-weight:900;text-decoration:none;flex:0 0 auto}
   .affiliate-hotel-link.info{width:100%;padding:13px 14px;border-radius:14px;font-size:14px;box-sizing:border-box}
+  .affiliate-tour-box{margin-top:14px}
+  .affiliate-tour-link.planner{width:100%;padding:13px 14px;border-radius:14px;font-size:14px;box-sizing:border-box}
   .affiliate-note{display:block;color:var(--muted);font-size:10.5px;line-height:1.45;margin-top:5px}
   .card-actions .affiliate-note{flex-basis:100%}
   .community-trip{cursor:default}
@@ -1211,9 +1213,19 @@ function tripHotelUrl(cityName,checkIn,checkOut){
  if(/^\d{4}-\d{2}-\d{2}$/.test(checkIn||'')&&/^\d{4}-\d{2}-\d{2}$/.test(checkOut||'')&&checkOut>checkIn)url+='&checkin='+checkIn+'&checkout='+checkOut;
  return url;
 }
-function affiliateHotelButton(cityName,label,checkIn,checkOut,extraClass=''){
+function affiliateNoteHtml(){
+ return '<span class="affiliate-note">트립닷컴 제휴 링크예요. 예약 시 트립툴이 수수료를 받을 수 있어요.</span>';
+}
+function affiliateHotelButton(cityName,label,checkIn,checkOut,extraClass='',showNote=true){
  return '<a class="affiliate-hotel-link'+(extraClass?' '+extraClass:'')+'" href="'+esc(tripHotelUrl(cityName,checkIn,checkOut))+'" target="_blank" rel="noopener sponsored">'+esc(label)+'</a>'
-  +'<span class="affiliate-note">트립닷컴 제휴 링크예요. 예약 시 트립툴이 수수료를 받을 수 있어요.</span>';
+  +(showNote?affiliateNoteHtml():'');
+}
+function tripThingsUrl(){
+ return 'https://kr.trip.com/things-to-do/?'+TRIP_AFFILIATE_PARAMS;
+}
+function affiliateTourButton(label,extraClass='',showNote=true){
+ return '<a class="affiliate-tour-link'+(extraClass?' '+extraClass:'')+'" href="'+esc(tripThingsUrl())+'" target="_blank" rel="noopener sponsored">'+esc(label)+'</a>'
+  +(showNote?affiliateNoteHtml():'');
 }
 function infoAffiliateHotelButtons(){
  const seen=new Map();
@@ -4499,7 +4511,7 @@ function render(options={}){
  const lodgingStartPair=travelPairAt(-1,d),lodgingEndPair=travelPairAt(d.places.length-1,d);
  const lodgingStartHtml=lodgingStartPair?travelLineHtml(d,lodgingStartPair.a,lodgingStartPair.b,-1,lodgingStartPair.label):'';
  const lodgingEndHtml=lodgingEndPair?travelLineHtml(d,lodgingEndPair.a,lodgingEndPair.b,d.places.length-1,lodgingEndPair.label):'';
- document.querySelector('#timeline').innerHTML=transferCardHtml()+lodgingStartHtml+placesHtml+lodgingEndHtml;
+ document.querySelector('#timeline').innerHTML=transferCardHtml()+lodgingStartHtml+placesHtml+lodgingEndHtml+'<div class="affiliate-tour-box">'+affiliateTourButton((city.name||'이 도시')+' 투어·입장권 보기','planner')+'</div>';
  // 이동 카드(도시 간)는 드래그 대상이 아니고 항상 맨 위에 고정된다.
  if(!isSampleReadOnly())attachDragList(document.querySelector('#timeline'),reorderPlace);
  renderLodgingChip();
@@ -7411,7 +7423,7 @@ function renderExplore(){
  const routes=EXPLORE_ROUTES.filter(route=>exploreCityFilter==='전체'||route.city===exploreCityFilter);
  grid.innerHTML=routes.map(route=>'<article class="explore-card"><span class="explore-city">'+esc(route.city)+' · '+esc(route.country)+'</span><h3>'+esc(route.title)+'</h3><p>'+esc(route.desc)+'</p>'
   +'<div class="explore-places">'+route.places.map((place,index)=>'<div class="explore-place"><div class="explore-place-main"><b>'+(index+1)+'. '+esc(place.name)+'</b><span>'+esc(place.meta)+(place.rating?' · ★ '+Number(place.rating).toFixed(1):'')+'</span></div><button type="button" onclick="openExploreSaveModal(\''+esc(route.id)+'\','+index+')">담기</button></div>').join('')+'</div>'
-  +'<div class="card-actions"><button type="button" class="primary-action" onclick="copyExploreRoute(\''+esc(route.id)+'\')">동선 전체 내 여행으로 복사</button><button type="button" onclick="startTripWithCity(\''+esc(route.city)+'\',\''+esc(route.country)+'\')">'+esc(route.city)+' 새 여행</button>'+affiliateHotelButton(route.city,route.city+' 숙소 가격 보기')+'</div></article>').join('');
+  +'<div class="card-actions"><button type="button" class="primary-action" onclick="copyExploreRoute(\''+esc(route.id)+'\')">동선 전체 내 여행으로 복사</button><button type="button" onclick="startTripWithCity(\''+esc(route.city)+'\',\''+esc(route.country)+'\')">'+esc(route.city)+' 새 여행</button>'+affiliateHotelButton(route.city,route.city+' 숙소 가격 보기','','','',false)+affiliateTourButton(route.city+' 투어·입장권 보기')+'</div></article>').join('');
  const cityGrid=document.querySelector('#popularCityGrid');
  if(cityGrid&&!cityGrid.dataset.ready){
   const cities=[['오사카','일본','먹거리와 야경 중심'],['파리','유럽','대표 관광지와 카페'],['바르셀로나','유럽','가우디 건축 동선'],['방콕','동남아','시장과 사원, 맛집'],['다낭','동남아','해변과 근교 여행'],['로마','유럽','고대 유적과 광장'],['후쿠오카','일본','가볍게 떠나는 미식 여행'],['시드니','호주','항구와 해변 산책']];
