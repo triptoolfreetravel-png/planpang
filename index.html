@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-80';
+window.__RP_BUILD='2026-12-15-81';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -518,6 +518,11 @@ window.addEventListener('load',function(){
   .share-choice{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
   .share-choice button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px 10px;font:inherit;font-weight:900;color:var(--ink);cursor:pointer}
   .share-choice button.active{border-color:var(--blue);background:var(--blue-soft);color:var(--blue)}
+  .share-mode-choice{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:4px 0 16px}
+  .share-mode-choice button{border:1px solid var(--line);background:#fff;border-radius:16px;padding:14px 10px;font:inherit;font-weight:900;color:var(--ink);cursor:pointer;line-height:1.35}
+  .share-mode-choice button small{display:block;margin-top:5px;color:var(--muted);font-size:11.5px;font-weight:700}
+  .share-mode-choice button.active{border-color:var(--blue);background:var(--blue-soft);color:var(--blue)}
+  .share-mode-note{color:var(--muted);font-size:13px;line-height:1.6;margin:0}
   .share-check{display:flex;gap:10px;align-items:flex-start;margin-top:16px;padding:13px;border:1px solid var(--line);border-radius:14px;line-height:1.5;font-size:13px}
   .share-check input{width:18px;height:18px;margin-top:2px;flex:0 0 auto}
   .share-status{min-height:20px;margin-top:12px;color:var(--blue);font-size:12.5px;font-weight:800;line-height:1.5}
@@ -728,7 +733,7 @@ window.addEventListener('load',function(){
     <button class="back-btn" onclick="showScreen('home')">‹ 내 여행</button><div class="logo"><span class="logo-mark">⌖</span>루트팡</div>
     <div class="trip-title-wrap"><div class="trip-title">오사카 4일 예시</div><div class="trip-sub">오사카 · 친구들과 · 12월 18일–21일</div></div>
     <div class="spacer"></div>
-    <button class="ghost share-btn" type="button" aria-label="공유" title="공유" onclick="openShareModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13"/><path d="m7 8 5-5 5 5"/><path d="M5 13v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg></button>
+    <button class="ghost share-btn" type="button" aria-label="공유" title="공유" onclick="openShareModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></button>
     <button class="primary ai-pill" onclick="openAiModal()">✦ AI 채우기</button>
   </header>
   <main>
@@ -912,6 +917,7 @@ let tripPhotosLoading=new Set();
 let photoStatusByTripId=new Map();
 let currentShareSettings=null;
 let shareModalBusy=false;
+let shareMode='acquaintance';
 let communityTripsCache=[];
 let exploreCityFilter='전체';
 let pendingExplorePlace=null;
@@ -5799,19 +5805,44 @@ function renderShareModalBody(message=''){
  }
  const share=currentShareSettings;
  const permission=share?share.permission:'read';
- const isPublic=!!(share&&share.isPublic);
+ const isPublic=!!(share&&share.isPublic&&!share._pending);
  const code=cachedShareCode(trip.id);
- body.innerHTML=
-  '<div class="field-label">코드를 받은 사람의 권한</div>'
-  +'<div class="share-choice"><button type="button" class="'+(permission==='read'?'active':'')+'" onclick="setSharePermission(\'read\')">보기만 가능</button><button type="button" class="'+(permission==='edit'?'active':'')+'" onclick="setSharePermission(\'edit\')">편집도 가능</button></div>'
-  +'<label class="share-check"><input type="checkbox" id="sharePublic" '+(isPublic?'checked':'')+' onchange="setSharePublic(this.checked)"><span><b>다른 이의 여행에 공개</b><br>공개하면 코드가 없는 사람도 동선과 날짜별 사진을 볼 수 있어요. 여행 예산은 공개·공유되지 않아요. 공개하지 않으면 코드나 초대를 받은 사람만 볼 수 있어요.</span></label>'
-  +(share
-    ?(code
-      ?'<div class="share-code-box"><span>공유 코드</span><b>'+esc(code)+'</b><p>이 코드나 아래 링크를 동행자에게 보내주세요.</p><button class="soft create-submit" type="button" onclick="copyShareLink()">공유 링크 복사</button><button class="soft create-submit" style="margin-top:9px" type="button" onclick="issueShareCode()">코드 재발급</button></div>'
-      :'<div class="share-code-box"><b style="font-size:16px;letter-spacing:0">공유 중이에요</b><p>보안을 위해 코드는 발급할 때만 보여드려요. 코드를 잊었다면 재발급해주세요. 이전 코드는 바로 사용할 수 없게 돼요.</p><button class="primary create-submit" type="button" onclick="issueShareCode()">코드 재발급</button></div>')
-      +'<button class="soft create-submit" style="margin-top:12px;color:#dc2626" type="button" onclick="stopSharing()">공유 중지</button>'
-    :'<button class="primary create-submit" style="margin-top:16px" type="button" onclick="issueShareCode()">공유 코드 발급</button>')
+ const modeButtons='<div class="share-mode-choice" role="group" aria-label="공유 방식">'
+  +'<button type="button" class="'+(shareMode==='public'?'active':'')+'" onclick="setShareMode(\'public\')">다른 이들에게 공유<small>다른 이의 여행에 공개</small></button>'
+  +'<button type="button" class="'+(shareMode==='acquaintance'?'active':'')+'" onclick="setShareMode(\'acquaintance\')">지인에게 공유<small>공유 코드로 초대</small></button></div>';
+ let panel='';
+ if(shareMode==='public'){
+  panel='<p class="share-mode-note">공개하면 코드가 없는 사람도 <b>다른 이의 여행</b>에서 동선과 날짜별 사진을 볼 수 있어요. 여행 예산과 항공·숙소 정보는 공개되지 않아요.</p>'
+   +(isPublic
+     ?'<div class="share-code-box"><b style="font-size:16px;letter-spacing:0">공개 중이에요</b><p>다른 이의 여행 목록에서 이 일정을 볼 수 있어요.</p><button class="soft create-submit" type="button" onclick="setSharePublic(false)">공개 끄기</button></div>'
+     :'<button class="primary create-submit" style="margin-top:16px" type="button" onclick="enablePublicShare()">다른 이들에게 공개하기</button>');
+ }else{
+  panel='<p class="share-mode-note">코드나 링크를 받은 지인만 이 여행을 열 수 있어요.'+(isPublic?' 지금은 다른 이의 여행에도 공개 중이에요.':'')+'</p>'
+   +'<div class="field-label" style="margin-top:16px">코드를 받은 사람의 권한</div>'
+   +'<div class="share-choice"><button type="button" class="'+(permission==='read'?'active':'')+'" onclick="setSharePermission(\'read\')">보기만 가능</button><button type="button" class="'+(permission==='edit'?'active':'')+'" onclick="setSharePermission(\'edit\')">편집도 가능</button></div>'
+   +(share
+     ?(code
+       ?'<div class="share-code-box"><span>공유 코드</span><b>'+esc(code)+'</b><p>이 코드나 아래 링크를 지인에게 보내주세요.</p><button class="soft create-submit" type="button" onclick="copyShareLink()">공유 링크 복사</button><button class="soft create-submit" style="margin-top:9px" type="button" onclick="issueShareCode()">코드 재발급</button></div>'
+       :'<div class="share-code-box"><b style="font-size:16px;letter-spacing:0">공유 중이에요</b><p>보안을 위해 코드는 발급할 때만 보여드려요. 코드를 잊었다면 재발급해주세요. 이전 코드는 바로 사용할 수 없게 돼요.</p><button class="primary create-submit" type="button" onclick="issueShareCode()">코드 재발급</button></div>')
+     :'<button class="primary create-submit" style="margin-top:16px" type="button" onclick="issueShareCode()">공유 코드 발급</button>')
+   +(isPublic?'<button class="soft create-submit" style="margin-top:12px" type="button" onclick="setSharePublic(false)">지인에게만 공유로 바꾸기</button>':'');
+ }
+ body.innerHTML=modeButtons+panel
+  +(share?'<button class="soft create-submit" style="margin-top:12px;color:#dc2626" type="button" onclick="stopSharing()">공유 중지</button>':'')
   +'<div class="share-status" id="shareStatus" aria-live="polite">'+esc(message)+'</div>';
+}
+function setShareMode(mode){
+ shareMode=mode==='public'?'public':'acquaintance';
+ renderShareModalBody();
+}
+async function enablePublicShare(){
+ if(shareModalBusy)return;
+ if(currentShareSettings){
+  await setSharePublic(true);
+  return;
+ }
+ currentShareSettings={permission:'read',isPublic:true,_pending:true};
+ await issueShareCode();
 }
 function setShareStatus(text,error=false){
  const el=document.querySelector('#shareStatus');
@@ -5820,6 +5851,7 @@ function setShareStatus(text,error=false){
 async function openShareModal(){
  if(!activeTrip)return;
  currentShareSettings=null;
+ shareMode='acquaintance';
  document.querySelector('#shareModal').classList.add('active');
  rpHistPush('modal:shareModal');
  renderShareModalBody(activeTrip.sample||activeTrip._shared?'':'공유 설정을 불러오는 중이에요…');
@@ -5831,6 +5863,7 @@ async function openShareModal(){
   const payload=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(payload.error||'share '+res.status);
   currentShareSettings=payload.share||null;
+  shareMode=currentShareSettings&&currentShareSettings.isPublic?'public':'acquaintance';
   renderShareModalBody();
  }catch(e){
   console.warn('[routepang] 공유 설정 조회 실패',e);
@@ -5878,6 +5911,7 @@ async function setSharePublic(isPublic){
   return;
  }
  currentShareSettings={...currentShareSettings,isPublic};
+ shareMode=isPublic?'public':'acquaintance';
  renderShareModalBody();
  await saveShareSettings();
 }
