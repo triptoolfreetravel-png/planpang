@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-70';
+window.__RP_BUILD='2026-12-15-71';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -153,6 +153,19 @@ window.addEventListener('load',function(){
   .ai-reason{color:#2563eb;font-size:11.5px;font-weight:700;line-height:1.45;margin-top:3px}
   .ai-status{font-size:12.5px;line-height:1.6;color:var(--muted);margin-top:14px;min-height:22px}
   .ai-status b{color:#17202a}
+  .ai-loading{position:absolute;inset:0;z-index:2900;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(248,250,252,.94);backdrop-filter:blur(6px)}
+  .ai-loading.active{display:flex}
+  .ai-loading-card{width:min(340px,100%);text-align:center;padding:30px 24px 26px;border-radius:28px;background:#fff;box-shadow:0 18px 50px rgba(23,32,42,.16)}
+  .ai-flight{position:relative;height:92px;margin:0 8px 8px;overflow:hidden}
+  .ai-flight:before{content:"";position:absolute;left:8px;right:8px;top:58px;border-top:2px dashed #b9d4f5;transform:rotate(-7deg)}
+  .ai-plane{position:absolute;left:0;top:34px;width:46px;height:46px;color:#1677ff;animation:aiPlaneFly 2.8s ease-in-out infinite;filter:drop-shadow(0 8px 10px rgba(22,119,255,.25))}
+  .ai-plane svg{width:100%;height:100%;display:block;transform:rotate(18deg)}
+  @keyframes aiPlaneFly{0%{transform:translate(0,14px)}50%{transform:translate(118px,-16px)}100%{transform:translate(236px,8px)}}
+  @media(max-width:380px){@keyframes aiPlaneFly{0%{transform:translate(0,14px)}50%{transform:translate(92px,-16px)}100%{transform:translate(184px,8px)}}}
+  .ai-loading h2{margin:4px 0 8px;font-size:23px;letter-spacing:-.04em}
+  .ai-loading-step{color:#1677ff;font-size:14px;font-weight:800;line-height:1.5;min-height:22px}
+  .ai-loading-sub{color:var(--muted);font-size:12.5px;line-height:1.6;margin-top:8px}
+  .ai-retry-btn{margin-top:12px;border:0;border-radius:999px;background:#1677ff;color:#fff;font-weight:800;padding:10px 18px;cursor:pointer}
   .poi-card{position:absolute;z-index:850;left:10px;right:10px;bottom:calc(52% + 18px);max-height:40%;overflow:auto;background:rgba(255,255,255,.98);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:14px 16px}
   .poi-card[hidden]{display:none}
   .poi-photo{width:100%;height:110px;object-fit:cover;border-radius:14px;margin-bottom:10px;display:block}
@@ -4325,6 +4338,38 @@ function renderAiOptions(){
  document.querySelector('#aiPaceGrid').innerHTML=['여유롭게','적당히','알차게'].map(g=>`<button type="button" class="city ${g===selectedPace?'active':''}" onclick="selectedPace='${g}';renderAiOptions()">${g}</button>`).join('');
 }
 let aiFillRunning=false;
+let aiLoadingTimer=null;
+function setAiLoadingStep(text){
+ const el=document.querySelector('#aiLoadingStep');
+ if(el)el.textContent=text;
+}
+function showAiLoading(cityName,dayLabel){
+ const overlay=document.querySelector('#aiLoading');
+ if(!overlay)return;
+ const title=document.querySelector('#aiLoadingTitle');
+ if(title)title.textContent='일정 생성 중';
+ const sub=document.querySelector('#aiLoadingSub');
+ if(sub)sub.textContent=cityName+' '+dayLabel+' 동선을 만들고 있어요. 화면을 닫지 말고 잠시만 기다려주세요.';
+ overlay.classList.add('active');
+ const steps=['취향에 맞는 장소를 고르고 있어요','대표 코스와 영업시간을 확인하고 있어요','선이 겹치지 않게 동선 순서를 맞추고 있어요','직전 장소 가까운 맛집을 찾고 있어요','거의 다 됐어요. 마지막으로 다듬고 있어요'];
+ let idx=0;setAiLoadingStep(steps[0]);
+ clearInterval(aiLoadingTimer);
+ aiLoadingTimer=setInterval(()=>{idx=Math.min(idx+1,steps.length-1);setAiLoadingStep(steps[idx]);},4500);
+}
+function updateAiLoadingStep(text){clearInterval(aiLoadingTimer);aiLoadingTimer=null;setAiLoadingStep(text);}
+function hideAiLoading(){
+ clearInterval(aiLoadingTimer);aiLoadingTimer=null;
+ const overlay=document.querySelector('#aiLoading');
+ if(overlay)overlay.classList.remove('active');
+}
+async function mapWithConcurrency(items,limit,fn){
+ const results=new Array(items.length);let next=0;
+ async function worker(){
+  while(next<items.length){const i=next++;results[i]=await fn(items[i],i);}
+ }
+ await Promise.all(Array.from({length:Math.min(limit,items.length)},worker));
+ return results;
+}
 // 무료 체험은 로그인 계정당 1회다. 여행을 새로 만들어도 다시 쓸 수 없다.
 function aiFreeUsedKey(){return currentUser?'routepangAiFreeUsed.'+currentUser.id:'routepangAiFreeUsed.guest';}
 function isAdminUser(){return !!(currentUser&&currentUser.isAdmin);}
@@ -4904,8 +4949,13 @@ async function runAiFillDay(){
  const st=document.querySelector('#aiStatus');if(st)st.dataset.keep='1';
  refreshAiModalState();
  setAiStatus('AI가 <b>'+esc(city.name)+' '+esc(day.label)+'</b> 동선을 짜고 있어요…');
+ showAiLoading(city.name,day.label);
  try{
-  const res=await fetch(API_BASE+'/api/ai/fill-day',{
+  const aiController=('AbortController' in window)?new AbortController():null;
+  const aiTimeout=aiController?setTimeout(()=>aiController.abort(),95000):null;
+  let res;
+  try{
+   res=await fetch(API_BASE+'/api/ai/fill-day',{
    method:'POST',
    headers:authHeaders({'Content-Type':'application/json'}),
    body:JSON.stringify({
@@ -4924,8 +4974,10 @@ async function runAiFillDay(){
     flights:flightsWithoutAmount(tripFlights(trip)),
     cityCenter:(()=>{const c=cityCenterOf(city);return {name:city.name,lat:c.lat,lng:c.lng};})(),
     existingPlaces:day.places.map(p=>p.name)
-   })
-  });
+   }),
+   signal:aiController?aiController.signal:undefined
+   });
+  }finally{if(aiTimeout)clearTimeout(aiTimeout);}
   const payload=await res.json().catch(()=>({}));
   if(res.status===401||payload.error==='login_required'){
    currentUser=null;sessionToken='';
@@ -4939,7 +4991,12 @@ async function runAiFillDay(){
    setAiStatus('AI 1일치 무료 체험은 이미 사용했어요. 전체 일정 AI 채우기는 준비 중이에요.');
    return;
   }
-  if(!res.ok||!Array.isArray(payload.places))throw new Error(payload.error||('ai '+res.status));
+  if(!res.ok||!Array.isArray(payload.places)){
+   const err=new Error(payload.message||payload.error||('ai '+res.status));
+   err.status=res.status;err.retryable=payload.retryable!==false;
+   throw err;
+  }
+  updateAiLoadingStep('AI가 고른 장소를 실제 장소인지 확인하고 있어요');
   setAiStatus('AI가 고른 장소를 실제 장소인지 확인하고 있어요…');
   const existingIds=new Set(day.places.map(p=>p.placeId).filter(Boolean));
   const existingNames=new Set(day.places.map(p=>p.name));
@@ -4949,11 +5006,16 @@ async function runAiFillDay(){
   // 먼저 전부 검증한 뒤 우선순위를 정한다. 시내 꼭 가고 싶은 곳이
   // 원거리 장소나 비필수 장소에 밀려 빠지지 않게 하기 위해서다.
   const verifiedCandidates=[];
-  for(const candidate of payload.places){
+  const candidateChecks=await mapWithConcurrency(payload.places,4,async candidate=>{
    const otherCityItem=mustItems.find(item=>isOtherCityMustItem(item,city)
     &&(normPlaceText(candidate.mustVisitFor)===normPlaceText(item)||canonicalCityName(candidate.name)===canonicalCityName(item)));
+   return {candidate,otherCityItem,verified:otherCityItem?null:await verifyAiPlace(candidate,city)};
+  });
+  for(const check of candidateChecks){
+   const candidate=check.candidate;
+   const otherCityItem=check.otherCityItem;
    if(otherCityItem){mustExcluded.push(otherCityItem);skipped++;continue;}
-   const verified=await verifyAiPlace(candidate,city);
+   const verified=check.verified;
    if(verified&&verified.farPlace){
     // 다른 도시 장소는 넣지 않고 제외 안내로 돌린다. 시내 핵심 장소가 먼저 반영돼야 한다.
     const farItem=mustItems.find(item=>mustItemRepresented(item,[{name:candidate.name,mustVisitFor:candidate.mustVisitFor||''}],city));
@@ -5011,17 +5073,20 @@ async function runAiFillDay(){
   // 시내 장소를 먼저 채우고 원거리 장소는 마지막에 판단한다.
   const serverExcluded=Array.isArray(payload.excludedMustVisit)?payload.excludedMustVisit:[];
   let mustAdded=0,mustMissed=[];
-  const missingEntries=[];
+  const missingItems=[];
   for(const item of mustItems){
    if(isOtherCityMustItem(item,city)){mustExcluded.push(item);continue;}
    if(mustItemRepresented(item,day.places,city))continue;
+   missingItems.push(item);
+  }
+  const missingEntries=await mapWithConcurrency(missingItems,4,async item=>{
    const category=mustCategory(item);
    const verified=await verifyAiPlace({name:item,localName:'',searchName:category?category.search:'',
     type:category?category.type:'관광',
     reason:category?item+' 요청에 맞춰 고른 곳이에요':'꼭 가고 싶은 곳이라 넣었어요',
     stayMinutes:category?75:120,mustVisit:true,mustVisitFor:item},city);
-   missingEntries.push({item,verified,remote:verified&&!verified.farPlace?isRemoteAnchorPlace(verified,city):false});
-  }
+   return {item,verified,remote:verified&&!verified.farPlace?isRemoteAnchorPlace(verified,city):false};
+  });
   missingEntries.sort((a,b)=>(a.remote?1:0)-(b.remote?1:0));
   for(const entry of missingEntries){
    const {item,verified}=entry;
@@ -5098,8 +5163,13 @@ async function runAiFillDay(){
   }
  }catch(e){
   console.warn('[routepang] AI 채우기 실패',e);
-  setAiStatus('AI 동선 만들기에 실패했어요. 잠시 후 다시 시도해주세요. 무료 체험은 사용되지 않았어요.');
+  const timedOut=e&&(e.name==='AbortError');
+  const message=timedOut
+   ?'생성이 오래 걸려 멈췄어요. 네트워크를 확인하고 다시 시도해주세요.'
+   :(e&&e.message&&!/^ai \d+$/.test(e.message)?e.message:'AI 동선 만들기에 실패했어요. 잠시 후 다시 시도해주세요.');
+  setAiStatus(message+'<br>무료 체험은 사용되지 않았어요.<br><button type="button" class="ai-retry-btn" onclick="runAiFillDay()">다시 시도</button>');
  }finally{
+  hideAiLoading();
   aiFillRunning=false;
   refreshAiModalState();
  }
@@ -6306,6 +6376,8 @@ initAuthAndTrips();
 <button class="primary create-submit" id="aiFillDayBtn" style="margin-top:10px" onclick="runAiFillDay()">AI 1일치 무료 체험으로 채우기</button>
 <button class="soft create-submit" id="aiFillAllBtn" style="margin-top:9px" onclick="aiFillAllComingSoon()">전체 일정 AI 채우기</button>
 </div></div>
+
+<div class="ai-loading" id="aiLoading" role="status" aria-live="polite" aria-label="일정 생성 중"><div class="ai-loading-card"><div class="ai-flight" aria-hidden="true"><div class="ai-plane"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 15.5v-2l-8.5-5V3.2a1.7 1.7 0 0 0-3.4 0v5.3l-8.5 5v2l8.5-2.6v5l-2.3 1.6v1.5l4-1 4 1v-1.5l-2.3-1.6v-5l8.5 2.6Z"/></svg></div></div><h2 id="aiLoadingTitle">일정 생성 중</h2><div class="ai-loading-step" id="aiLoadingStep">취향에 맞는 장소를 고르고 있어요</div><div class="ai-loading-sub" id="aiLoadingSub">동선을 만들고 있어요. 화면을 닫지 말고 잠시만 기다려주세요.</div></div></div>
 
 <div class="modal-backdrop" id="aiResultModal" onclick="if(event.target===this)closeAiResult()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><h2>AI 채우기 결과</h2><button class="icon" onclick="closeAiResult()">×</button></div><div id="aiResultBody"></div><button class="primary create-submit" style="margin-top:14px" onclick="closeAiResult()">확인</button></div></div>
 
