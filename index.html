@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-71';
+window.__RP_BUILD='2026-12-15-72';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -156,12 +156,10 @@ window.addEventListener('load',function(){
   .ai-loading{position:absolute;inset:0;z-index:2900;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(248,250,252,.94);backdrop-filter:blur(6px)}
   .ai-loading.active{display:flex}
   .ai-loading-card{width:min(340px,100%);text-align:center;padding:30px 24px 26px;border-radius:28px;background:#fff;box-shadow:0 18px 50px rgba(23,32,42,.16)}
-  .ai-flight{position:relative;height:92px;margin:0 8px 8px;overflow:hidden}
-  .ai-flight:before{content:"";position:absolute;left:8px;right:8px;top:58px;border-top:2px dashed #b9d4f5;transform:rotate(-7deg)}
-  .ai-plane{position:absolute;left:0;top:34px;width:46px;height:46px;color:#1677ff;animation:aiPlaneFly 2.8s ease-in-out infinite;filter:drop-shadow(0 8px 10px rgba(22,119,255,.25))}
+  .ai-flight{position:relative;height:76px;margin:0 8px 8px}
+  .ai-plane{position:absolute;left:50%;top:14px;width:46px;height:46px;margin-left:-23px;color:#1677ff;animation:aiPlaneFloat 3.2s ease-in-out infinite;filter:drop-shadow(0 8px 10px rgba(22,119,255,.25))}
   .ai-plane svg{width:100%;height:100%;display:block;transform:rotate(18deg)}
-  @keyframes aiPlaneFly{0%{transform:translate(0,14px)}50%{transform:translate(118px,-16px)}100%{transform:translate(236px,8px)}}
-  @media(max-width:380px){@keyframes aiPlaneFly{0%{transform:translate(0,14px)}50%{transform:translate(92px,-16px)}100%{transform:translate(184px,8px)}}}
+  @keyframes aiPlaneFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
   .ai-loading h2{margin:4px 0 8px;font-size:23px;letter-spacing:-.04em}
   .ai-loading-step{color:#1677ff;font-size:14px;font-weight:800;line-height:1.5;min-height:22px}
   .ai-loading-sub{color:var(--muted);font-size:12.5px;line-height:1.6;margin-top:8px}
@@ -4347,11 +4345,11 @@ function showAiLoading(cityName,dayLabel){
  const overlay=document.querySelector('#aiLoading');
  if(!overlay)return;
  const title=document.querySelector('#aiLoadingTitle');
- if(title)title.textContent='일정 생성 중';
+ if(title)title.textContent='맞춤 코스 제작 중';
  const sub=document.querySelector('#aiLoadingSub');
- if(sub)sub.textContent=cityName+' '+dayLabel+' 동선을 만들고 있어요. 화면을 닫지 말고 잠시만 기다려주세요.';
+ if(sub)sub.textContent=cityName+' '+dayLabel+' 맞춤 코스를 만들고 있어요. 화면을 닫지 말고 잠시만 기다려주세요.';
  overlay.classList.add('active');
- const steps=['취향에 맞는 장소를 고르고 있어요','대표 코스와 영업시간을 확인하고 있어요','선이 겹치지 않게 동선 순서를 맞추고 있어요','직전 장소 가까운 맛집을 찾고 있어요','거의 다 됐어요. 마지막으로 다듬고 있어요'];
+ const steps=['취향에 맞는 대표 코스 확인 중','영업시간과 휴무일 확인 중','맛집 검색 중','이동하기 편한 순서로 정리 중','맞춤 코스 마무리 중'];
  let idx=0;setAiLoadingStep(steps[0]);
  clearInterval(aiLoadingTimer);
  aiLoadingTimer=setInterval(()=>{idx=Math.min(idx+1,steps.length-1);setAiLoadingStep(steps[idx]);},4500);
@@ -4996,7 +4994,7 @@ async function runAiFillDay(){
    err.status=res.status;err.retryable=payload.retryable!==false;
    throw err;
   }
-  updateAiLoadingStep('AI가 고른 장소를 실제 장소인지 확인하고 있어요');
+  updateAiLoadingStep('장소 정보 확인 중');
   setAiStatus('AI가 고른 장소를 실제 장소인지 확인하고 있어요…');
   const existingIds=new Set(day.places.map(p=>p.placeId).filter(Boolean));
   const existingNames=new Set(day.places.map(p=>p.name));
@@ -6377,7 +6375,7 @@ initAuthAndTrips();
 <button class="soft create-submit" id="aiFillAllBtn" style="margin-top:9px" onclick="aiFillAllComingSoon()">전체 일정 AI 채우기</button>
 </div></div>
 
-<div class="ai-loading" id="aiLoading" role="status" aria-live="polite" aria-label="일정 생성 중"><div class="ai-loading-card"><div class="ai-flight" aria-hidden="true"><div class="ai-plane"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 15.5v-2l-8.5-5V3.2a1.7 1.7 0 0 0-3.4 0v5.3l-8.5 5v2l8.5-2.6v5l-2.3 1.6v1.5l4-1 4 1v-1.5l-2.3-1.6v-5l8.5 2.6Z"/></svg></div></div><h2 id="aiLoadingTitle">일정 생성 중</h2><div class="ai-loading-step" id="aiLoadingStep">취향에 맞는 장소를 고르고 있어요</div><div class="ai-loading-sub" id="aiLoadingSub">동선을 만들고 있어요. 화면을 닫지 말고 잠시만 기다려주세요.</div></div></div>
+<div class="ai-loading" id="aiLoading" role="status" aria-live="polite" aria-label="맞춤 코스 제작 중"><div class="ai-loading-card"><div class="ai-flight" aria-hidden="true"><div class="ai-plane"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 15.5v-2l-8.5-5V3.2a1.7 1.7 0 0 0-3.4 0v5.3l-8.5 5v2l8.5-2.6v5l-2.3 1.6v1.5l4-1 4 1v-1.5l-2.3-1.6v-5l8.5 2.6Z"/></svg></div></div><h2 id="aiLoadingTitle">맞춤 코스 제작 중</h2><div class="ai-loading-step" id="aiLoadingStep">취향에 맞는 대표 코스 확인 중</div><div class="ai-loading-sub" id="aiLoadingSub">맞춤 코스를 만들고 있어요. 화면을 닫지 말고 잠시만 기다려주세요.</div></div></div>
 
 <div class="modal-backdrop" id="aiResultModal" onclick="if(event.target===this)closeAiResult()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><h2>AI 채우기 결과</h2><button class="icon" onclick="closeAiResult()">×</button></div><div id="aiResultBody"></div><button class="primary create-submit" style="margin-top:14px" onclick="closeAiResult()">확인</button></div></div>
 
