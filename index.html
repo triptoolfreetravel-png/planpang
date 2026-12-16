@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>루트팡 — 지도에서 짜는 여행 동선</title>
+<title>트립툴 — 지도에서 짜는 여행 동선</title>
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-85';
+window.__RP_BUILD='2026-12-15-86';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -694,14 +694,14 @@ window.addEventListener('load',function(){
 <body>
 <div class="device"><div class="statusbar"><span>9:41</span><span>5G ▰▰▰</span></div>
 
-<section id="screen-splash" class="screen active"><div class="splash"><div class="splash-card"><div class="splash-logo">⌖</div><h1>루트팡</h1><p>잠시만 기다려주세요</p></div></div></section>
-<section id="screen-login" class="screen"><div class="phone-shell"><div class="auth"><div class="auth-logo"><span class="logo-mark">⌖</span><b style="font-size:22px">루트팡</b></div><h1>여행을 저장하려면<br>한 번만 로그인해요</h1><p>내 여행, 저장한 장소, AI가 채워준 동선을 기기가 바뀌어도 그대로 이어볼 수 있어요.</p><button class="login-btn kakao" type="button" onclick="startLogin('kakao')">카카오로 시작하기</button><button class="login-btn google" type="button" onclick="startLogin('google')">Google로 시작하기</button><div class="auth-status" id="authStatus" aria-live="polite"></div><button class="login-btn guest" onclick="showScreen('home')">내 여행으로 돌아가기</button><div class="fine">둘러보기에서도 이 브라우저에는 여행이 저장돼요.<br>AI 일정은 로그인 후 무료로 쓸 수 있어요.</div></div></div></section>
-<section id="screen-home" class="screen"><div class="phone-shell"><div class="home"><div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>루트팡</div><div class="avatar" id="accountAvatar">?</div></div><h1>내 여행</h1><p class="sub">준비 중인 여행과 다녀온 추억이 여기에 쌓여요.</p><div class="account-bar" id="accountBar"></div><div class="save-status" aria-live="polite"></div><button class="create-card" onclick="showScreen('create')"><b>+ 새 여행 만들기</b><span>도시와 날짜만 정하면 지도에서 바로 동선을 짤 수 있어요.</span></button>
+<section id="screen-splash" class="screen active"><div class="splash"><div class="splash-card"><div class="splash-logo">⌖</div><h1>트립툴</h1><p>잠시만 기다려주세요</p></div></div></section>
+<section id="screen-login" class="screen"><div class="phone-shell"><div class="auth"><div class="auth-logo"><span class="logo-mark">⌖</span><b style="font-size:22px">트립툴</b></div><h1>여행을 저장하려면<br>한 번만 로그인해요</h1><p>내 여행, 저장한 장소, AI가 채워준 동선을 기기가 바뀌어도 그대로 이어볼 수 있어요.</p><button class="login-btn kakao" type="button" onclick="startLogin('kakao')">카카오로 시작하기</button><button class="login-btn google" type="button" onclick="startLogin('google')">Google로 시작하기</button><div class="auth-status" id="authStatus" aria-live="polite"></div><button class="login-btn guest" onclick="showScreen('home')">내 여행으로 돌아가기</button><div class="fine">둘러보기에서도 이 브라우저에는 여행이 저장돼요.<br>AI 일정은 로그인 후 무료로 쓸 수 있어요.</div></div></div></section>
+<section id="screen-home" class="screen"><div class="phone-shell"><div class="home"><div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>트립툴</div><div class="avatar" id="accountAvatar">?</div></div><h1>내 여행</h1><p class="sub">준비 중인 여행과 다녀온 추억이 여기에 쌓여요.</p><div class="account-bar" id="accountBar"></div><div class="save-status" aria-live="polite"></div><button class="create-card" onclick="showScreen('create')"><b>+ 새 여행 만들기</b><span>도시와 날짜만 정하면 지도에서 바로 동선을 짤 수 있어요.</span></button>
 <div id="tripList"></div>
 </div><nav class="bottom-nav" aria-label="주요 메뉴"><button class="active" type="button" onclick="showScreen('home')"><i>⌖</i>내 여행</button><button type="button" onclick="showScreen('explore')"><i>⌖</i>탐색</button><button type="button" onclick="showScreen('community')"><i>◎</i>다른 이의 여행</button><button type="button" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
 
 <section id="screen-explore" class="screen"><div class="phone-shell"><div class="tab-page">
-<div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>루트팡</div><div class="avatar" data-account-avatar>?</div></div>
+<div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>트립툴</div><div class="avatar" data-account-avatar>?</div></div>
 <h1>탐색</h1><p class="sub">도시별 추천 동선과 장소를 둘러보고, 마음에 드는 동선이나 장소를 내 여행으로 담아보세요.</p>
 <button class="recommend-hero" type="button" onclick="openSampleTrip()"><b>오사카 4일 추천 동선</b><span>난바에서 시작해 오사카성, USJ, 신세카이까지 이어지는 대표 코스를 지도에서 확인해보세요.</span></button>
 <div class="explore-filters" id="exploreFilters" aria-label="도시 고르기"></div>
@@ -711,7 +711,7 @@ window.addEventListener('load',function(){
 </div><nav class="bottom-nav" aria-label="주요 메뉴"><button type="button" class="" onclick="showScreen('home')"><i>⌖</i>내 여행</button><button type="button" class="active" onclick="showScreen('explore')"><i>⌖</i>탐색</button><button type="button" class="" onclick="showScreen('community')"><i>◎</i>다른 이의 여행</button><button type="button" class="" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
 
 <section id="screen-community" class="screen"><div class="phone-shell"><div class="tab-page">
-<div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>루트팡</div><div class="avatar" data-account-avatar>?</div></div>
+<div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>트립툴</div><div class="avatar" data-account-avatar>?</div></div>
 <h1>다른 이의 여행</h1><p class="sub">여행자들이 공개한 일정을 둘러보고, 댓글로 이야기를 나누고, 마음에 드는 일정은 내 여행으로 복사해올 수 있어요.</p>
 <h2 class="tab-section-title">공개 일정</h2>
 <div class="community-grid" id="communityTripGrid"><article class="community-card"><b>불러오는 중이에요</b><p>공개된 여행 동선이 여기에 모여요.</p></article></div>
@@ -719,7 +719,7 @@ window.addEventListener('load',function(){
 </div><nav class="bottom-nav" aria-label="주요 메뉴"><button type="button" class="" onclick="showScreen('home')"><i>⌖</i>내 여행</button><button type="button" class="" onclick="showScreen('explore')"><i>⌖</i>탐색</button><button type="button" class="active" onclick="showScreen('community')"><i>◎</i>다른 이의 여행</button><button type="button" class="" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
 
 <section id="screen-my" class="screen"><div class="phone-shell"><div class="tab-page">
-<div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>루트팡</div><div class="avatar" data-account-avatar>?</div></div>
+<div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>트립툴</div><div class="avatar" data-account-avatar>?</div></div>
 <div id="profileContent"></div>
 </div><nav class="bottom-nav" aria-label="주요 메뉴"><button type="button" class="" onclick="showScreen('home')"><i>⌖</i>내 여행</button><button type="button" class="" onclick="showScreen('explore')"><i>⌖</i>탐색</button><button type="button" class="" onclick="showScreen('community')"><i>◎</i>다른 이의 여행</button><button type="button" class="active" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
 
@@ -736,7 +736,7 @@ window.addEventListener('load',function(){
 </div></section>
 <section id="screen-planner" class="screen"><div class="app">
   <header>
-    <button class="back-btn" onclick="showScreen('home')">‹ 내 여행</button><div class="logo"><span class="logo-mark">⌖</span>루트팡</div>
+    <button class="back-btn" onclick="showScreen('home')">‹ 내 여행</button><div class="logo"><span class="logo-mark">⌖</span>트립툴</div>
     <div class="trip-title-wrap"><div class="trip-title">오사카 4일 예시</div><div class="trip-sub">오사카 · 친구들과 · 12월 18일–21일</div></div>
     <div class="spacer"></div>
     <button class="ghost share-btn" type="button" aria-label="공유" title="공유" onclick="openShareModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></button>
@@ -1190,7 +1190,7 @@ function renderAccountBar(){
  document.querySelectorAll('#accountAvatar,[data-account-avatar]').forEach(avatar=>{avatar.textContent=avatarText;});
  if(!bar)return;
  if(currentUser){
-  bar.innerHTML='<div><b>'+esc(currentUser.nickname||'루트팡 사용자')+'님</b><span>'+esc(currentUser.provider==='kakao'?'카카오':'Google')+' 로그인 중'+(currentUser.email?' · '+esc(currentUser.email):'')+'</span></div><button class="account-btn" type="button" onclick="logout()">로그아웃</button>';
+  bar.innerHTML='<div><b>'+esc(currentUser.nickname||'트립툴 사용자')+'님</b><span>'+esc(currentUser.provider==='kakao'?'카카오':'Google')+' 로그인 중'+(currentUser.email?' · '+esc(currentUser.email):'')+'</span></div><button class="account-btn" type="button" onclick="logout()">로그아웃</button>';
  }else{
   bar.innerHTML='<div><b>둘러보기 중</b><span>로그인하면 기기가 바뀌어도 여행이 이어져요.</span></div><button class="account-btn" type="button" onclick="showScreen(\'login\')">로그인</button>';
  }
@@ -1202,7 +1202,7 @@ function renderProfile(){
   wrap.innerHTML='<h1>마이</h1><p class="sub">로그인하면 닉네임을 정하고, 기기가 바뀌어도 내 여행을 그대로 이어볼 수 있어요.</p><div class="profile-card"><b>아직 로그인하지 않았어요</b><p>지금 만든 여행은 이 브라우저에 저장돼요. 로그인하면 계정에 연결돼 다른 기기에서도 같은 순서로 보여요.</p><button class="primary create-submit" type="button" style="margin-top:16px" onclick="showScreen(\'login\')">로그인하기</button></div>';
   return;
  }
- const nickname=currentUser.nickname||'루트팡 사용자';
+ const nickname=currentUser.nickname||'트립툴 사용자';
  const joined=currentUser.createdAt?new Date(currentUser.createdAt):null;
  const joinedText=joined&&Number.isFinite(joined.getTime())?joined.getFullYear()+'년 '+(joined.getMonth()+1)+'월 '+joined.getDate()+'일':'';
  wrap.innerHTML='<div class="profile-head"><div class="profile-avatar">'+esc((nickname.trim().slice(0,1)||'나'))+'</div><div><h1>'+esc(nickname)+'님</h1><p>'+esc(providerLabel(currentUser.provider))+' 계정으로 로그인 중'+(currentUser.email?' · '+esc(currentUser.email):'')+'</p></div></div>'
