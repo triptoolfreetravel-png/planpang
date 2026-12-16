@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-86';
+window.__RP_BUILD='2026-12-15-87';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -81,9 +81,8 @@ window.addEventListener('load',function(){
   .fine{font-size:11.5px;color:var(--muted);text-align:center;line-height:1.55;margin-top:16px}
   .home-head{justify-content:space-between}.avatar{width:40px;height:40px;border-radius:50%;background:#dbeafe;color:var(--blue);display:grid;place-items:center;font-weight:900}
   .create-card{border:0;width:100%;text-align:left;background:linear-gradient(135deg,#2563eb,#0f9d72);color:#fff;border-radius:24px;padding:21px;box-shadow:0 18px 38px rgba(37,99,235,.24);margin:8px 0 22px}.create-card b{font-size:19px;display:block;margin-bottom:6px}.create-card span{opacity:.88;line-height:1.5}
-  .trip-card{width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:22px;padding:0;overflow:hidden;margin:12px 0;box-shadow:0 10px 28px rgba(23,32,42,.06)}
-  .trip-photo{height:132px;background:linear-gradient(135deg,rgba(37,99,235,.18),rgba(15,157,114,.18)),url('https://images.unsplash.com/photo-1583422409516-2895a77efded?auto=format&fit=crop&w=1000&q=80') center/cover;position:relative}.trip-photo.osaka{background-image:linear-gradient(135deg,rgba(245,158,11,.16),rgba(37,99,235,.16)),url('https://images.unsplash.com/photo-1590559899731-a382839e5549?auto=format&fit=crop&w=1000&q=80')}
-  .badge{position:absolute;left:14px;top:14px;background:rgba(255,255,255,.94);border-radius:999px;padding:7px 10px;font-size:11.5px;font-weight:900}.trip-body{padding:16px}.trip-body h3{margin:0 0 6px;font-size:18px}.trip-body p{margin:0;color:var(--muted);line-height:1.5}.trip-meta{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.trip-meta span{background:#f1f5f9;border-radius:999px;padding:6px 9px;font-size:11.5px;font-weight:800;color:#526174}
+  .trip-card{width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:16px;padding:0;overflow:hidden;margin:8px 0;box-shadow:0 4px 14px rgba(23,32,42,.05)}
+  .badge{display:inline-block;background:#eff6ff;color:var(--blue);border-radius:999px;padding:3px 8px;font-size:11px;font-weight:900;margin-bottom:6px}.trip-body{padding:14px 16px}.trip-body h3{margin:0 0 4px;font-size:17px;padding-right:76px}.trip-body p{margin:0;color:var(--muted);font-size:13px;line-height:1.45}.trip-meta{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.trip-meta span{background:#f1f5f9;border-radius:999px;padding:5px 9px;font-size:11.5px;font-weight:800;color:#526174}
   .bottom-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;width:min(440px,calc(100% - 28px));background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);display:grid;grid-template-columns:repeat(4,1fr);padding:8px;z-index:1200}.bottom-nav button{border:0;background:transparent;border-radius:15px;padding:9px 4px;font-weight:900;color:#7a8494;font-size:11.5px}.bottom-nav button.active{background:var(--blue-soft);color:var(--blue)}.bottom-nav i{display:block;font-style:normal;font-size:18px;margin-bottom:2px}
   .back-btn{border:1px solid var(--line);background:#fff;border-radius:11px;padding:9px 11px;font-weight:900}
 
@@ -220,7 +219,6 @@ window.addEventListener('load',function(){
   .form-field input,.form-field select{width:100%;border:1px solid var(--line);border-radius:13px;padding:12px;background:#fbfcfe;outline:none}
   .form-field input:focus,.form-field select:focus{border-color:var(--blue);background:#fff}
   .trip-body h3{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .trip-photo.generic{background-image:linear-gradient(135deg,rgba(37,99,235,.55),rgba(15,157,114,.55))}
   /* 도시 순서 드래그 (Pointer Events: 마우스+터치) */
   .drag-handle{width:30px;height:36px;border:0;background:transparent;color:#94a3b8;font-size:17px;font-weight:900;line-height:1;display:grid;place-items:center;flex-shrink:0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:9px;padding:0}
   .drag-handle:active{cursor:grabbing;color:var(--blue);background:rgba(37,99,235,.08)}
@@ -288,12 +286,12 @@ window.addEventListener('load',function(){
   .save-status{min-height:18px;margin:-14px 0 14px;color:var(--muted);font-size:11.5px;font-weight:800}
   .planner-tools .save-status{min-height:0;margin:0;flex-shrink:0}
   .sample-note{color:var(--muted);font-size:12px;line-height:1.55;margin:0 0 4px}
-  .trip-hide{position:absolute;right:84px;top:10px;z-index:3;min-width:64px;min-height:44px;border:1px solid var(--line);background:rgba(255,255,255,.97);color:var(--muted);border-radius:999px;padding:10px 14px;font-size:12px;font-weight:900;box-shadow:0 6px 16px rgba(23,32,42,.14);touch-action:manipulation;cursor:pointer}
+  .trip-hide{position:absolute;right:72px;top:12px;z-index:3;min-width:56px;min-height:36px;border:1px solid var(--line);background:rgba(255,255,255,.97);color:var(--muted);border-radius:999px;padding:8px 12px;font-size:12px;font-weight:900;touch-action:manipulation;cursor:pointer}
   .sample-banner{border:1px solid #bfdbfe;background:#eff6ff;border-radius:16px;padding:12px 14px;margin:0 0 12px;font-size:13px;line-height:1.55}
   .sample-banner b{display:block;font-size:14px;margin-bottom:2px}
   .sample-banner button{width:100%;margin-top:10px;padding:12px;border-radius:12px;font-size:14px}
   .trip-card{position:relative;display:block;cursor:pointer}
-  .trip-delete{position:absolute;right:10px;top:10px;z-index:3;min-width:64px;min-height:44px;border:1px solid #fecaca;background:rgba(255,255,255,.97);color:#dc2626;border-radius:999px;padding:10px 14px;font-size:12px;font-weight:900;box-shadow:0 6px 16px rgba(23,32,42,.14);touch-action:manipulation;cursor:pointer}
+  .trip-delete{position:absolute;right:12px;top:12px;z-index:3;min-width:56px;min-height:36px;border:1px solid #fecaca;background:rgba(255,255,255,.97);color:#dc2626;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:900;touch-action:manipulation;cursor:pointer}
 
   .confirm-modal{text-align:left}
   .confirm-modal .confirm-trip-name{font-weight:900;color:var(--ink)}
@@ -342,7 +340,6 @@ window.addEventListener('load',function(){
   .create{padding-left:18px;padding-right:18px}
   .create-card{padding:18px;border-radius:22px}
   .trip-body{padding:14px}
-  .trip-photo{height:122px}
   .account-bar{padding:11px 13px}
   .login-btn{min-height:52px;padding:14px}
   .option{padding:13px;min-height:52px}
@@ -1101,9 +1098,9 @@ function renderTripList(){
   const total=t.days.reduce((n,d)=>n+d.places.length,0);
   ensureTripCities(t);const title=tripDisplayTitle(t);
   const sub=t.subOverride||[fmtRange(t),t.group].filter(Boolean).join(' · ');
-  const meta=t.metaOverride||['장소 '+total+'곳','AI 일정 무료',total?'동선 작성 중':'장소 추가 전'];
-  const badge=t._shared?('공유받음 · '+(t._permission==='edit'?'편집 가능':'보기 전용')):((t.sample?'예시 · ':'')+(t.badge||'준비 중'));
-  return `<article class="trip-card" role="button" tabindex="0" data-open-trip="${esc(t.id)}"><div class="trip-photo ${t.photoClass||'generic'}"><span class="badge">${esc(badge)}</span></div>${t.sample?`<button class="trip-hide" type="button" data-hide-sample aria-label="예시 숨기기">숨기기</button><button class="trip-delete" type="button" data-hide-sample aria-label="예시 삭제">삭제</button>`:''}${(t.sample||t._shared)?'':`<button class="trip-delete" type="button" data-delete-trip="${esc(t.id)}" aria-label="${esc(title)} 삭제">삭제</button>`}<div class="trip-body"><h3>${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div></div></article>`;
+  const meta=['장소 '+total+'곳'];
+  const badge=t._shared?('공유받음 · '+(t._permission==='edit'?'편집 가능':'보기 전용')):(t.sample?'예시':'');
+  return `<article class="trip-card" role="button" tabindex="0" data-open-trip="${esc(t.id)}">${t.sample?`<button class="trip-hide" type="button" data-hide-sample aria-label="예시 숨기기">숨기기</button><button class="trip-delete" type="button" data-hide-sample aria-label="예시 삭제">삭제</button>`:''}${(t.sample||t._shared)?'':`<button class="trip-delete" type="button" data-delete-trip="${esc(t.id)}" aria-label="${esc(title)} 삭제">삭제</button>`}<div class="trip-body">${badge?`<span class="badge">${esc(badge)}</span>`:''}<h3>${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div></div></article>`;
  }).join('');
  wrap.querySelectorAll('[data-open-trip]').forEach(card=>{
   card.addEventListener('click',()=>openTrip(card.dataset.openTrip));
