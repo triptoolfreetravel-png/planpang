@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-82';
+window.__RP_BUILD='2026-12-15-83';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -164,6 +164,12 @@ window.addEventListener('load',function(){
   .ai-loading-step{color:#1677ff;font-size:14px;font-weight:800;line-height:1.5;min-height:22px}
   .ai-loading-sub{color:var(--muted);font-size:12.5px;line-height:1.6;margin-top:8px}
   .ai-retry-btn{margin-top:12px;border:0;border-radius:999px;background:#1677ff;color:#fff;font-weight:800;padding:10px 18px;cursor:pointer}
+  .ai-rebuild-options{display:grid;gap:9px;margin-top:12px}
+  .ai-rebuild-options button{width:100%;border-radius:14px;padding:12px 14px;font-weight:900;cursor:pointer;text-align:left;line-height:1.45}
+  .ai-rebuild-options small{display:block;font-weight:700;opacity:.78;margin-top:2px}
+  .ai-rebuild-keep{border:0;background:#1677ff;color:#fff}
+  .ai-rebuild-all{border:1px solid #fecaca;background:#fff7f7;color:#b91c1c}
+  .ai-rebuild-cancel{border:1px solid var(--line);background:#fff;color:var(--ink)}
   .poi-card{position:absolute;z-index:850;left:10px;right:10px;bottom:calc(52% + 18px);max-height:40%;overflow:auto;background:rgba(255,255,255,.98);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:14px 16px}
   .poi-card[hidden]{display:none}
   .poi-photo{width:100%;height:110px;object-fit:cover;border-radius:14px;margin-bottom:10px;display:block}
@@ -4866,7 +4872,7 @@ function lodgingMovePlacesFromCandidate(candidate,trip,dayIndex,city){
   lng:lodgingHasCoords(lodging)?Number(lodging.lng):null,
   placeId:lodging.placeId||'',address:lodging.address||'',
   rating:null,userRatingCount:null,cityName:lodging.cityName||city.name,
-  utcOffsetMinutes:null,aiReason:candidate.reason||'',mustVisitFor:'',
+  utcOffsetMinutes:null,aiReason:candidate.reason||'',mustVisitFor:'',aiGenerated:true,
   stayMinutes,lodgingMove:true,lodgingMoveRole:role,
   fromLodgingId:from.id,toLodgingId:to.id
  });
@@ -5388,7 +5394,7 @@ async function verifyAiPlace(candidate,city){
    rating:place.rating||null,userRatingCount:place.userRatingCount||null,
    cityName:city.name,
    utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null,
-   aiReason:candidate.reason||'',mustVisitFor:candidate.mustVisitFor||'',
+   aiReason:candidate.reason||'',mustVisitFor:candidate.mustVisitFor||'',aiGenerated:true,
    stayMinutes:candidate.stayMinutes||null
   };
  }catch(e){
@@ -5396,13 +5402,51 @@ async function verifyAiPlace(candidate,city){
   return null;
  }
 }
-async function runAiFillDay(){
+
+function isAiGeneratedPlace(place){
+ // 새로 넣는 AI 장소에는 aiGenerated 표시가 있고, 예전 일정은 AI 추천 이유·숙소 이동 카드로 구분한다.
+ return !!(place&&(place.aiGenerated||isLodgingMovePlace(place)||String(place.aiReason||'').trim()));
+}
+function aiDayComposition(day){
+ const places=Array.isArray(day&&day.places)?day.places:[];
+ const aiCount=places.filter(isAiGeneratedPlace).length;
+ return {total:places.length,aiCount,manualCount:places.length-aiCount};
+}
+function showAiRebuildOptions(prefix=''){
+ const day=daysData[current];
+ if(!day)return;
+ const {total,aiCount,manualCount}=aiDayComposition(day);
+ const keepUsable=aiCount>0&&manualCount<7;
+ const st=document.querySelector('#aiStatus');if(st)st.dataset.keep='1';
+ setAiStatus((prefix?esc(prefix)+'<br>':'')
+  +'<b>'+esc(day.label)+' 일정이 가득 차 있어요.</b> 지금 '+total+'곳 중 AI가 넣은 곳이 '+aiCount+'곳, 직접 넣은 곳이 '+manualCount+'곳이에요. 어떻게 다시 짤까요?'
+  +'<div class="ai-rebuild-options">'
+  +(keepUsable?'<button type="button" class="ai-rebuild-keep" onclick="rebuildAiDay(\'keep-manual\')">직접 넣은 '+manualCount+'곳은 유지하고 다시 짜기<small>AI가 넣은 '+aiCount+'곳만 비우고 새 동선으로 채워요.</small></button>':'')
+  +'<button type="button" class="ai-rebuild-all" onclick="rebuildAiDay(\'clear-all\')">전부 비우고 처음부터 다시 짜기<small>이 날짜의 '+total+'곳을 모두 비워요.</small></button>'
+  +'<button type="button" class="ai-rebuild-cancel" onclick="cancelAiRebuild()">그대로 두기</button>'
+  +'</div>');
+}
+function cancelAiRebuild(){
+ const st=document.querySelector('#aiStatus');if(st)delete st.dataset.keep;
+ refreshAiModalState();
+}
+function rebuildAiDay(mode){
+ if(aiFillRunning)return;
+ runAiFillDay({rebuildMode:mode==='clear-all'?'clear-all':'keep-manual'});
+}
+async function runAiFillDay(options={}){
  if(aiFillRunning)return;
  if(!currentUser){closeAiModal();showScreen('login');return;}
  if(aiFreeUsedGlobal()){refreshAiModalState();return;}
  // 예시 여행이면 먼저 내 여행으로 복사한다. 무료 체험은 계정당 1회다.
  if(activeTrip.sample)return; // 예시는 보기 전용이라 AI 채우기도 막는다.
  const trip=activeTrip,dayIndex=current,day=daysData[dayIndex],city=dayCity(trip,dayIndex);
+ const rebuildMode=options&&options.rebuildMode;
+ if(!rebuildMode&&day.places.length>=7){showAiRebuildOptions();return;}
+ // 다시 짜다 실패하면 원래 일정을 되돌릴 수 있게 먼저 복사해둔다.
+ const rebuildSnapshot=rebuildMode?JSON.parse(JSON.stringify(day.places)):null;
+ if(rebuildMode==='clear-all')day.places=[];
+ else if(rebuildMode==='keep-manual')day.places=day.places.filter(place=>!isAiGeneratedPlace(place));
  const mustVisitText=(document.querySelector('#aiMustVisit').value||'').trim();
  const mustItems=parseMustVisitItems(mustVisitText);
  aiFillRunning=true;
@@ -5642,9 +5686,11 @@ async function runAiFillDay(){
    const addedSet=new Set(addedThisRun.map(a=>a.place));
    day.places=day.places.filter(p=>!addedSet.has(p));
    const fullDay=day.places.length>=7;
-   throw new Error(fullDay
-    ?'이 날짜 일정이 이미 가득 차서 AI 장소를 넣지 못했어요. 장소를 비우고 다시 시도해주세요.'
+   const emptyError=new Error(fullDay
+    ?'이 날짜 일정이 이미 가득 차서 AI 장소를 넣지 못했어요.'
     :'AI가 고른 장소를 일정에 넣지 못했어요. 다시 시도해주세요.');
+   emptyError.code=fullDay?'ai_day_full':'ai_empty';
+   throw emptyError;
   }
   if(payload.requiresConfirm){
    try{
@@ -5671,11 +5717,21 @@ async function runAiFillDay(){
   }
  }catch(e){
   console.warn('[routepang] AI 채우기 실패',e);
-  const timedOut=e&&(e.name==='AbortError');
-  const message=timedOut
-   ?'생성이 오래 걸려 멈췄어요. 네트워크를 확인하고 다시 시도해주세요.'
-   :(e&&e.message&&!/^ai \d+$/.test(e.message)?e.message:'AI 동선 만들기에 실패했어요. 잠시 후 다시 시도해주세요.');
-  setAiStatus(message+'<br>무료 체험은 사용되지 않았어요.<br><button type="button" class="ai-retry-btn" onclick="runAiFillDay()">다시 시도</button>');
+  if(rebuildSnapshot){
+   // 새 동선을 만들지 못했으면 비우기 전 일정으로 되돌린다.
+   day.places=rebuildSnapshot;
+   render();renderTripList();
+  }
+  if(e&&e.code==='ai_day_full'&&!rebuildMode){
+   showAiRebuildOptions('무료 체험은 사용되지 않았어요.');
+  }else{
+   const timedOut=e&&(e.name==='AbortError');
+   const message=timedOut
+    ?'생성이 오래 걸려 멈췄어요. 네트워크를 확인하고 다시 시도해주세요.'
+    :(e&&e.message&&!/^ai \d+$/.test(e.message)?e.message:'AI 동선 만들기에 실패했어요. 잠시 후 다시 시도해주세요.');
+   const retryCall=rebuildMode?("runAiFillDay({rebuildMode:'"+rebuildMode+"'})"):'runAiFillDay()';
+   setAiStatus(message+(rebuildSnapshot?'<br>원래 일정은 그대로 되돌려놨어요.':'')+'<br>무료 체험은 사용되지 않았어요.<br><button type="button" class="ai-retry-btn" onclick="'+retryCall+'">다시 시도</button>');
+  }
  }finally{
   hideAiLoading();
   aiFillRunning=false;
