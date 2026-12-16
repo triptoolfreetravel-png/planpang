@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-83';
+window.__RP_BUILD='2026-12-15-84';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -695,7 +695,7 @@ window.addEventListener('load',function(){
 <div class="device"><div class="statusbar"><span>9:41</span><span>5G ▰▰▰</span></div>
 
 <section id="screen-splash" class="screen active"><div class="splash"><div class="splash-card"><div class="splash-logo">⌖</div><h1>루트팡</h1><p>잠시만 기다려주세요</p></div></div></section>
-<section id="screen-login" class="screen"><div class="phone-shell"><div class="auth"><div class="auth-logo"><span class="logo-mark">⌖</span><b style="font-size:22px">루트팡</b></div><h1>여행을 저장하려면<br>한 번만 로그인해요</h1><p>내 여행, 저장한 장소, AI가 채워준 동선을 기기가 바뀌어도 그대로 이어볼 수 있어요.</p><button class="login-btn kakao" type="button" onclick="startLogin('kakao')">카카오로 시작하기</button><button class="login-btn google" type="button" onclick="startLogin('google')">Google로 시작하기</button><div class="auth-status" id="authStatus" aria-live="polite"></div><button class="login-btn guest" onclick="showScreen('home')">내 여행으로 돌아가기</button><div class="fine">둘러보기에서도 이 브라우저에는 여행이 저장돼요.<br>AI 무료 체험은 로그인 후 쓸 수 있어요.</div></div></div></section>
+<section id="screen-login" class="screen"><div class="phone-shell"><div class="auth"><div class="auth-logo"><span class="logo-mark">⌖</span><b style="font-size:22px">루트팡</b></div><h1>여행을 저장하려면<br>한 번만 로그인해요</h1><p>내 여행, 저장한 장소, AI가 채워준 동선을 기기가 바뀌어도 그대로 이어볼 수 있어요.</p><button class="login-btn kakao" type="button" onclick="startLogin('kakao')">카카오로 시작하기</button><button class="login-btn google" type="button" onclick="startLogin('google')">Google로 시작하기</button><div class="auth-status" id="authStatus" aria-live="polite"></div><button class="login-btn guest" onclick="showScreen('home')">내 여행으로 돌아가기</button><div class="fine">둘러보기에서도 이 브라우저에는 여행이 저장돼요.<br>AI 일정은 로그인 후 무료로 쓸 수 있어요.</div></div></div></section>
 <section id="screen-home" class="screen"><div class="phone-shell"><div class="home"><div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>루트팡</div><div class="avatar" id="accountAvatar">?</div></div><h1>내 여행</h1><p class="sub">준비 중인 여행과 다녀온 추억이 여기에 쌓여요.</p><div class="account-bar" id="accountBar"></div><div class="save-status" aria-live="polite"></div><button class="create-card" onclick="showScreen('create')"><b>+ 새 여행 만들기</b><span>도시와 날짜만 정하면 지도에서 바로 동선을 짤 수 있어요.</span></button>
 <div id="tripList"></div>
 </div><nav class="bottom-nav" aria-label="주요 메뉴"><button class="active" type="button" onclick="showScreen('home')"><i>⌖</i>내 여행</button><button type="button" onclick="showScreen('explore')"><i>⌖</i>탐색</button><button type="button" onclick="showScreen('community')"><i>◎</i>다른 이의 여행</button><button type="button" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
@@ -1101,7 +1101,7 @@ function renderTripList(){
   const total=t.days.reduce((n,d)=>n+d.places.length,0);
   ensureTripCities(t);const title=tripDisplayTitle(t);
   const sub=t.subOverride||[fmtRange(t),t.group].filter(Boolean).join(' · ');
-  const meta=t.metaOverride||['장소 '+total+'곳','AI 1일치 무료 체험',total?'동선 작성 중':'장소 추가 전'];
+  const meta=t.metaOverride||['장소 '+total+'곳','AI 일정 무료',total?'동선 작성 중':'장소 추가 전'];
   const badge=t._shared?('공유받음 · '+(t._permission==='edit'?'편집 가능':'보기 전용')):((t.sample?'예시 · ':'')+(t.badge||'준비 중'));
   return `<article class="trip-card" role="button" tabindex="0" data-open-trip="${esc(t.id)}"><div class="trip-photo ${t.photoClass||'generic'}"><span class="badge">${esc(badge)}</span></div>${t.sample?`<button class="trip-hide" type="button" data-hide-sample aria-label="예시 숨기기">숨기기</button><button class="trip-delete" type="button" data-hide-sample aria-label="예시 삭제">삭제</button>`:''}${(t.sample||t._shared)?'':`<button class="trip-delete" type="button" data-delete-trip="${esc(t.id)}" aria-label="${esc(title)} 삭제">삭제</button>`}<div class="trip-body"><h3>${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div></div></article>`;
  }).join('');
@@ -4755,22 +4755,7 @@ async function mapWithConcurrency(items,limit,fn){
  await Promise.all(Array.from({length:Math.min(limit,items.length)},worker));
  return results;
 }
-// 무료 체험은 로그인 계정당 1회다. 여행을 새로 만들어도 다시 쓸 수 없다.
-function aiFreeUsedKey(){return currentUser?'routepangAiFreeUsed.'+currentUser.id:'routepangAiFreeUsed.guest';}
-function isAdminUser(){return !!(currentUser&&currentUser.isAdmin);}
-function aiFreeUsedGlobal(){
- if(isAdminUser())return false;
- try{
-  if(localStorage.getItem(aiFreeUsedKey())==='1')return true;
-  if(activeTrip&&activeTrip.aiFreeUsed){localStorage.setItem(aiFreeUsedKey(),'1');return true;}
- }catch(e){}
- return !!(activeTrip&&activeTrip.aiFreeUsed);
-}
-function markAiFreeUsed(){
- if(isAdminUser())return;
- if(activeTrip)activeTrip.aiFreeUsed=true;
- try{localStorage.setItem(aiFreeUsedKey(),'1');}catch(e){}
-}
+// 로그인한 사용자는 AI 일정을 무료로 쓸 수 있다. 악용 방지용 하루 상한은 서버에서 계정별로 적용한다.
 function setAiStatus(html){const el=document.querySelector('#aiStatus');if(el)el.innerHTML=html||'';}
 function refreshAiModalState(){
  const baseNote=document.querySelector('#aiBaseNote');
@@ -4801,15 +4786,13 @@ function refreshAiModalState(){
  const btn=document.querySelector('#aiFillDayBtn');
  const day=daysData[current];const city=dayCity(activeTrip,current);
  if(btn){
-  btn.disabled=aiFillRunning||(!!currentUser&&aiFreeUsedGlobal());
-  btn.textContent=aiFillRunning?'AI가 동선을 짜고 있어요…':(!currentUser?'로그인하고 무료로 써보기':(aiFreeUsedGlobal()?'무료 체험을 이미 사용했어요':(isAdminUser()?'AI로 채우기':'AI 1일치 무료 체험으로 채우기')));
+  btn.disabled=aiFillRunning;
+  btn.textContent=aiFillRunning?'AI가 동선을 짜고 있어요…':(!currentUser?'로그인하고 AI 무료로 쓰기':'AI로 이 날짜 채우기');
  }
  if(!aiFillRunning&&!document.querySelector('#aiStatus').dataset.keep){
   setAiStatus(!currentUser
-   ?'AI 1일치 무료 체험은 로그인 후 쓸 수 있어요. 직접 짜는 동선은 로그인 없이도 전부 무료예요.'
-   :(aiFreeUsedGlobal()
-    ?'AI 1일치 무료 체험은 이미 사용했어요. 전체 일정 AI 채우기는 준비 중이에요.'
-    :'<b>'+esc(day.label)+' · '+esc(city.name)+'</b> 동선을 AI가 채워드려요. 실제 장소만 확인해서 넣어요.'));
+   ?'AI 일정은 로그인 후 무료로 쓸 수 있어요. 직접 짜는 동선은 로그인 없이도 전부 무료예요.'
+   :'<b>'+esc(day.label)+' · '+esc(city.name)+'</b> 동선을 AI가 무료로 채워드려요. 실제 장소만 확인해서 넣어요.');
  }
 }
 function openAiModal(){
@@ -4823,10 +4806,6 @@ function openAiModal(){
 function closeAiModal(){if(aiFillRunning)return;document.querySelector('#aiModal').classList.remove('active');rpHistClose('modal:aiModal')}
 function showAiResult(html,replaceLayer){document.querySelector('#aiResultBody').innerHTML=html;const m=document.querySelector('#aiResultModal');m.style.zIndex='3000';m.classList.add('active');if(replaceLayer)rpHistReplace(replaceLayer,'modal:aiResultModal');else rpHistPush('modal:aiResultModal')}
 function closeAiResult(){document.querySelector('#aiResultModal').classList.remove('active');rpHistClose('modal:aiResultModal')}
-function aiFillAllComingSoon(){
- const st=document.querySelector('#aiStatus');if(st)st.dataset.keep='1';
- setAiStatus(currentUser?'전체 일정 AI 채우기는 준비 중이에요. 먼저 AI 1일치 무료 체험으로 맛보세요.':'전체 일정 AI 채우기는 준비 중이에요. AI 무료 체험은 로그인 후 쓸 수 있어요.');
-}
 
 const AI_PLACE_ALIASES={
  '루브르':['루브르 박물관','Louvre Museum'],
@@ -5437,8 +5416,6 @@ function rebuildAiDay(mode){
 async function runAiFillDay(options={}){
  if(aiFillRunning)return;
  if(!currentUser){closeAiModal();showScreen('login');return;}
- if(aiFreeUsedGlobal()){refreshAiModalState();return;}
- // 예시 여행이면 먼저 내 여행으로 복사한다. 무료 체험은 계정당 1회다.
  if(activeTrip.sample)return; // 예시는 보기 전용이라 AI 채우기도 막는다.
  const trip=activeTrip,dayIndex=current,day=daysData[dayIndex],city=dayCity(trip,dayIndex);
  const rebuildMode=options&&options.rebuildMode;
@@ -5489,13 +5466,14 @@ async function runAiFillDay(options={}){
    currentUser=null;sessionToken='';
    try{localStorage.removeItem(SESSION_TOKEN_KEY);}catch(e){}
    renderAccountBar();
-   setAiStatus('로그인이 필요해요. 로그인하고 무료로 써보세요.');
-   return;
+   const loginError=new Error('로그인이 필요해요. 로그인하면 AI 일정을 무료로 쓸 수 있어요.');
+   loginError.code='ai_login_required';
+   throw loginError;
   }
-  if(res.status===402||payload.error==='free_used'){
-   markAiFreeUsed();render();
-   setAiStatus('AI 1일치 무료 체험은 이미 사용했어요. 전체 일정 AI 채우기는 준비 중이에요.');
-   return;
+  if(res.status===429&&payload.error==='ai_daily_limit'){
+   const limitError=new Error(payload.message||'오늘 AI 일정 생성 횟수를 모두 사용했어요. 내일 다시 이용해주세요.');
+   limitError.code='ai_daily_limit';
+   throw limitError;
   }
   if(!res.ok||!Array.isArray(payload.places)){
    const err=new Error(payload.message||payload.error||('ai '+res.status));
@@ -5681,8 +5659,7 @@ async function runAiFillDay(options={}){
   const mustMissedFinal=mustItems.filter(item=>!mustReflected.includes(item)&&!mustExcludedFinal.includes(item));
   if(added<=0){
    // 검증 탈락·중복·하루 상한으로 한 곳도 못 넣었으면 성공이 아니다.
-   // 이번 실행에서 들어갔다 빠진 장소가 남지 않게 되돌리고, 무료 체험도
-   // 차감하지 않은 채 다시 시도할 수 있게 실패로 안내한다.
+   // 이번 실행에서 들어갔다 빠진 장소가 남지 않게 되돌리고 실패로 안내한다.
    const addedSet=new Set(addedThisRun.map(a=>a.place));
    day.places=day.places.filter(p=>!addedSet.has(p));
    const fullDay=day.places.length>=7;
@@ -5692,15 +5669,6 @@ async function runAiFillDay(options={}){
    emptyError.code=fullDay?'ai_day_full':'ai_empty';
    throw emptyError;
   }
-  if(payload.requiresConfirm){
-   try{
-    await fetch(API_BASE+'/api/ai/fill-day/confirm',{
-     method:'POST',headers:authHeaders({'Content-Type':'application/json'}),
-     body:JSON.stringify({tripId:trip.id})
-    });
-   }catch(e){console.warn('[routepang] AI 사용 기록 실패',e);}
-  }
-  markAiFreeUsed();
   mapOverview=false;mapFitPending=true;
   render();renderTripList(); // render가 자동 저장 흐름을 탄다
   const resultHtml='<p><b>'+added+'곳</b>을 '+esc(day.label)+' 일정에 넣었어요.</p>'
@@ -5723,14 +5691,15 @@ async function runAiFillDay(options={}){
    render();renderTripList();
   }
   if(e&&e.code==='ai_day_full'&&!rebuildMode){
-   showAiRebuildOptions('무료 체험은 사용되지 않았어요.');
+   showAiRebuildOptions();
   }else{
    const timedOut=e&&(e.name==='AbortError');
    const message=timedOut
     ?'생성이 오래 걸려 멈췄어요. 네트워크를 확인하고 다시 시도해주세요.'
     :(e&&e.message&&!/^ai \d+$/.test(e.message)?e.message:'AI 동선 만들기에 실패했어요. 잠시 후 다시 시도해주세요.');
    const retryCall=rebuildMode?("runAiFillDay({rebuildMode:'"+rebuildMode+"'})"):'runAiFillDay()';
-   setAiStatus(message+(rebuildSnapshot?'<br>원래 일정은 그대로 되돌려놨어요.':'')+'<br>무료 체험은 사용되지 않았어요.<br><button type="button" class="ai-retry-btn" onclick="'+retryCall+'">다시 시도</button>');
+   const retryButton=(e&&(e.code==='ai_daily_limit'||e.code==='ai_login_required'))?'':'<br><button type="button" class="ai-retry-btn" onclick="'+retryCall+'">다시 시도</button>';
+   setAiStatus(message+(rebuildSnapshot?'<br>원래 일정은 그대로 되돌려놨어요.':'')+retryButton);
   }
  }finally{
   hideAiLoading();
@@ -6961,15 +6930,14 @@ initGoogleMaps();
 initAuthAndTrips();
 </script>
 
-<div class="modal-backdrop" id="aiModal" onclick="if(event.target===this)closeAiModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>AI에게 맡기기 전에</h2><p>취향을 알려주면 동선과 맛집을 더 잘 맞춰드릴게요. AI 1일치 무료 체험부터 볼 수 있어요.</p></div><button class="icon" onclick="closeAiModal()">×</button></div>
+<div class="modal-backdrop" id="aiModal" onclick="if(event.target===this)closeAiModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>AI에게 맡기기 전에</h2><p>취향을 알려주면 동선과 맛집을 더 잘 맞춰드릴게요. 로그인하면 AI 일정을 무료로 만들 수 있어요.</p></div><button class="icon" onclick="closeAiModal()">×</button></div>
 <div class="field-label">여행 스타일 <span style="color:var(--muted);font-size:13px">최대 2개</span></div><div class="city-grid" id="aiStyleGrid"></div><div id="aiStyleHint" aria-live="polite" style="color:var(--muted);font-size:12px;font-weight:700;margin-top:8px"></div>
 <div class="field-label">일정 속도</div><div class="city-grid" id="aiPaceGrid"></div>
 <div class="field-label">꼭 가고 싶은 곳</div><input class="text-input" id="aiMustVisit" placeholder="예: 사그라다 파밀리아, 꿀대구 맛집">
 <div class="field-label">피하고 싶은 것</div><input class="text-input" id="aiAvoid" placeholder="예: 해산물, 너무 이른 아침 일정">
 <div class="field-label">추가적인 요청사항이 있으시다면 말씀해주세요</div><textarea class="text-input" id="aiExtraRequest" rows="3" maxlength="500" placeholder="예: 부모님과 함께라 많이 걷지 않게, 야경을 꼭 보고 싶어요" style="resize:vertical;min-height:72px"></textarea>
 <div id="aiBaseNote" style="color:var(--muted);font-size:12px;font-weight:700;line-height:1.55;margin-top:14px"></div><div class="ai-status" id="aiStatus" aria-live="polite"></div>
-<button class="primary create-submit" id="aiFillDayBtn" style="margin-top:10px" onclick="runAiFillDay()">AI 1일치 무료 체험으로 채우기</button>
-<button class="soft create-submit" id="aiFillAllBtn" style="margin-top:9px" onclick="aiFillAllComingSoon()">전체 일정 AI 채우기</button>
+<button class="primary create-submit" id="aiFillDayBtn" style="margin-top:10px" onclick="runAiFillDay()">AI로 이 날짜 채우기</button>
 </div></div>
 
 <div class="ai-loading" id="aiLoading" role="status" aria-live="polite" aria-label="맞춤 코스 제작 중"><div class="ai-loading-card"><div class="ai-flight" aria-hidden="true"><div class="ai-plane"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 15.5v-2l-8.5-5V3.2a1.7 1.7 0 0 0-3.4 0v5.3l-8.5 5v2l8.5-2.6v5l-2.3 1.6v1.5l4-1 4 1v-1.5l-2.3-1.6v-5l8.5 2.6Z"/></svg></div></div><h2 id="aiLoadingTitle">맞춤 코스 제작 중</h2><div class="ai-loading-step" id="aiLoadingStep">취향에 맞는 대표 코스 확인 중</div><div class="ai-loading-sub" id="aiLoadingSub">맞춤 코스를 만들고 있어요. 화면을 닫지 말고 잠시만 기다려주세요.</div></div></div>
