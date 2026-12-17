@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-112';
+window.__RP_BUILD='2026-12-15-113';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -866,6 +866,25 @@ window.addEventListener('load',function(){
   @media(min-width:761px){
     .home-layout{align-items:stretch;grid-template-rows:minmax(0,1fr)}
     .world-map-card{position:relative;top:auto;height:100%;min-height:0}
+  }
+  /* 내 여행: 지도와 목록의 보이는 높이를 같게 */
+  #screen-home .home-layout>.home-trip-column,
+  #screen-home .home-layout>.world-map-card{min-height:0}
+  @media(max-width:760px){
+    #screen-home .home-layout>.home-trip-column,
+    #screen-home .home-layout>.world-map-card{flex:1 1 0;height:auto}
+  }
+  @media(min-width:761px){
+    #screen-home .home{padding-top:22px;padding-bottom:96px}
+    #screen-home .home h1{margin:16px 0 5px;font-size:30px}
+    #screen-home .home .sub{margin-bottom:14px}
+    #screen-home .account-bar{margin-bottom:8px}
+    #screen-home .save-status{min-height:0;margin:0 0 8px}
+    #screen-home .create-card{display:flex;align-items:center;gap:14px;padding:14px 18px;margin:0 0 14px}
+    #screen-home .create-card b{margin:0;white-space:nowrap}
+    #screen-home .home-layout{align-items:stretch}
+    #screen-home .home-layout>.home-trip-column,
+    #screen-home .home-layout>.world-map-card{height:100%}
   }
 
 </style>
