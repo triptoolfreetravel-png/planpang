@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-98';
+window.__RP_BUILD='2026-12-15-99';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1447,13 +1447,31 @@ function emptyLodgingSegments(trip=activeTrip){
  return segments;
 }
 const OFFICIAL_BOOKING_ONLY=['지브리','알함브라','최후의 만찬','라이히스타크','앙코르와트 입장권'];
+const ATTRACTION_PLACE_TYPES=new Set(['tourist_attraction','museum','art_gallery','historical_landmark','historical_place','landmark','monument','aquarium','zoo','amusement_park','water_park','observation_deck','performing_arts_theater','concert_hall','stadium','church','cathedral','hindu_temple','mosque','synagogue','place_of_worship','national_park','park','botanical_garden','garden','beach','marina','plaza','bridge','castle','palace','fortress','ruins','memorial','sculpture','fountain']);
+const NON_BOOKING_PLACE_TYPES=new Set(['restaurant','cafe','coffee_shop','bakery','bar','pub','food','meal_takeaway','meal_delivery','shopping_mall','department_store','clothing_store','store','supermarket','convenience_store','lodging','hotel','hostel','guest_house','pharmacy','hospital','doctor','transit_station','train_station','subway_station','bus_station','airport']);
+function placeTypesOf(p){
+ const raw=[p&&p.primaryType,p&&p.placeType,p&&p.category,...(Array.isArray(p&&p.types)?p.types:[])];
+ return [...new Set(raw.filter(Boolean).map(v=>String(v).trim().toLowerCase()))];
+}
+function placeTagFromTypes(types){
+ const list=Array.isArray(types)?types:[];
+ if(list.some(t=>['restaurant','food','meal_takeaway','meal_delivery','bar','pub'].includes(t)))return '맛집';
+ if(list.some(t=>['cafe','coffee_shop','bakery'].includes(t)))return '카페';
+ if(list.some(t=>['shopping_mall','department_store','clothing_store','store','supermarket'].includes(t)))return '쇼핑';
+ if(list.some(t=>ATTRACTION_PLACE_TYPES.has(t)))return '관광지';
+ return '저장됨';
+}
 function placeBookingKind(p){
  if(!p||isCustomPlace(p)||isLodgingMovePlace(p))return '';
  const name=String(p.name||''),meta=String(p.meta||''),tag=String(p.tag||'');
+ const types=placeTypesOf(p),primaryType=types[0]||'';
  if(p.officialBooking||OFFICIAL_BOOKING_ONLY.some(k=>name.includes(k))||/공홈|공식\s*홈페이지.*예약|공식\s*사이트.*예약/.test(meta))return 'official';
- if(/맛집|카페|쇼핑|산책|숙소/.test(tag))return '';
- if(/박물관|미술관|전망대|타워|테마파크|유니버설|디즈니|수족관|동물원|케이블카|곤돌라|유람선|크루즈|공연|뮤지컬|온천|입장권|티켓|예약\s*필수|사전\s*예약/.test(name+' '+meta))return 'ticket';
- if(tag==='관광지'||tag==='전망')return 'ticket';
+ // 맛집·카페·쇼핑·숙소·교통시설은 유명해도 투어/입장권 버튼을 붙이지 않는다.
+ if(/맛집|카페|쇼핑|숙소/.test(tag)||p.cls==='food'||NON_BOOKING_PLACE_TYPES.has(primaryType))return '';
+ if(types.some(t=>ATTRACTION_PLACE_TYPES.has(t)))return 'ticket';
+ if(/관광|전망|랜드마크|명소|유적|문화|역사/.test(tag)||p.cls==='view')return 'ticket';
+ // 타입이 저장되지 않은 기존 장소(예: 빅 벤·웨스트민스터 홀)도 이름으로 알아본다.
+ if(/빅\s*벤|웨스트민스터|국회의사당|박물관|미술관|전망대|타워|테마파크|유니버설|디즈니|수족관|동물원|케이블카|곤돌라|유람선|크루즈|공연|뮤지컬|온천|궁전|왕궁|성당|사원|신사|유적|기념비|기념관|동상|분수|랜드마크|명소|광장|다리|공원|정원|해변|폭포|입장권|티켓|예약\s*필수|사전\s*예약/.test(name+' '+meta))return 'ticket';
  return '';
 }
 function placeBookingHtml(p){
@@ -2549,7 +2567,7 @@ const CATEGORY_SEARCH=[
  {label:'편의점',types:['convenience_store'],keywords:['편의점']},
  {label:'마트',types:['supermarket'],keywords:['마트','슈퍼마켓','슈퍼']}
 ];
-const SEARCH_LIST_FIELDS=['displayName','formattedAddress','location','id','rating','userRatingCount','regularOpeningHours','utcOffsetMinutes'];
+const SEARCH_LIST_FIELDS=['displayName','formattedAddress','location','id','rating','userRatingCount','regularOpeningHours','utcOffsetMinutes','types','primaryType'];
 let searchResultsData=[],searchResultPlaces=[];
 let searchPanelSuspended=false; // 장소 카드가 떠 있는 동안 목록 패널만 숨긴다 (핀/데이터 유지)
 function searchCenter(){
@@ -2614,6 +2632,7 @@ function normalizeSearchPlace(place,center){
   address:place.formattedAddress||'',
   rating:place.rating||null,userRatingCount:place.userRatingCount||null,
   placeId:place.id||'',lat,lng,
+  types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',
   dist:haversineMeters(center,{lat,lng}),
   utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null
  };
@@ -2655,6 +2674,7 @@ function previewSearchResult(i){
  previewPlace(it.placeId,it.lat,it.lng,{
   name:it.name,address:it.address,rating:it.rating,userRatingCount:it.userRatingCount,
   photoUrl:'',reviews:[],todayHours:'',placeId:it.placeId,lat:it.lat,lng:it.lng,
+  types:it.types||[],primaryType:it.primaryType||'',
   utcOffsetMinutes:it.utcOffsetMinutes
  },{keepSearchResults:true});
 }
@@ -2781,7 +2801,8 @@ function addPoiToItinerary(){
  if(!currentPoi||poiAlreadyAdded(currentPoi))return;
  const poi=currentPoi;
  const wasEmpty=daysData[current].places.length===0;
- const newPlace={name:poi.name,meta:poi.address||'지도에서 저장한 장소',tag:'저장됨',cls:'',lat:poi.lat,lng:poi.lng,placeId:poi.placeId||'',address:poi.address||'',rating:poi.rating||null,userRatingCount:poi.userRatingCount||null,cityName:dayCity(activeTrip,current).name,utcOffsetMinutes:Number.isFinite(poi.utcOffsetMinutes)?poi.utcOffsetMinutes:null};
+ const poiTypes=placeTypesOf(poi),poiTag=placeTagFromTypes(poiTypes);
+ const newPlace={name:poi.name,meta:poi.address||'지도에서 저장한 장소',tag:poiTag,cls:poiTag==='관광지'?'view':(poiTag==='맛집'||poiTag==='카페'?'food':''),lat:poi.lat,lng:poi.lng,placeId:poi.placeId||'',address:poi.address||'',rating:poi.rating||null,userRatingCount:poi.userRatingCount||null,types:poiTypes,primaryType:poi.primaryType||poiTypes[0]||'',cityName:dayCity(activeTrip,current).name,utcOffsetMinutes:Number.isFinite(poi.utcOffsetMinutes)?poi.utcOffsetMinutes:null};
  daysData[current].places.push(newPlace);
  render({focusPlace:newPlace,firstPlace:wasEmpty});
  renderPoiCard(poi); // 버튼을 '이미 일정에 추가됨'으로 갱신
@@ -2796,7 +2817,7 @@ async function openPoiCard(placeId,latLng){
   const {Place}=await google.maps.importLibrary('places');
   const place=new Place({id:placeId});
   // 리뷰·사진·영업시간은 비용 등급이 높아 클릭했을 때만 조회한다.
-  await place.fetchFields({fields:['displayName','formattedAddress','location','id','rating','userRatingCount','photos','reviews','regularOpeningHours','utcOffsetMinutes']});
+  await place.fetchFields({fields:['displayName','formattedAddress','location','id','rating','userRatingCount','photos','reviews','regularOpeningHours','utcOffsetMinutes','types','primaryType']});
   let photoUrl='';
   try{if(place.photos&&place.photos.length)photoUrl=place.photos[0].getURI({maxWidth:800,maxHeight:450});}catch(e){}
   let todayHours='';
@@ -2816,7 +2837,7 @@ async function openPoiCard(placeId,latLng){
     text:typeof r.text==='string'?r.text:((r.text&&r.text.text)||''),
     when:r.relativePublishTimeDescription||''
    })),
-   placeId:place.id||placeId,utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null,
+   placeId:place.id||placeId,types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null,
    lat:place.location?place.location.lat():fallback.lat,
    lng:place.location?place.location.lng():fallback.lng
   };
@@ -3026,6 +3047,7 @@ function attachAutocomplete(){
     rating:place.rating||null,userRatingCount:place.userRatingCount||null,
     photoUrl:'',reviews:[],todayHours:'',
     placeId:place.id||'',lat:place.location.lat(),lng:place.location.lng(),
+    types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',
     utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null
    });
   }
