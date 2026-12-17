@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-110';
+window.__RP_BUILD='2026-12-15-111';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -824,6 +824,37 @@ window.addEventListener('load',function(){
   .trip-title:disabled,.hero-title-btn:disabled{cursor:default;opacity:1}
   .hero-title-btn{display:block;max-width:100%;border:0;background:transparent;padding:0;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   @media(min-width:761px){.hero-title-btn{white-space:normal}}
+  /* 내 여행: 세로 컴팩트 목록 + 세계지도 */
+  .home-layout{display:flex;flex-direction:column;gap:14px;align-items:stretch}
+  .home-trip-column{min-width:0}
+  #tripList{display:flex;flex-direction:column;gap:10px}
+  #tripList .sample-note{margin:0}
+  #tripList .trip-card{margin:0;border-radius:14px}
+  #tripList .trip-body{padding:11px 13px}
+  #tripList .trip-body h3{font-size:15px;line-height:1.3;margin:0 0 2px;padding-right:62px}
+  #tripList .trip-body p{font-size:12px;line-height:1.4;padding-right:8px}
+  #tripList .badge{margin-bottom:4px;padding:2px 7px;font-size:10.5px}
+  #tripList .trip-meta{gap:5px;margin-top:6px}
+  #tripList .trip-meta span{padding:3px 8px;font-size:11px}
+  #tripList .country-info{gap:5px;margin-top:6px}
+  #tripList .country-info button,#tripList .country-info span{padding:3px 8px;font-size:11px}
+  #tripList .trip-delete,#tripList .trip-hide{top:9px;min-width:48px;min-height:30px;padding:5px 9px;font-size:11px}
+  #tripList .trip-delete{right:9px}
+  #tripList .trip-hide{right:63px}
+  .world-map-card{order:-1;position:relative;display:flex;flex-direction:column;height:248px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#eef4fb;box-shadow:0 4px 16px rgba(23,32,42,.05)}
+  .world-map-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;background:#fff;border-bottom:1px solid var(--line)}
+  .world-map-head b{display:block;font-size:14.5px;line-height:1.3}
+  .world-map-head span{display:block;color:var(--muted);font-size:11.5px;line-height:1.4;margin-top:1px}
+  .world-map-head #worldMapCount{flex:0 0 auto;color:var(--blue);background:var(--blue-soft);border-radius:999px;padding:4px 9px;font-weight:800}
+  #worldMap{flex:1;min-height:0;width:100%}
+  .world-map-empty{position:absolute;left:12px;right:12px;bottom:12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.94);padding:9px 11px;color:var(--muted);font-size:12px;font-weight:700;text-align:center;pointer-events:none}
+  .world-map-empty[hidden]{display:none}
+  @media(min-width:761px){
+    .auth,.home,.tab-page{width:min(1180px,100%)}
+    .home-layout{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,2fr);gap:16px;align-items:start}
+    .world-map-card{order:0;position:sticky;top:24px;height:min(640px,calc(100dvh - 190px));min-height:420px}
+  }
+
 </style>
 </head>
 <body>
@@ -832,7 +863,7 @@ window.addEventListener('load',function(){
 <section id="screen-splash" class="screen active"><div class="splash"><div class="splash-card"><div class="splash-logo">⌖</div><h1>트립툴</h1><p>잠시만 기다려주세요</p></div></div></section>
 <section id="screen-login" class="screen"><div class="phone-shell"><div class="auth"><div class="auth-logo"><span class="logo-mark">⌖</span><b style="font-size:22px">트립툴</b></div><h1>여행을 저장하려면<br>한 번만 로그인해요</h1><p>내 여행, 저장한 장소, AI가 채워준 동선을 기기가 바뀌어도 그대로 이어볼 수 있어요.</p><button class="login-btn kakao" type="button" onclick="startLogin('kakao')">카카오로 시작하기</button><button class="login-btn google" type="button" onclick="startLogin('google')">Google로 시작하기</button><div class="auth-status" id="authStatus" aria-live="polite"></div><button class="login-btn guest" onclick="showScreen('home')">내 여행으로 돌아가기</button><div class="fine">둘러보기에서도 이 브라우저에는 여행이 저장돼요.<br>AI 일정은 로그인 후 무료로 쓸 수 있어요.</div></div></div></section>
 <section id="screen-home" class="screen"><div class="phone-shell"><div class="home"><div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>트립툴</div><div class="avatar" id="accountAvatar">?</div></div><h1>내 여행</h1><p class="sub">준비 중인 여행과 다녀온 추억이 여기에 쌓여요.</p><div class="account-bar" id="accountBar"></div><div class="save-status" aria-live="polite"></div><button class="create-card" onclick="showScreen('create')"><b>+ 새 여행 만들기</b><span>도시와 날짜만 정하면 지도에서 바로 동선을 짤 수 있어요.</span></button>
-<div id="tripList"></div>
+<div class="home-layout"><div class="home-trip-column"><div id="tripList"></div></div><section class="world-map-card" aria-label="내 여행 세계지도"><div class="world-map-head"><div><b>내 여행 지도</b><span id="worldMapSub">여행 도시가 핀으로 표시돼요.</span></div><span id="worldMapCount"></span></div><div id="worldMap"></div><div class="world-map-empty" id="worldMapEmpty" hidden>여행을 만들면 도시가 세계지도에 핀으로 표시돼요.</div></section></div>
 </div><nav class="bottom-nav" aria-label="주요 메뉴"><button class="active" type="button" onclick="showScreen('home')"><i>⌖</i>내 여행</button><button type="button" onclick="showScreen('explore')"><i>⌖</i>탐색</button><button type="button" onclick="showScreen('community')"><i>◎</i>다른 이의 여행</button><button type="button" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
 
 <section id="screen-explore" class="screen"><div class="phone-shell"><div class="tab-page">
@@ -1309,6 +1340,73 @@ function renderTripList(){
  wrap.querySelectorAll('[data-hide-sample]').forEach(btn=>{
   btn.addEventListener('click',e=>hideSampleTrip(e));
  });
+ renderWorldMap();
+}
+let worldMap=null,worldMarkers=[],worldInfo=null,worldMapSignature='';
+function worldTripCities(){
+ const byKey=new Map();
+ (myTrips||[]).forEach(t=>{
+  ensureTripCities(t);
+  t.cities.forEach(city=>{
+   const center=actualCityCenter(city);
+   if(!center)return;
+   const key=city.name+'|'+center.lat.toFixed(3)+'|'+center.lng.toFixed(3);
+   if(!byKey.has(key))byKey.set(key,{name:city.name,lat:center.lat,lng:center.lng,trips:[]});
+   const item=byKey.get(key);
+   if(!item.trips.some(x=>x.id===t.id))item.trips.push({id:t.id,title:tripDisplayTitle(t)});
+  });
+ });
+ return [...byKey.values()];
+}
+function renderWorldMap(){
+ const el=document.querySelector('#worldMap');
+ if(!el)return;
+ const cities=worldTripCities();
+ const count=document.querySelector('#worldMapCount');
+ const sub=document.querySelector('#worldMapSub');
+ const empty=document.querySelector('#worldMapEmpty');
+ if(count)count.textContent=cities.length?'도시 '+cities.length+'곳':'';
+ if(sub)sub.textContent=cities.length?'핀을 누르면 해당 여행을 볼 수 있어요.':'여행 도시가 핀으로 표시돼요.';
+ if(empty)empty.hidden=cities.length>0;
+ if(!mapsReady||!window.google||!google.maps)return;
+ const home=document.querySelector('#screen-home');
+ if(!home||!home.classList.contains('active'))return;
+ if(!worldMap){
+  worldMap=new google.maps.Map(el,{
+   center:{lat:22,lng:18},zoom:2,minZoom:2,maxZoom:10,
+   mapTypeControl:false,streetViewControl:false,fullscreenControl:false,
+   zoomControl:true,zoomControlOptions:{position:google.maps.ControlPosition.RIGHT_TOP},
+   gestureHandling:'cooperative'
+  });
+  worldInfo=new google.maps.InfoWindow();
+ }
+ google.maps.event.trigger(worldMap,'resize');
+ worldMarkers.forEach(m=>m.setMap(null));worldMarkers=[];
+ cities.forEach(city=>{
+  const marker=new google.maps.Marker({
+   position:{lat:city.lat,lng:city.lng},map:worldMap,title:city.name,
+   label:{text:city.name.slice(0,1),color:'#fff',fontSize:'10px',fontWeight:'800'},
+   icon:{path:google.maps.SymbolPath.CIRCLE,scale:10,fillColor:'#2563eb',fillOpacity:1,strokeColor:'#fff',strokeWeight:2}
+  });
+  marker.addListener('click',()=>{
+   const titles=city.trips.map(t=>esc(t.title)).join('<br>');
+   worldInfo.setContent('<div style="font:700 13px sans-serif;line-height:1.5;color:#1f2937"><b>'+esc(city.name)+'</b><br>'+titles+'</div>');
+   worldInfo.open(worldMap,marker);
+  });
+  worldMarkers.push(marker);
+ });
+ const signature=cities.map(c=>c.name+'|'+c.lat+'|'+c.lng).join(';');
+ if(signature!==worldMapSignature){
+  worldMapSignature=signature;
+  if(!cities.length){worldMap.setCenter({lat:22,lng:18});worldMap.setZoom(2);}
+  else if(cities.length===1){worldMap.setCenter({lat:cities[0].lat,lng:cities[0].lng});worldMap.setZoom(5);}
+  else{
+   const bounds=new google.maps.LatLngBounds();
+   cities.forEach(c=>bounds.extend({lat:c.lat,lng:c.lng}));
+   worldMap.fitBounds(bounds,36);
+   google.maps.event.addListenerOnce(worldMap,'idle',()=>{if(worldMap.getZoom()>6)worldMap.setZoom(6);});
+  }
+ }
 }
 let userOpenedTrip=false;
 function openTrip(id){
@@ -2763,6 +2861,7 @@ async function initGoogleMaps(){
   mapsReady=true;
   attachAutocomplete();attachCityAutocomplete();attachPlannerCityAutocomplete();attachLodgingAutocomplete();
   if(document.querySelector('#screen-planner').classList.contains('active'))ensureGoogleMap();
+  if(document.querySelector('#screen-home').classList.contains('active'))renderWorldMap();
   render();
  }catch(e){travelServiceUnavailable=true;console.warn('[routepang] Google Maps 초기화 실패 — 폴백 지도 사용',e);render();}
 }
@@ -5689,7 +5788,7 @@ document.querySelector('#searchBtn').onclick=()=>runPlaceSearch();
 const aiBtnEl=document.querySelector('#aiBtn');if(aiBtnEl)aiBtnEl.onclick=()=>openAiModal();
 // 초기화 호출은 스크립트 맨 끝에서 한다. 여기서 바로 부르면 뒤쪽 const/let
 // (예산·탐색·사진 등)이 아직 초기화되지 않아 TDZ 오류로 전체가 멈춘다.
-let __resizeTimer=null;window.addEventListener('resize',()=>{clearTimeout(__resizeTimer);__resizeTimer=setTimeout(()=>{if(mapsReady&&gmap&&document.querySelector('#screen-planner').classList.contains('active')){google.maps.event.trigger(gmap,'resize');renderMap();}},200)});
+let __resizeTimer=null;window.addEventListener('resize',()=>{clearTimeout(__resizeTimer);__resizeTimer=setTimeout(()=>{if(mapsReady&&gmap&&document.querySelector('#screen-planner').classList.contains('active')){google.maps.event.trigger(gmap,'resize');renderMap();}if(document.querySelector('#screen-home').classList.contains('active'))renderWorldMap();},200)});
 
 const regionCities={'유럽':['바르셀로나','파리','로마','프라하','런던','리스본'],'동남아':['방콕','다낭','발리','싱가포르','호치민','치앙마이'],'일본':['도쿄','오사카','후쿠오카','교토','삿포로','오키나와'],'호주':['시드니','멜버른','브리즈번','퍼스','골드코스트','케언스']};
 let selectedRegion='',selectedCity='',selectedGroup='친구들과',selectedStyles=['맛집 중심'];
@@ -8262,6 +8361,7 @@ function showScreen(name){
  document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));
  document.querySelector('#screen-'+name).classList.add('active');
  window.scrollTo(0,0);
+ if(name==='home')setTimeout(renderWorldMap,30);
  if(name==='planner'){rpHistPush('planner');setTimeout(()=>{ensureGoogleMap();render()},80)}
 }
 
