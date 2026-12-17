@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-103';
+window.__RP_BUILD='2026-12-15-104';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -651,13 +651,18 @@ window.addEventListener('load',function(){
   .country-info span{background:#f1f5f9;border-radius:999px;padding:5px 9px;font-size:11.5px;font-weight:800;color:#526174}
   .country-info.planner{margin:0 0 10px}
   .place-booking{grid-column:2;display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:2px;font-size:11.5px;font-weight:800;color:var(--muted)}
-  .place-booking a{display:inline-flex;align-items:center;border-radius:999px;background:#eef4ff;color:var(--blue);padding:6px 10px;font-size:12px;font-weight:900;text-decoration:none;line-height:1}
+  .place-booking a,.place-booking button{display:inline-flex;align-items:center;border:0;border-radius:999px;background:#eef4ff;color:var(--blue);padding:6px 10px;font:inherit;font-size:12px;font-weight:900;text-decoration:none;line-height:1;cursor:pointer}
   .place-booking a:active{background:#dbe7ff}
   .place-booking .booking-tag{font-size:10.5px;color:#94a3b8}
   .booking-checklist{margin-top:12px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fbfcfe;text-align:left}
   .booking-checklist b{display:block;margin-bottom:6px}
   .booking-checklist ul{margin:0;padding-left:18px;line-height:1.9;font-size:13px}
-  .booking-checklist a{color:var(--blue);font-weight:900;text-decoration:none}
+  .booking-checklist a,.booking-checklist button{border:0;background:transparent;padding:0;color:var(--blue);font:inherit;font-weight:900;text-decoration:none;cursor:pointer}
+  .ticket-choice-list{display:grid;gap:9px;margin-top:6px}
+  .ticket-choice-list a{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:14px;padding:14px 15px;background:#fbfcfe;color:var(--text);text-decoration:none;font-weight:900}
+  .ticket-choice-list a span{color:var(--muted);font-size:12px;font-weight:800}
+  button.explore-booking-link{border:0;font:inherit;text-align:left;cursor:pointer}
+  button.affiliate-tour-link{border:0;font:inherit;cursor:pointer}
   .affiliate-tour-link.planner{width:100%;padding:13px 14px;border-radius:14px;font-size:14px;box-sizing:border-box}
   .affiliate-note{display:block;color:var(--muted);font-size:10.5px;line-height:1.45;margin-top:5px}
   .card-actions .affiliate-note{flex-basis:100%}
@@ -922,7 +927,7 @@ function rpCloseLayer(layer){
  if(layer==='planner'){showScreen('home');return;}
  if(layer.startsWith('modal:')){
   const id=layer.slice(6);
-  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,placeNoteModal:closePlaceNoteModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal};
+  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,placeNoteModal:closePlaceNoteModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal,ticketChoiceModal:closeTicketChoiceModal};
   const close=closers[id];
   if(close)close();
   else{const m=document.getElementById(id);if(m)m.classList.remove('active');rpHistClose(layer);}
@@ -1306,8 +1311,34 @@ function affiliateTourButton(cityName,label,extraClass='',showNote=true){
  return '<a class="affiliate-tour-link'+(extraClass?' '+extraClass:'')+'" href="'+esc(myRealTripTourUrl(cityName))+'" target="_blank" rel="noopener sponsored">'+esc(label)+'</a>'
   +(showNote?affiliateNoteHtml():'');
 }
-function affiliateTicketButton(label,extraClass='',showNote=true,cityName=''){
- return '<a class="affiliate-tour-link'+(extraClass?' '+extraClass:'')+'" href="'+esc(tripThingsUrl(cityName))+'" target="_blank" rel="noopener sponsored">'+esc(label)+'</a>'
+function klookTicketUrl(query){
+ return 'https://www.klook.com/ko/search/result/?query='+encodeURIComponent(String(query||'').trim())+'&aid=148682';
+}
+function getYourGuideTicketUrl(query){
+ return 'https://www.getyourguide.com/s/?q='+encodeURIComponent(String(query||'').trim())+'&partner_id=Y4ORS9R&utm_medium=online_publisher';
+}
+function openTicketChoiceModal(query,cityName){
+ const q=String(query||cityName||'').trim();
+ const title=document.querySelector('#ticketChoiceTitle');
+ const sub=document.querySelector('#ticketChoiceSub');
+ if(title)title.textContent='입장권 알아보기';
+ if(sub)sub.textContent=(q?q+' 입장권을 ':'입장권을 ')+'어디에서 볼까요?';
+ const links={ticketChoiceKlook:klookTicketUrl(q),ticketChoiceGyg:getYourGuideTicketUrl(q),ticketChoiceTrip:tripThingsUrl(cityName||q)};
+ Object.entries(links).forEach(([id,href])=>{const el=document.getElementById(id);if(el)el.href=href;});
+ document.querySelector('#ticketChoiceModal').classList.add('active');
+ rpHistPush('modal:ticketChoiceModal');
+}
+function closeTicketChoiceModal(){
+ document.querySelector('#ticketChoiceModal').classList.remove('active');
+ rpHistClose('modal:ticketChoiceModal');
+}
+document.addEventListener('click',e=>{
+ const btn=e.target&&e.target.closest?e.target.closest('[data-ticket-choice]'):null;
+ if(!btn)return;
+ openTicketChoiceModal(btn.dataset.ticketQuery||'',btn.dataset.ticketCity||'');
+});
+function affiliateTicketButton(label,extraClass='',showNote=true,cityName='',queryName=''){
+ return '<button type="button" class="affiliate-tour-link'+(extraClass?' '+extraClass:'')+'" data-ticket-choice data-ticket-query="'+esc(queryName||cityName)+'" data-ticket-city="'+esc(cityName)+'">'+esc(label)+'</button>'
   +(showNote?affiliateNoteHtml():'');
 }
 // ── 나라 기본정보 (날씨·환율·시차) ─────────────────────
@@ -1445,7 +1476,7 @@ function renderPlannerCountryInfo(city){
 // ── 제휴 재배치: 예약이 아직 안 된 곳에만 ───────────────
 // 숙소는 빈 날짜에만, 투어·입장권은 예약 필요한 관광지 카드에만,
 // AI 완성 직후에는 아직 예약 안 된 것만 체크리스트로 모은다.
-// 투어는 마이리얼트립, 숙소·입장권은 트립닷컴 제휴를 쓴다.
+// 투어는 마이리얼트립, 숙소는 트립닷컴, 입장권은 클룩·겟유어가이드·트립닷컴 선택창을 쓴다.
 function emptyLodgingSegments(trip=activeTrip){
  if(!trip||!Array.isArray(trip.days)||trip.days.length<2)return [];
  const segments=[];
@@ -1494,7 +1525,7 @@ function placeBookingHtml(p){
  if(!kind)return '';
  if(kind==='official')return '<div class="place-booking">공식 홈페이지에서 예약하는 곳이에요</div>';
  const cityName=(activeTrip&&dayCity(activeTrip,current)&&dayCity(activeTrip,current).name)||'';
- return '<div class="place-booking"><span>예약</span><a href="'+esc(myRealTripTourUrl(cityName))+'" target="_blank" rel="noopener sponsored">투어 보기</a><a href="'+esc(tripThingsUrl(cityName))+'" target="_blank" rel="noopener sponsored">입장권 보기</a><span class="booking-tag">제휴</span></div>';
+ return '<div class="place-booking"><span>예약</span><a href="'+esc(myRealTripTourUrl(cityName))+'" target="_blank" rel="noopener sponsored">투어 보기</a><button type="button" data-ticket-choice data-ticket-query="'+esc(p.name||cityName)+'" data-ticket-city="'+esc(cityName)+'">입장권 보기</button><span class="booking-tag">제휴</span></div>';
 }
 function bookingChecklistHtml(trip=activeTrip){
  const items=[];
@@ -1509,7 +1540,7 @@ function bookingChecklistHtml(trip=activeTrip){
    seen.add(p.name);
    items.push(kind==='official'
     ?'<li>'+esc(p.name)+' · 공식 홈페이지에서 예약해주세요</li>'
-    :'<li>'+esc(p.name)+' · <a href="'+esc(tripThingsUrl((dayCity(trip,dayIndex)||{}).name))+'" target="_blank" rel="noopener sponsored">입장권 보기</a> · <a href="'+esc(myRealTripTourUrl((dayCity(trip,dayIndex)||{}).name))+'" target="_blank" rel="noopener sponsored">투어 보기</a></li>');
+    :'<li>'+esc(p.name)+' · <button type="button" data-ticket-choice data-ticket-query="'+esc(p.name)+'" data-ticket-city="'+esc((dayCity(trip,dayIndex)||{}).name||'')+'">입장권 보기</button> · <a href="'+esc(myRealTripTourUrl((dayCity(trip,dayIndex)||{}).name))+'" target="_blank" rel="noopener sponsored">투어 보기</a></li>');
   });
  });
  if(!items.length)return '';
@@ -3947,7 +3978,7 @@ function renderPlaceNoteBooking(show){
  const cityPrefix=cityName?cityName+' ':'';
  el.innerHTML='<div class="place-note-booking-links">'
   +'<a class="explore-booking-link" href="'+esc(myRealTripTourUrl(cityName))+'" target="_blank" rel="noopener sponsored"><b>'+esc(cityPrefix)+'투어 예약하기</b><span>마이리얼트립</span></a>'
-  +'<a class="explore-booking-link hotel" href="'+esc(tripThingsUrl(cityName))+'" target="_blank" rel="noopener sponsored"><b>'+esc(cityPrefix)+'입장권 예약하기</b><span>트립닷컴</span></a>'
+  +'<button type="button" class="explore-booking-link hotel" data-ticket-choice data-ticket-query="'+esc(cityName)+'" data-ticket-city="'+esc(cityName)+'"><b>'+esc(cityPrefix)+'입장권 예약하기</b><span>클룩 · 겟유어가이드 · 트립닷컴</span></button>'
   +'</div>'+affiliateNoteHtml();
 }
 function openAddCustomPlaceModal(){
@@ -8006,6 +8037,15 @@ initAuthAndTrips();
 </div>
 <div class="share-status" id="exploreSaveStatus" aria-live="polite"></div>
 <button class="primary create-submit" style="margin-top:14px" type="button" onclick="saveExplorePlace()">내 여행에 담기</button>
+</div></div>
+
+<div class="modal-backdrop" id="ticketChoiceModal" role="dialog" aria-modal="true" aria-labelledby="ticketChoiceTitle" onclick="if(event.target===this)closeTicketChoiceModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="ticketChoiceTitle">입장권 알아보기</h2><p id="ticketChoiceSub">어디에서 볼까요?</p></div><button class="icon" type="button" aria-label="닫기" onclick="closeTicketChoiceModal()">×</button></div>
+<div class="ticket-choice-list">
+<a id="ticketChoiceKlook" href="#" target="_blank" rel="noopener sponsored" onclick="closeTicketChoiceModal()">클룩에서 알아보기<span>Klook</span></a>
+<a id="ticketChoiceGyg" href="#" target="_blank" rel="noopener sponsored" onclick="closeTicketChoiceModal()">겟유어가이드에서 알아보기<span>GetYourGuide</span></a>
+<a id="ticketChoiceTrip" href="#" target="_blank" rel="noopener sponsored" onclick="closeTicketChoiceModal()">트립닷컴에서 알아보기<span>Trip.com</span></a>
+</div>
+<span class="affiliate-note">제휴 링크예요. 예약 시 트립툴이 수수료를 받을 수 있어요.</span>
 </div></div>
 
 
