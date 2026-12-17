@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-104';
+window.__RP_BUILD='2026-12-15-105';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -5449,7 +5449,7 @@ function resetCreateCities(){
  selectedCities=[];createDayAllocation={};syncSelectedCityCompat();
  const input=document.querySelector('#citySearch');if(input)input.value='';
  if(autocompleteControllers.city)autocompleteControllers.city.clear();
- renderCreate();
+ setDefaultTripDates();syncDates();
 }
 function addSelectedCity(entry){
  if(!selectedCities.some(c=>c.name===entry.name))selectedCities.push(entry);
@@ -5469,9 +5469,10 @@ function toggleChipCity(name,region){
 }
 
 
-let calendarTarget='start',calendarCursor=new Date(2026,11,1);
+let calendarTarget='start',calendarCursor=new Date();calendarCursor.setDate(1);
 function fmtDate(v){const d=new Date(v+'T00:00:00');return `${d.getMonth()+1}월 ${d.getDate()}일`}
 function isoDate(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function setDefaultTripDates(){const today=new Date();const end=new Date(today.getFullYear(),today.getMonth(),today.getDate()+2);document.querySelector('#startDate').value=isoDate(today);document.querySelector('#endDate').value=isoDate(end);calendarCursor=new Date(today.getFullYear(),today.getMonth(),1)}
 function openCalendar(target){calendarTarget=target;const base=new Date(document.querySelector(target==='start'?'#startDate':'#endDate').value+'T00:00:00');calendarCursor=new Date(base.getFullYear(),base.getMonth(),1);renderCalendar();document.querySelector('#calendarModal').classList.add('active');rpHistPush('modal:calendarModal')}
 function closeCalendar(){document.querySelector('#calendarModal').classList.remove('active');rpHistClose('modal:calendarModal')}
 function moveMonth(n){calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()+n,1);renderCalendar()}
@@ -5540,7 +5541,7 @@ function createTrip(){
  renderTripList();
  openTrip(trip.id);
 }
-syncDates();
+setDefaultTripDates();syncDates();
 
 let selectedPace='적당히';
 let aiFillScope='day';
