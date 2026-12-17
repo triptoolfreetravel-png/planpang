@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-93';
+window.__RP_BUILD='2026-12-15-94';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1257,18 +1257,33 @@ const COUNTRY_CURRENCIES={
  'Portugal':['EUR','유로',1],'United Kingdom':['GBP','파운드',1],'Australia':['AUD','호주달러',1],
  'United States':['USD','달러',1],'China':['CNY','위안',1],'Taiwan':['TWD','대만달러',1]
 };
+const CITY_COUNTRIES={
+ '파리':'프랑스','리옹':'프랑스','니스':'프랑스','런던':'영국','리스본':'포르투갈','바르셀로나':'스페인','마드리드':'스페인','세비야':'스페인',
+ '로마':'이탈리아','밀라노':'이탈리아','베네치아':'이탈리아','피렌체':'이탈리아','베를린':'독일','뮌헨':'독일','드레스덴':'독일','프랑크푸르트':'독일',
+ '프라하':'체코','비엔나':'오스트리아','빈':'오스트리아','부다페스트':'헝가리','암스테르담':'네덜란드','브뤼셀':'벨기에','취리히':'스위스',
+ '아테네':'그리스','이스탄불':'튀르키예','두바이':'아랍에미리트','도쿄':'일본','오사카':'일본','교토':'일본','후쿠오카':'일본','삿포로':'일본','오키나와':'일본',
+ '방콕':'태국','치앙마이':'태국','다낭':'베트남','호치민':'베트남','하노이':'베트남','발리':'인도네시아','싱가포르':'싱가포르',
+ '홍콩':'홍콩','타이베이':'대만','상하이':'중국','베이징':'중국','시드니':'호주','멜버른':'호주','브리즈번':'호주','퍼스':'호주','골드코스트':'호주','케언스':'호주',
+ '뉴욕':'미국','로스앤젤레스':'미국','샌프란시스코':'미국','시카고':'미국','토론토':'캐나다','밴쿠버':'캐나다'
+};
+function cityCountry(city){
+ if(!city)return '';
+ if(COUNTRY_CURRENCIES[city.country])return city.country;
+ if(COUNTRY_CURRENCIES[city.region])return city.region;
+ return CITY_COUNTRIES[city.name]||city.country||city.region||'';
+}
 const WEATHER_LABELS={0:'맑음',1:'대체로 맑음',2:'부분적으로 흐림',3:'흐림',45:'안개',48:'안개',51:'약한 이슬비',53:'이슬비',55:'이슬비',61:'약한 비',63:'비',65:'강한 비',71:'약한 눈',73:'눈',75:'강한 눈',80:'소나기',81:'소나기',82:'강한 소나기',95:'천둥번개',96:'천둥번개',99:'천둥번개'};
 const countryInfoCache=new Map();
 function cityTimeZone(city){
  if(!city)return null;
- const country=city.country||city.region||'';
+ const country=cityCountry(city);
  const center=cityCenterOf(city);
  return CITY_TIME_ZONES[city.name]||multiZoneTimeZone(country,center&&center.lng)||COUNTRY_TIME_ZONES[country]||null;
 }
 function countryInfoKey(city){
  if(!city)return '';
  const center=cityCenterOf(city);
- return [city.name,city.country||city.region||'',center?center.lat:'',center?center.lng:''].join('|');
+ return [city.name,cityCountry(city),center?center.lat:'',center?center.lng:'',Number.isFinite(city.utcOffsetMinutes)?city.utcOffsetMinutes:''].join('|');
 }
 function countryInfoHtml(city){
  if(!city)return '';
@@ -1287,17 +1302,23 @@ function loadCountryInfo(city){
  const key=countryInfoKey(city);
  if(countryInfoCache.has(key))return countryInfoCache.get(key);
  const center=cityCenterOf(city);
- const country=city.country||city.region||'';
+ const country=cityCountry(city);
  const currency=COUNTRY_CURRENCIES[country];
  const promise=(async()=>{
   const parts=[];
   // 시차·현지 시간은 API 없이 계산한다.
   try{
    const tz=cityTimeZone(city);
+   const now=new Date();
    if(tz){
-    const now=new Date();
     const local=new Intl.DateTimeFormat('ko-KR',{timeZone:tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
     const diff=timeZoneOffsetMinutes(tz,now)-timeZoneOffsetMinutes('Asia/Seoul',now);
+    const diffText=diff===0?'한국과 시차 없음':'한국보다 '+(Math.abs(diff)%60?Math.floor(Math.abs(diff)/60)+'시간 '+(Math.abs(diff)%60)+'분':Math.abs(diff)/60+'시간')+(diff>0?' 빠름':' 느림');
+    parts.push('현지 '+local+' · '+diffText);
+   }else if(Number.isFinite(city.utcOffsetMinutes)){
+    const shifted=new Date(now.getTime()+city.utcOffsetMinutes*60000);
+    const local=String(shifted.getUTCHours()).padStart(2,'0')+':'+String(shifted.getUTCMinutes()).padStart(2,'0');
+    const diff=city.utcOffsetMinutes-540;
     const diffText=diff===0?'한국과 시차 없음':'한국보다 '+(Math.abs(diff)%60?Math.floor(Math.abs(diff)/60)+'시간 '+(Math.abs(diff)%60)+'분':Math.abs(diff)/60+'시간')+(diff>0?' 빠름':' 느림');
     parts.push('현지 '+local+' · '+diffText);
    }
@@ -1311,7 +1332,7 @@ function loadCountryInfo(city){
     }).catch(()=>{}));
   }
   if(currency){
-   jobs.push(fetchJsonTimeout('https://api.frankfurter.app/latest?from='+currency[0]+'&to=KRW')
+   jobs.push(fetchJsonTimeout('https://api.frankfurter.dev/v1/latest?base='+currency[0]+'&symbols=KRW')
     .then(data=>{
      const rate=data&&data.rates&&data.rates.KRW;
      if(Number.isFinite(rate))parts.push(currency[2]+currency[1]+' ≈ '+Math.round(rate*currency[2]).toLocaleString()+'원');
@@ -1331,8 +1352,8 @@ function hydrateCountryInfo(root){
   const key=el.dataset.countryInfo;
   if(!key||el.dataset.done===key)return;
   el.dataset.done=key;
-  const [name,country,lat,lng]=key.split('|');
-  loadCountryInfo({name,country,center:{lat:Number(lat),lng:Number(lng)}})
+  const [name,country,lat,lng,utcOffset]=key.split('|');
+  loadCountryInfo({name,country,center:{lat:Number(lat),lng:Number(lng)},utcOffsetMinutes:utcOffset===''?null:Number(utcOffset)})
    .then(parts=>{
     if(el.dataset.countryInfo!==key)return;
     el.innerHTML=parts.map(part=>'<span>'+esc(part)+'</span>').join('');
