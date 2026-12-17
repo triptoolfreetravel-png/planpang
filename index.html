@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-108';
+window.__RP_BUILD='2026-12-15-109';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -650,6 +650,45 @@ window.addEventListener('load',function(){
   .country-info{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   .country-info span{background:#f1f5f9;border-radius:999px;padding:5px 9px;font-size:11.5px;font-weight:800;color:#526174}
   .country-info.planner{margin:0 0 10px}
+
+  .country-info button{background:#eef4ff;border:1px solid #dbe7ff;border-radius:999px;padding:5px 9px;font:inherit;font-size:11.5px;font-weight:800;color:#31527f;cursor:pointer}
+  .country-info button:active{background:#dbe7ff}
+  .travel-tools-modal .modal{width:min(560px,100%);max-height:92dvh}
+  .travel-tools-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:4px 0 14px}
+  .travel-tools-tabs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 8px;font:inherit;font-size:13px;font-weight:900;color:var(--muted);cursor:pointer}
+  .travel-tools-tabs button.active{background:var(--ink);border-color:var(--ink);color:#fff}
+  .travel-tool-card{border:1px solid var(--line);border-radius:18px;background:#fbfcfe;padding:16px}
+  .travel-tool-card+.travel-tool-card{margin-top:10px}
+  .travel-tool-card h3{margin:0 0 10px;font-size:15px;letter-spacing:-.02em}
+  .travel-tool-muted{color:var(--muted);font-size:12px;line-height:1.55}
+  .travel-weather-now{display:flex;align-items:flex-end;justify-content:space-between;gap:14px}
+  .travel-weather-temp{font-size:42px;line-height:1;font-weight:900;letter-spacing:-.05em}
+  .travel-weather-label{font-size:15px;font-weight:900;text-align:right}
+  .travel-tool-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:14px}
+  .travel-tool-stat{border-radius:13px;background:#fff;border:1px solid var(--line);padding:10px 11px}
+  .travel-tool-stat span{display:block;color:var(--muted);font-size:11px;font-weight:800;margin-bottom:3px}
+  .travel-tool-stat b{font-size:13.5px}
+  .travel-weather-days{display:grid;gap:2px}
+  .travel-weather-day{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;padding:8px 2px;border-top:1px solid var(--line);font-size:13px}
+  .travel-weather-day:first-child{border-top:0}
+  .travel-weather-day span{color:var(--muted);font-weight:700}
+  .travel-weather-day b{white-space:nowrap}
+  .travel-fx-rate{font-size:25px;font-weight:900;letter-spacing:-.035em;margin:2px 0 4px}
+  .travel-fx-calc{display:grid;grid-template-columns:1fr auto 1fr;gap:9px;align-items:end;margin-top:14px}
+  .travel-fx-field label{display:block;color:var(--muted);font-size:11.5px;font-weight:900;margin-bottom:6px}
+  .travel-fx-field input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:13px;background:#fff;padding:12px;font:inherit;font-size:16px;font-weight:900;outline:none}
+  .travel-fx-field input:focus{border-color:var(--blue)}
+  .travel-fx-eq{padding-bottom:13px;color:var(--muted);font-weight:900}
+  .travel-fx-presets{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+  .travel-fx-presets button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 10px;font:inherit;font-size:12px;font-weight:800;color:#465364;cursor:pointer}
+  .travel-basic-rows{display:grid}
+  .travel-basic-row{display:grid;grid-template-columns:104px 1fr;gap:12px;padding:11px 2px;border-top:1px solid var(--line);font-size:13.5px;line-height:1.5}
+  .travel-basic-row:first-child{border-top:0}
+  .travel-basic-row span{color:var(--muted);font-weight:800}
+  .travel-basic-row b{text-align:right;overflow-wrap:anywhere}
+  .travel-basic-row a{color:var(--blue);text-decoration:none}
+  .travel-tool-note{margin:12px 2px 0;color:var(--muted);font-size:11.5px;line-height:1.6}
+  @media(max-width:420px){.travel-basic-row{grid-template-columns:88px 1fr}.travel-weather-temp{font-size:38px}}
   .place-booking{grid-column:2;display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:2px;font-size:11.5px;font-weight:800;color:var(--muted)}
   .place-booking a,.place-booking button{display:inline-flex;align-items:center;border:0;border-radius:999px;background:#eef4ff;color:var(--blue);padding:6px 10px;font:inherit;font-size:12px;font-weight:900;text-decoration:none;line-height:1;cursor:pointer}
   .place-booking a:active{background:#dbe7ff}
@@ -935,7 +974,7 @@ function rpCloseLayer(layer){
  if(layer==='planner'){showScreen('home');return;}
  if(layer.startsWith('modal:')){
   const id=layer.slice(6);
-  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,tripTitleModal:closeTripTitleModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,placeNoteModal:closePlaceNoteModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal,ticketChoiceModal:closeTicketChoiceModal};
+  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,tripTitleModal:closeTripTitleModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,placeNoteModal:closePlaceNoteModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal,ticketChoiceModal:closeTicketChoiceModal,travelToolsModal:closeTravelToolsModal};
   const close=closers[id];
   if(close)close();
   else{const m=document.getElementById(id);if(m)m.classList.remove('active');rpHistClose(layer);}
@@ -1413,15 +1452,22 @@ function cityCountry(city){
 }
 const WEATHER_LABELS={0:'맑음',1:'대체로 맑음',2:'부분적으로 흐림',3:'흐림',45:'안개',48:'안개',51:'약한 이슬비',53:'이슬비',55:'이슬비',61:'약한 비',63:'비',65:'강한 비',71:'약한 눈',73:'눈',75:'강한 눈',80:'소나기',81:'소나기',82:'강한 소나기',95:'천둥번개',96:'천둥번개',99:'천둥번개'};
 const countryInfoCache=new Map();
+function actualCityCenter(city){
+ if(!city)return null;
+ const raw=city.center||CITY_CENTERS[city.name];
+ if(!raw)return null;
+ const lat=Number(raw.lat),lng=Number(raw.lng);
+ return Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:null;
+}
 function cityTimeZone(city){
  if(!city)return null;
  const country=cityCountry(city);
- const center=cityCenterOf(city);
+ const center=actualCityCenter(city);
  return CITY_TIME_ZONES[city.name]||multiZoneTimeZone(country,center&&center.lng)||COUNTRY_TIME_ZONES[country]||null;
 }
 function countryInfoKey(city){
  if(!city)return '';
- const center=cityCenterOf(city);
+ const center=actualCityCenter(city);
  return [city.name,cityCountry(city),center?center.lat:'',center?center.lng:'',Number.isFinite(city.utcOffsetMinutes)?city.utcOffsetMinutes:''].join('|');
 }
 function countryInfoHtml(city){
@@ -1437,10 +1483,20 @@ async function fetchJsonTimeout(url,ms=4500){
   return await res.json();
  }finally{if(timer)clearTimeout(timer);}
 }
+async function fetchFrankfurterRate(code){
+ try{
+  const data=await fetchJsonTimeout('https://api.frankfurter.dev/v2/rate/'+code+'/KRW',6500);
+  if(data&&Number.isFinite(data.rate))return {rate:data.rate,date:data.date||''};
+ }catch(e){}
+ const data=await fetchJsonTimeout('https://api.frankfurter.dev/v1/latest?base='+code+'&symbols=KRW',6500);
+ const rate=data&&data.rates&&data.rates.KRW;
+ if(!Number.isFinite(rate))throw new Error('rate missing');
+ return {rate,date:data.date||''};
+}
 function loadCountryInfo(city){
  const key=countryInfoKey(city);
  if(countryInfoCache.has(key))return countryInfoCache.get(key);
- const center=cityCenterOf(city);
+ const center=actualCityCenter(city);
  const country=cityCountry(city);
  const currency=COUNTRY_CURRENCIES[country];
  const promise=(async()=>{
@@ -1453,13 +1509,13 @@ function loadCountryInfo(city){
     const local=new Intl.DateTimeFormat('ko-KR',{timeZone:tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
     const diff=timeZoneOffsetMinutes(tz,now)-timeZoneOffsetMinutes('Asia/Seoul',now);
     const diffText=diff===0?'한국과 시차 없음':'한국보다 '+(Math.abs(diff)%60?Math.floor(Math.abs(diff)/60)+'시간 '+(Math.abs(diff)%60)+'분':Math.abs(diff)/60+'시간')+(diff>0?' 빠름':' 느림');
-    parts.push('현지 '+local+' · '+diffText);
+    parts.push({type:'info',label:'현지 '+local+' · '+diffText});
    }else if(Number.isFinite(city.utcOffsetMinutes)){
     const shifted=new Date(now.getTime()+city.utcOffsetMinutes*60000);
     const local=String(shifted.getUTCHours()).padStart(2,'0')+':'+String(shifted.getUTCMinutes()).padStart(2,'0');
     const diff=city.utcOffsetMinutes-540;
     const diffText=diff===0?'한국과 시차 없음':'한국보다 '+(Math.abs(diff)%60?Math.floor(Math.abs(diff)/60)+'시간 '+(Math.abs(diff)%60)+'분':Math.abs(diff)/60+'시간')+(diff>0?' 빠름':' 느림');
-    parts.push('현지 '+local+' · '+diffText);
+    parts.push({type:'info',label:'현지 '+local+' · '+diffText});
    }
   }catch(e){}
   const jobs=[];
@@ -1467,14 +1523,14 @@ function loadCountryInfo(city){
    jobs.push(fetchJsonTimeout('https://api.open-meteo.com/v1/forecast?latitude='+center.lat+'&longitude='+center.lng+'&current=temperature_2m,weather_code&timezone=auto')
     .then(data=>{
      const cur=data&&data.current;
-     if(cur&&Number.isFinite(cur.temperature_2m))parts.unshift((city.name||'')+' '+Math.round(cur.temperature_2m)+'°C'+(WEATHER_LABELS[cur.weather_code]?' · '+WEATHER_LABELS[cur.weather_code]:''));
+     if(cur&&Number.isFinite(cur.temperature_2m))parts.unshift({type:'weather',label:(city.name||'')+' '+Math.round(cur.temperature_2m)+'°C'+(WEATHER_LABELS[cur.weather_code]?' · '+WEATHER_LABELS[cur.weather_code]:'')});
     }).catch(()=>{}));
   }
   if(currency){
-   jobs.push(fetchJsonTimeout('https://api.frankfurter.dev/v1/latest?base='+currency[0]+'&symbols=KRW')
+   jobs.push(fetchFrankfurterRate(currency[0])
     .then(data=>{
-     const rate=data&&data.rates&&data.rates.KRW;
-     if(Number.isFinite(rate))parts.push(currency[2]+currency[1]+' ≈ '+Math.round(rate*currency[2]).toLocaleString()+'원');
+     const rate=data&&data.rate;
+     if(Number.isFinite(rate))parts.push({type:'fx',label:currency[2]+currency[1]+' ≈ '+Math.round(rate*currency[2]).toLocaleString()+'원'});
     }).catch(()=>{}));
   }
   await Promise.all(jobs);
@@ -1495,17 +1551,276 @@ function hydrateCountryInfo(root){
   loadCountryInfo({name,country,center:{lat:Number(lat),lng:Number(lng)},utcOffsetMinutes:utcOffset===''?null:Number(utcOffset)})
    .then(parts=>{
     if(el.dataset.countryInfo!==key)return;
-    el.innerHTML=parts.map(part=>'<span>'+esc(part)+'</span>').join('');
+    el.innerHTML=parts.map(part=>'<button type="button" data-travel-tool="'+esc(part.type)+'" data-country-key="'+esc(key)+'" title="여행 도구 열기" onclick="event.preventDefault();event.stopPropagation();openTravelToolsFromKey(this.dataset.countryKey,this.dataset.travelTool)">'+esc(part.label)+'</button>').join('');
    }).catch(()=>{});
  });
 }
+let plannerTravelToolCity=null;
 function renderPlannerCountryInfo(city){
+ plannerTravelToolCity=city||null;
  const el=document.querySelector('#plannerCountryInfo');
  if(!el)return;
  const key=countryInfoKey(city);
  if(el.dataset.countryInfo===key)return;
  el.dataset.countryInfo=key;delete el.dataset.done;el.innerHTML='';
  hydrateCountryInfo(el.parentElement||document);
+}
+
+
+// ── 여행 도구 시트 (날씨·환율 계산기·기초정보) ─────────────
+// 상단 칩을 누르면 현재 날짜의 도시 기준으로 열린다. 날씨는 Open-Meteo,
+// 환율은 Frankfurter 무료 API를 쓰고, 기초정보는 아래 표를 쓴다.
+const COUNTRY_BASIC_INFO={
+ '일본':{language:'일본어',power:'100V · A/B형',visa:'무비자 90일',emergency:'경찰 110 · 화재/구급 119'},
+ '태국':{language:'태국어',power:'220V · C/F형',visa:'무비자 90일',emergency:'경찰 191 · 관광경찰 1155 · 구급 1669'},
+ '베트남':{language:'베트남어',power:'220V · C/F형',visa:'무비자 45일',emergency:'경찰 113 · 화재 114 · 구급 115'},
+ '싱가포르':{language:'영어·중국어·말레이어·타밀어',power:'230V · G형',visa:'무비자 90일',emergency:'경찰 999 · 화재/구급 995'},
+ '말레이시아':{language:'말레이어·영어',power:'240V · G형',visa:'무비자 90일',emergency:'긴급 999'},
+ '필리핀':{language:'필리핀어·영어',power:'220V · A/B/C형',visa:'무비자 30일',emergency:'긴급 911'},
+ '인도네시아':{language:'인도네시아어',power:'230V · C/F형',visa:'도착비자/e-VOA 30일',emergency:'긴급 112'},
+ '중국':{language:'중국어(표준어)',power:'220V · A/C/I형',visa:'입국 전 비자 정책 확인',emergency:'경찰 110 · 화재 119 · 구급 120'},
+ '대만':{language:'중국어(대만)',power:'110V · A/B형',visa:'무비자 90일',emergency:'경찰 110 · 화재/구급 119'},
+ '홍콩':{language:'광둥어·영어',power:'220V · G형',visa:'무비자 90일',emergency:'긴급 999'},
+ '인도':{language:'힌디어·영어',power:'230V · C/D/M형',visa:'e-Visa 사전 신청',emergency:'긴급 112'},
+ '프랑스':{language:'프랑스어',power:'230V · C/E형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '독일':{language:'독일어',power:'230V · C/F형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112 · 경찰 110'},
+ '스페인':{language:'스페인어',power:'230V · C/F형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '이탈리아':{language:'이탈리아어',power:'230V · C/F/L형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '포르투갈':{language:'포르투갈어',power:'230V · C/F형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '네덜란드':{language:'네덜란드어',power:'230V · C/F형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '벨기에':{language:'네덜란드어·프랑스어·독일어',power:'230V · C/E형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '오스트리아':{language:'독일어',power:'230V · C/F형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '그리스':{language:'그리스어',power:'230V · C/F형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '아일랜드':{language:'영어·아일랜드어',power:'230V · G형',visa:'무비자 90일',emergency:'긴급 112/999'},
+ '핀란드':{language:'핀란드어·스웨덴어',power:'230V · C/F형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '크로아티아':{language:'크로아티아어',power:'230V · C/F형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '영국':{language:'영어',power:'230V · G형',visa:'무비자 입국 · ETA 사전 확인',emergency:'긴급 999/112'},
+ '스위스':{language:'독일어·프랑스어·이탈리아어',power:'230V · C/J형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '체코':{language:'체코어',power:'230V · C/E형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '폴란드':{language:'폴란드어',power:'230V · C/E형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '헝가리':{language:'헝가리어',power:'230V · C/F형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '덴마크':{language:'덴마크어',power:'230V · C/E/F/K형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '스웨덴':{language:'스웨덴어',power:'230V · C/F형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '노르웨이':{language:'노르웨이어',power:'230V · C/F형',visa:'셰겐 무비자 90일/180일',emergency:'경찰 112 · 화재 110 · 구급 113'},
+ '아이슬란드':{language:'아이슬란드어',power:'230V · C/F형',visa:'셰겐 무비자 90일/180일',emergency:'긴급 112'},
+ '튀르키예':{language:'튀르키예어',power:'230V · C/F형',visa:'무비자 90일',emergency:'긴급 112'},
+ '터키':{language:'튀르키예어',power:'230V · C/F형',visa:'무비자 90일',emergency:'긴급 112'},
+ '호주':{language:'영어',power:'230V · I형',visa:'ETA 사전 신청',emergency:'긴급 000'},
+ '뉴질랜드':{language:'영어·마오리어',power:'230V · I형',visa:'NZeTA 사전 신청',emergency:'긴급 111'},
+ '미국':{language:'영어',power:'120V · A/B형',visa:'ESTA 사전 신청',emergency:'긴급 911'},
+ '캐나다':{language:'영어·프랑스어',power:'120V · A/B형',visa:'항공 입국 시 eTA 사전 신청',emergency:'긴급 911'},
+ '아랍에미리트':{language:'아랍어',power:'230V · G형',visa:'도착 시 무비자 90일',emergency:'경찰 999 · 구급 998 · 화재 997'},
+ '카타르':{language:'아랍어',power:'240V · G형',visa:'무비자 입국 조건 사전 확인',emergency:'긴급 999'},
+ '이집트':{language:'아랍어',power:'220V · C/F형',visa:'도착비자/e-Visa',emergency:'경찰 122 · 구급 123 · 화재 180'}
+};
+const COUNTRY_BASIC_ALIASES={'Japan':'일본','Thailand':'태국','Vietnam':'베트남','Singapore':'싱가포르','France':'프랑스','Germany':'독일','Spain':'스페인','Italy':'이탈리아','Portugal':'포르투갈','United Kingdom':'영국','Australia':'호주','United States':'미국','China':'중국','Taiwan':'대만','Canada':'캐나다','New Zealand':'뉴질랜드'};
+let travelToolsCity=null;
+let travelToolsTab='weather';
+let travelToolsRequest=0;
+let travelToolsFxRate=null;
+const travelToolsCache=new Map();
+function travelToolCityFromKey(key){
+ const [name,country,lat,lng,utcOffset]=String(key||'').split('|');
+ const plannerKey=plannerTravelToolCity?countryInfoKey(plannerTravelToolCity):'';
+ if(plannerTravelToolCity&&key===plannerKey)return plannerTravelToolCity;
+ const center=lat!==''&&lng!==''&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lng))?{lat:Number(lat),lng:Number(lng)}:null;
+ return {name:name||'',country:country||'',center,utcOffsetMinutes:utcOffset===''?null:Number(utcOffset)};
+}
+function openTravelToolsFromKey(key,tab){
+ openTravelToolsModal(travelToolCityFromKey(key),tab);
+}
+function openTravelToolsModal(city,tab){
+ travelToolsCity=city||plannerTravelToolCity||null;
+ travelToolsTab=['weather','fx','info'].includes(tab)?tab:'weather';
+ const country=travelToolsCity?cityCountry(travelToolsCity):'';
+ const title=document.querySelector('#travelToolsTitle');
+ const sub=document.querySelector('#travelToolsSub');
+ if(title)title.textContent='여행 도구';
+ if(sub)sub.textContent=[travelToolsCity&&travelToolsCity.name,country].filter(Boolean).join(' · ')||'날씨·환율·기초정보를 한곳에서 봐요.';
+ document.querySelector('#travelToolsModal').classList.add('active');
+ rpHistPush('modal:travelToolsModal');
+ renderTravelTools();
+}
+function closeTravelToolsModal(){
+ travelToolsRequest++;
+ document.querySelector('#travelToolsModal').classList.remove('active');
+ rpHistClose('modal:travelToolsModal');
+}
+function setTravelToolsTab(tab){
+ if(!['weather','fx','info'].includes(tab))return;
+ travelToolsTab=tab;
+ renderTravelTools();
+}
+function travelToolLoading(label){
+ return '<div class="travel-tool-card"><h3>'+esc(label)+'</h3><div class="travel-tool-muted">불러오는 중이에요…</div></div>';
+}
+function travelToolError(label){
+ return '<div class="travel-tool-card"><h3>'+esc(label)+'</h3><div class="travel-tool-muted">지금은 정보를 불러오지 못했어요. 잠시 뒤 다시 열어주세요.</div></div>';
+}
+async function travelToolFetch(cacheKey,url){
+ if(travelToolsCache.has(cacheKey))return travelToolsCache.get(cacheKey);
+ const promise=fetchJsonTimeout(url,6500);
+ travelToolsCache.set(cacheKey,promise);
+ promise.then(()=>setTimeout(()=>{if(travelToolsCache.get(cacheKey)===promise)travelToolsCache.delete(cacheKey);},30*60*1000))
+  .catch(()=>{if(travelToolsCache.get(cacheKey)===promise)travelToolsCache.delete(cacheKey);});
+ return promise;
+}
+function renderTravelTools(){
+ document.querySelectorAll('[data-travel-tools-tab]').forEach(btn=>{
+  const active=btn.dataset.travelToolsTab===travelToolsTab;
+  btn.classList.toggle('active',active);
+  btn.setAttribute('aria-selected',active?'true':'false');
+ });
+ const body=document.querySelector('#travelToolsBody');
+ if(!body)return;
+ const request=++travelToolsRequest;
+ if(travelToolsTab==='weather')renderTravelWeather(body,request);
+ else if(travelToolsTab==='fx')renderTravelFx(body,request);
+ else body.innerHTML=travelBasicInfoHtml();
+}
+async function renderTravelWeather(body,request){
+ const city=travelToolsCity;
+ const center=actualCityCenter(city);
+ if(!center){body.innerHTML=travelToolError('날씨');return;}
+ body.innerHTML=travelToolLoading((city.name||'여행지')+' 날씨');
+ try{
+  const url='https://api.open-meteo.com/v1/forecast?latitude='+center.lat+'&longitude='+center.lng
+   +'&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m'
+   +'&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset'
+   +'&forecast_days=7&timezone=auto';
+  const data=await travelToolFetch('weather|'+countryInfoKey(city),url);
+  if(request!==travelToolsRequest||travelToolsTab!=='weather')return;
+  const cur=data&&data.current||{};
+  const daily=data&&data.daily||{};
+  const todayMax=Array.isArray(daily.temperature_2m_max)?daily.temperature_2m_max[0]:null;
+  const todayMin=Array.isArray(daily.temperature_2m_min)?daily.temperature_2m_min[0]:null;
+  const rain=Array.isArray(daily.precipitation_probability_max)?daily.precipitation_probability_max[0]:null;
+  const sunrise=Array.isArray(daily.sunrise)?String(daily.sunrise[0]||'').slice(11,16):'';
+  const sunset=Array.isArray(daily.sunset)?String(daily.sunset[0]||'').slice(11,16):'';
+  const stat=(label,value)=>'<div class="travel-tool-stat"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>';
+  const days=(Array.isArray(daily.time)?daily.time:[]).map((date,i)=>{
+   const d=new Date(date+'T12:00:00');
+   const dayLabel=i===0?'오늘':new Intl.DateTimeFormat('ko-KR',{month:'numeric',day:'numeric',weekday:'short'}).format(d);
+   const label=WEATHER_LABELS[daily.weather_code&&daily.weather_code[i]]||'';
+   const max=daily.temperature_2m_max&&daily.temperature_2m_max[i];
+   const min=daily.temperature_2m_min&&daily.temperature_2m_min[i];
+   const pop=daily.precipitation_probability_max&&daily.precipitation_probability_max[i];
+   return '<div class="travel-weather-day"><b>'+esc(dayLabel)+'</b><span>'+esc(label)+(Number.isFinite(pop)?' · 비 '+Math.round(pop)+'%':'')+'</span><b>'+(Number.isFinite(min)?Math.round(min)+'°':'-')+' / '+(Number.isFinite(max)?Math.round(max)+'°':'-')+'</b></div>';
+  }).join('');
+  body.innerHTML='<div class="travel-tool-card"><h3>'+esc(city.name||'여행지')+' 지금 날씨</h3>'
+   +'<div class="travel-weather-now"><div class="travel-weather-temp">'+(Number.isFinite(cur.temperature_2m)?Math.round(cur.temperature_2m)+'°C':'-')+'</div><div class="travel-weather-label">'+esc(WEATHER_LABELS[cur.weather_code]||'날씨 확인 중')+'</div></div>'
+   +'<div class="travel-tool-grid">'
+   +stat('체감온도',Number.isFinite(cur.apparent_temperature)?Math.round(cur.apparent_temperature)+'°C':'-')
+   +stat('오늘 최저 / 최고',(Number.isFinite(todayMin)?Math.round(todayMin)+'°':'-')+' / '+(Number.isFinite(todayMax)?Math.round(todayMax)+'°':'-'))
+   +stat('습도',Number.isFinite(cur.relative_humidity_2m)?Math.round(cur.relative_humidity_2m)+'%':'-')
+   +stat('바람',Number.isFinite(cur.wind_speed_10m)?Math.round(cur.wind_speed_10m)+' km/h':'-')
+   +stat('비 올 확률',Number.isFinite(rain)?Math.round(rain)+'%':'-')
+   +stat('일출 / 일몰',(sunrise||'-')+' / '+(sunset||'-'))
+   +'</div></div>'
+   +(days?'<div class="travel-tool-card"><h3>앞으로 7일</h3><div class="travel-weather-days">'+days+'</div></div>':'')
+   +'<p class="travel-tool-note">Open-Meteo 예보예요. 산·해안처럼 장소에 따라 실제 날씨와 다를 수 있어요.</p>';
+ }catch(e){
+  if(request===travelToolsRequest&&travelToolsTab==='weather')body.innerHTML=travelToolError('날씨');
+ }
+}
+async function renderTravelFx(body,request){
+ const city=travelToolsCity;
+ const country=city?cityCountry(city):'';
+ const currency=COUNTRY_CURRENCIES[country];
+ travelToolsFxRate=null;
+ if(!currency){
+  body.innerHTML='<div class="travel-tool-card"><h3>환율 계산기</h3><div class="travel-tool-muted">이 여행지의 통화 정보를 아직 찾지 못했어요.</div></div>';
+  return;
+ }
+ body.innerHTML=travelToolLoading('원화 환율');
+ try{
+  const cacheKey='fx|'+currency[0];
+  if(!travelToolsCache.has(cacheKey)){
+   const promise=fetchFrankfurterRate(currency[0]);
+   travelToolsCache.set(cacheKey,promise);
+   promise.then(()=>setTimeout(()=>{if(travelToolsCache.get(cacheKey)===promise)travelToolsCache.delete(cacheKey);},30*60*1000))
+    .catch(()=>{if(travelToolsCache.get(cacheKey)===promise)travelToolsCache.delete(cacheKey);});
+  }
+  const data=await travelToolsCache.get(cacheKey);
+  if(request!==travelToolsRequest||travelToolsTab!=='fx')return;
+  const rate=data&&data.rate;
+  if(!Number.isFinite(rate))throw new Error('rate missing');
+  travelToolsFxRate=rate;
+  const unit=currency[2];
+  const defaultAmount=unit*100;
+  const presets=[unit,unit*5,unit*10,unit*50,unit*100,unit*500];
+  body.innerHTML='<div class="travel-tool-card"><h3>원화 환율</h3>'
+   +'<div class="travel-fx-rate">'+unit.toLocaleString()+' '+esc(currency[1])+' = '+Math.round(rate*unit).toLocaleString()+'원</div>'
+   +'<div class="travel-tool-muted">'+esc(data.date||'')+' 기준 · 1 '+esc(currency[0])+' = '+rate.toLocaleString(undefined,{maximumFractionDigits:rate<1?4:2})+'원</div>'
+   +'<div class="travel-fx-calc">'
+   +'<div class="travel-fx-field"><label for="travelFxForeign">'+esc(currency[0])+' · '+esc(currency[1])+'</label><input id="travelFxForeign" inputmode="decimal" autocomplete="off" value="'+defaultAmount+'" oninput="syncTravelFx(\'foreign\')"></div>'
+   +'<div class="travel-fx-eq">=</div>'
+   +'<div class="travel-fx-field"><label for="travelFxKrw">KRW · 원</label><input id="travelFxKrw" inputmode="decimal" autocomplete="off" oninput="syncTravelFx(\'krw\')"></div>'
+   +'</div><div class="travel-fx-presets">'+presets.map(amount=>'<button type="button" onclick="setTravelFxAmount('+amount+')">'+amount.toLocaleString()+' '+esc(currency[1])+'</button>').join('')+'</div></div>'
+   +'<p class="travel-tool-note">Frankfurter 기준 환율이에요. 은행·환전소·카드 결제에서는 수수료가 붙어 1~3% 정도 더 비쌀 수 있어요.</p>';
+  syncTravelFx('foreign');
+ }catch(e){
+  if(request===travelToolsRequest&&travelToolsTab==='fx')body.innerHTML=travelToolError('환율 계산기');
+ }
+}
+function formatTravelFxNumber(value,decimals){
+ if(!Number.isFinite(value))return '';
+ return value.toLocaleString(undefined,{maximumFractionDigits:decimals});
+}
+function syncTravelFx(source){
+ const foreign=document.querySelector('#travelFxForeign');
+ const krw=document.querySelector('#travelFxKrw');
+ if(!foreign||!krw||!Number.isFinite(travelToolsFxRate))return;
+ if(source==='foreign'){
+  const amount=Number(String(foreign.value).replace(/,/g,''));
+  krw.value=Number.isFinite(amount)?formatTravelFxNumber(amount*travelToolsFxRate,0):'';
+ }else{
+  const amount=Number(String(krw.value).replace(/,/g,''));
+  foreign.value=Number.isFinite(amount)?formatTravelFxNumber(amount/travelToolsFxRate,2):'';
+ }
+}
+function setTravelFxAmount(amount){
+ const foreign=document.querySelector('#travelFxForeign');
+ if(!foreign)return;
+ foreign.value=amount;
+ syncTravelFx('foreign');
+}
+function travelTimeInfo(city){
+ const now=new Date();
+ const tz=cityTimeZone(city);
+ const fmt=(zone)=>new Intl.DateTimeFormat('ko-KR',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
+ if(tz){
+  const diff=timeZoneOffsetMinutes(tz,now)-timeZoneOffsetMinutes('Asia/Seoul',now);
+  const diffText=diff===0?'한국과 시차 없음':'서울보다 '+Math.floor(Math.abs(diff)/60)+'시간'+(Math.abs(diff)%60?' '+(Math.abs(diff)%60)+'분':'')+(diff>0?' 빠름':' 느림');
+  return {diffText,local:fmt(tz),korea:fmt('Asia/Seoul')};
+ }
+ if(city&&Number.isFinite(city.utcOffsetMinutes)){
+  const shifted=new Date(now.getTime()+city.utcOffsetMinutes*60000);
+  const local=String(shifted.getUTCHours()).padStart(2,'0')+':'+String(shifted.getUTCMinutes()).padStart(2,'0');
+  const diff=city.utcOffsetMinutes-540;
+  const diffText=diff===0?'한국과 시차 없음':'서울보다 '+Math.floor(Math.abs(diff)/60)+'시간'+(Math.abs(diff)%60?' '+(Math.abs(diff)%60)+'분':'')+(diff>0?' 빠름':' 느림');
+  return {diffText,local,korea:fmt('Asia/Seoul')};
+ }
+ return {diffText:'확인 필요',local:'-',korea:fmt('Asia/Seoul')};
+}
+function travelBasicInfoHtml(){
+ const city=travelToolsCity;
+ const country=city?cityCountry(city):'';
+ const basic=COUNTRY_BASIC_INFO[country]||COUNTRY_BASIC_INFO[COUNTRY_BASIC_ALIASES[country]]||{};
+ const currency=COUNTRY_CURRENCIES[country];
+ const time=travelTimeInfo(city);
+ const row=(label,value)=>'<div class="travel-basic-row"><span>'+esc(label)+'</span><b>'+value+'</b></div>';
+ return '<div class="travel-tool-card"><h3>'+esc(country||'여행지')+' 기초정보</h3><div class="travel-basic-rows">'
+  +row('시차',esc(time.diffText))
+  +row('현지 시간',esc(time.local)+' · 한국 '+esc(time.korea))
+  +row('통화',esc(currency?currency[1]+' ('+currency[0]+')':'확인 필요'))
+  +row('언어',esc(basic.language||'확인 필요'))
+  +row('전압·플러그',esc(basic.power||'확인 필요'))
+  +row('비자(한국 여권)',esc(basic.visa||'출발 전 확인'))
+  +row('현지 긴급',esc(basic.emergency||'현지 안내 확인'))
+  +row('영사콜센터','<a href="tel:+82232100404">+82-2-3210-0404</a> (24시간)')
+  +'</div></div>'
+  +'<p class="travel-tool-note">비자는 한국 여권·관광 목적 기준의 요약이에요. 체류 기간과 입국 조건은 바뀔 수 있으니 출발 전 외교부 해외안전여행이나 해당 대사관에서 다시 확인해주세요.</p>';
 }
 
 // ── 제휴 재배치: 예약이 아직 안 된 곳에만 ───────────────
@@ -8104,6 +8419,16 @@ initAuthAndTrips();
 </div>
 <div class="share-status" id="exploreSaveStatus" aria-live="polite"></div>
 <button class="primary create-submit" style="margin-top:14px" type="button" onclick="saveExplorePlace()">내 여행에 담기</button>
+</div></div>
+
+
+<div class="modal-backdrop travel-tools-modal" id="travelToolsModal" role="dialog" aria-modal="true" aria-labelledby="travelToolsTitle" onclick="if(event.target===this)closeTravelToolsModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="travelToolsTitle">여행 도구</h2><p id="travelToolsSub">날씨·환율·기초정보를 한곳에서 봐요.</p></div><button class="icon" type="button" aria-label="닫기" onclick="closeTravelToolsModal()">×</button></div>
+<div class="travel-tools-tabs" role="tablist" aria-label="여행 도구">
+<button type="button" role="tab" data-travel-tools-tab="weather" onclick="setTravelToolsTab('weather')">날씨</button>
+<button type="button" role="tab" data-travel-tools-tab="fx" onclick="setTravelToolsTab('fx')">환율</button>
+<button type="button" role="tab" data-travel-tools-tab="info" onclick="setTravelToolsTab('info')">기초정보</button>
+</div>
+<div id="travelToolsBody" aria-live="polite"></div>
 </div></div>
 
 <div class="modal-backdrop" id="ticketChoiceModal" role="dialog" aria-modal="true" aria-labelledby="ticketChoiceTitle" onclick="if(event.target===this)closeTicketChoiceModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="ticketChoiceTitle">입장권 알아보기</h2><p id="ticketChoiceSub">어디에서 볼까요?</p></div><button class="icon" type="button" aria-label="닫기" onclick="closeTicketChoiceModal()">×</button></div>
