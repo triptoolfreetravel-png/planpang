@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-92';
+window.__RP_BUILD='2026-12-15-93';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -635,7 +635,15 @@ window.addEventListener('load',function(){
   .card-actions .primary-action{background:var(--blue);color:#fff}
   .affiliate-hotel-link,.affiliate-tour-link{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#eef4ff;color:var(--blue);padding:9px 12px;font-size:12.5px;font-weight:900;text-decoration:none;flex:0 0 auto}
   .affiliate-hotel-link.info{width:100%;padding:13px 14px;border-radius:14px;font-size:14px;box-sizing:border-box}
-  .affiliate-tour-box{margin-top:14px}
+  .country-info{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .country-info span{background:#f1f5f9;border-radius:999px;padding:5px 9px;font-size:11.5px;font-weight:800;color:#526174}
+  .country-info.planner{margin:0 0 10px}
+  .place-booking{grid-column:2;font-size:12px;font-weight:800;color:var(--muted)}
+  .place-booking a{color:var(--blue);text-decoration:none}
+  .booking-checklist{margin-top:12px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fbfcfe;text-align:left}
+  .booking-checklist b{display:block;margin-bottom:6px}
+  .booking-checklist ul{margin:0;padding-left:18px;line-height:1.9;font-size:13px}
+  .booking-checklist a{color:var(--blue);font-weight:900;text-decoration:none}
   .affiliate-tour-link.planner{width:100%;padding:13px 14px;border-radius:14px;font-size:14px;box-sizing:border-box}
   .affiliate-note{display:block;color:var(--muted);font-size:10.5px;line-height:1.45;margin-top:5px}
   .card-actions .affiliate-note{flex-basis:100%}
@@ -779,6 +787,7 @@ window.addEventListener('load',function(){
         <h1>지도에서 바로 짜는<br>나만의 여행 동선</h1>
         <p>장소를 검색해 저장하면 날짜별 동선이 자동으로 이어져요. 어렵다면 AI가 먼저 채워드릴게요.</p>
       </section>
+      <div class="country-info planner" id="plannerCountryInfo" aria-live="polite"></div>
       <div class="sample-banner" id="sampleBanner" hidden><b>예시 여행이에요</b>동선만 둘러볼 수 있어요. 마음에 들면 복사해서 내 여행으로 만들어 수정해보세요.<button class="primary" type="button" onclick="copySampleTrip()">이 예시로 내 여행 만들기</button></div>
       <div class="search" id="placeSearch"><input id="searchInput" placeholder="장소, 역, 맛집, 카페 검색" autocomplete="off" autocapitalize="off" spellcheck="false" disabled><button class="primary" id="searchBtn" type="button">검색</button></div>
       <div class="cat-bar" id="categoryBar"><button class="cat-btn" type="button" onclick="searchCategory('맛집')">맛집</button><button class="cat-btn" type="button" onclick="searchCategory('카페')">카페</button><button class="cat-btn" type="button" onclick="searchCategory('약국')">약국</button><button class="cat-btn" type="button" onclick="searchCategory('병원')">병원</button><button class="cat-btn" type="button" onclick="searchCategory('편의점')">편의점</button><button class="cat-btn" type="button" onclick="searchCategory('마트')">마트</button></div>
@@ -1173,8 +1182,9 @@ function renderTripList(){
   const sub=t.subOverride||[fmtRange(t),t.group].filter(Boolean).join(' · ');
   const meta=['장소 '+total+'곳'];
   const badge=t._shared?('공유받음 · '+(t._permission==='edit'?'편집 가능':'보기 전용')):(t.sample?'예시':'');
-  return `<article class="trip-card" role="button" tabindex="0" data-open-trip="${esc(t.id)}">${t.sample?`<button class="trip-hide" type="button" data-hide-sample aria-label="예시 숨기기">숨기기</button><button class="trip-delete" type="button" data-hide-sample aria-label="예시 삭제">삭제</button>`:''}${(t.sample||t._shared)?'':`<button class="trip-delete" type="button" data-delete-trip="${esc(t.id)}" aria-label="${esc(title)} 삭제">삭제</button>`}<div class="trip-body">${badge?`<span class="badge">${esc(badge)}</span>`:''}<h3>${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div></div></article>`;
+  return `<article class="trip-card" role="button" tabindex="0" data-open-trip="${esc(t.id)}">${t.sample?`<button class="trip-hide" type="button" data-hide-sample aria-label="예시 숨기기">숨기기</button><button class="trip-delete" type="button" data-hide-sample aria-label="예시 삭제">삭제</button>`:''}${(t.sample||t._shared)?'':`<button class="trip-delete" type="button" data-delete-trip="${esc(t.id)}" aria-label="${esc(title)} 삭제">삭제</button>`}<div class="trip-body">${badge?`<span class="badge">${esc(badge)}</span>`:''}<h3>${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div>${countryInfoHtml(t.cities[0])}</div></article>`;
  }).join('');
+ hydrateCountryInfo(wrap);
  wrap.querySelectorAll('[data-open-trip]').forEach(card=>{
   card.addEventListener('click',()=>openTrip(card.dataset.openTrip));
   card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openTrip(card.dataset.openTrip);}});
@@ -1227,22 +1237,174 @@ function affiliateTourButton(label,extraClass='',showNote=true){
  return '<a class="affiliate-tour-link'+(extraClass?' '+extraClass:'')+'" href="'+esc(tripThingsUrl())+'" target="_blank" rel="noopener sponsored">'+esc(label)+'</a>'
   +(showNote?affiliateNoteHtml():'');
 }
-function infoAffiliateHotelButtons(){
- const seen=new Map();
- (activeTrip.days||[]).forEach(day=>{
-  const city=(activeTrip.cities||[])[day.cityIndex]||(activeTrip.cities||[])[0];
-  if(!city||!city.name)return;
-  const dates=(activeTrip.days||[]).filter(d=>d.cityIndex===day.cityIndex&&/^\d{4}-\d{2}-\d{2}$/.test(d.dateISO||'')).map(d=>d.dateISO).sort();
-  if(seen.has(city.name))return;
-  let checkOut='';
-  if(dates.length){
-   const next=new Date(dates[dates.length-1]+'T00:00:00');next.setDate(next.getDate()+1);
-   checkOut=next.getFullYear()+'-'+String(next.getMonth()+1).padStart(2,'0')+'-'+String(next.getDate()).padStart(2,'0');
+// ── 나라 기본정보 (날씨·환율·시차) ─────────────────────
+// 날씨는 Open-Meteo, 환율은 Frankfurter 무료 API. 실패하면 그 항목만 빼고
+// 시차는 시간대 계산만으로 보여줘 화면이 깨지지 않는다.
+const COUNTRY_CURRENCIES={
+ '일본':['JPY','엔',100],'태국':['THB','바트',1],'베트남':['VND','동',100],'싱가포르':['SGD','싱가포르달러',1],
+ '말레이시아':['MYR','링깃',1],'필리핀':['PHP','페소',1],'인도네시아':['IDR','루피아',100],'중국':['CNY','위안',1],
+ '대만':['TWD','대만달러',1],'홍콩':['HKD','홍콩달러',1],'인도':['INR','루피',1],
+ '프랑스':['EUR','유로',1],'독일':['EUR','유로',1],'스페인':['EUR','유로',1],'이탈리아':['EUR','유로',1],
+ '포르투갈':['EUR','유로',1],'네덜란드':['EUR','유로',1],'벨기에':['EUR','유로',1],'오스트리아':['EUR','유로',1],
+ '그리스':['EUR','유로',1],'아일랜드':['EUR','유로',1],'핀란드':['EUR','유로',1],'크로아티아':['EUR','유로',1],
+ '영국':['GBP','파운드',1],'스위스':['CHF','프랑',1],'체코':['CZK','코루나',1],'폴란드':['PLN','즈워티',1],
+ '헝가리':['HUF','포린트',100],'덴마크':['DKK','크로네',1],'스웨덴':['SEK','크로나',1],'노르웨이':['NOK','크로네',1],
+ '아이슬란드':['ISK','크로나',100],'튀르키예':['TRY','리라',1],'터키':['TRY','리라',1],
+ '호주':['AUD','호주달러',1],'뉴질랜드':['NZD','뉴질랜드달러',1],'미국':['USD','달러',1],'캐나다':['CAD','캐나다달러',1],
+ '아랍에미리트':['AED','디르함',1],'카타르':['QAR','리얄',1],'이집트':['EGP','파운드',1],
+ 'Japan':['JPY','엔',100],'Thailand':['THB','바트',1],'Vietnam':['VND','동',100],'Singapore':['SGD','싱가포르달러',1],
+ 'France':['EUR','유로',1],'Germany':['EUR','유로',1],'Spain':['EUR','유로',1],'Italy':['EUR','유로',1],
+ 'Portugal':['EUR','유로',1],'United Kingdom':['GBP','파운드',1],'Australia':['AUD','호주달러',1],
+ 'United States':['USD','달러',1],'China':['CNY','위안',1],'Taiwan':['TWD','대만달러',1]
+};
+const WEATHER_LABELS={0:'맑음',1:'대체로 맑음',2:'부분적으로 흐림',3:'흐림',45:'안개',48:'안개',51:'약한 이슬비',53:'이슬비',55:'이슬비',61:'약한 비',63:'비',65:'강한 비',71:'약한 눈',73:'눈',75:'강한 눈',80:'소나기',81:'소나기',82:'강한 소나기',95:'천둥번개',96:'천둥번개',99:'천둥번개'};
+const countryInfoCache=new Map();
+function cityTimeZone(city){
+ if(!city)return null;
+ const country=city.country||city.region||'';
+ const center=cityCenterOf(city);
+ return CITY_TIME_ZONES[city.name]||multiZoneTimeZone(country,center&&center.lng)||COUNTRY_TIME_ZONES[country]||null;
+}
+function countryInfoKey(city){
+ if(!city)return '';
+ const center=cityCenterOf(city);
+ return [city.name,city.country||city.region||'',center?center.lat:'',center?center.lng:''].join('|');
+}
+function countryInfoHtml(city){
+ if(!city)return '';
+ return '<div class="country-info" data-country-info="'+esc(countryInfoKey(city))+'"></div>';
+}
+async function fetchJsonTimeout(url,ms=4500){
+ const ctrl=window.AbortController?new AbortController():null;
+ const timer=ctrl?setTimeout(()=>ctrl.abort(),ms):null;
+ try{
+  const res=await fetch(url,ctrl?{signal:ctrl.signal}:{});
+  if(!res.ok)throw new Error('http '+res.status);
+  return await res.json();
+ }finally{if(timer)clearTimeout(timer);}
+}
+function loadCountryInfo(city){
+ const key=countryInfoKey(city);
+ if(countryInfoCache.has(key))return countryInfoCache.get(key);
+ const center=cityCenterOf(city);
+ const country=city.country||city.region||'';
+ const currency=COUNTRY_CURRENCIES[country];
+ const promise=(async()=>{
+  const parts=[];
+  // 시차·현지 시간은 API 없이 계산한다.
+  try{
+   const tz=cityTimeZone(city);
+   if(tz){
+    const now=new Date();
+    const local=new Intl.DateTimeFormat('ko-KR',{timeZone:tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
+    const diff=timeZoneOffsetMinutes(tz,now)-timeZoneOffsetMinutes('Asia/Seoul',now);
+    const diffText=diff===0?'한국과 시차 없음':'한국보다 '+(Math.abs(diff)%60?Math.floor(Math.abs(diff)/60)+'시간 '+(Math.abs(diff)%60)+'분':Math.abs(diff)/60+'시간')+(diff>0?' 빠름':' 느림');
+    parts.push('현지 '+local+' · '+diffText);
+   }
+  }catch(e){}
+  const jobs=[];
+  if(center&&Number.isFinite(center.lat)&&Number.isFinite(center.lng)){
+   jobs.push(fetchJsonTimeout('https://api.open-meteo.com/v1/forecast?latitude='+center.lat+'&longitude='+center.lng+'&current=temperature_2m,weather_code&timezone=auto')
+    .then(data=>{
+     const cur=data&&data.current;
+     if(cur&&Number.isFinite(cur.temperature_2m))parts.unshift((city.name||'')+' '+Math.round(cur.temperature_2m)+'°C'+(WEATHER_LABELS[cur.weather_code]?' · '+WEATHER_LABELS[cur.weather_code]:''));
+    }).catch(()=>{}));
   }
-  seen.set(city.name,affiliateHotelButton(city.name,city.name+' 숙소 보기',dates[0]||activeTrip.start,checkOut||activeTrip.end,'info'));
+  if(currency){
+   jobs.push(fetchJsonTimeout('https://api.frankfurter.app/latest?from='+currency[0]+'&to=KRW')
+    .then(data=>{
+     const rate=data&&data.rates&&data.rates.KRW;
+     if(Number.isFinite(rate))parts.push(currency[2]+currency[1]+' ≈ '+Math.round(rate*currency[2]).toLocaleString()+'원');
+    }).catch(()=>{}));
+  }
+  await Promise.all(jobs);
+  return parts;
+ })();
+ countryInfoCache.set(key,promise);
+ // 30분 뒤에는 다시 받아 최신 날씨·환율을 보여준다.
+ setTimeout(()=>{if(countryInfoCache.get(key)===promise)countryInfoCache.delete(key);},30*60*1000);
+ return promise;
+}
+function hydrateCountryInfo(root){
+ if(!root)return;
+ root.querySelectorAll('[data-country-info]').forEach(el=>{
+  const key=el.dataset.countryInfo;
+  if(!key||el.dataset.done===key)return;
+  el.dataset.done=key;
+  const [name,country,lat,lng]=key.split('|');
+  loadCountryInfo({name,country,center:{lat:Number(lat),lng:Number(lng)}})
+   .then(parts=>{
+    if(el.dataset.countryInfo!==key)return;
+    el.innerHTML=parts.map(part=>'<span>'+esc(part)+'</span>').join('');
+   }).catch(()=>{});
  });
- if(!seen.size)seen.set('',affiliateHotelButton(activeTrip.city,'이 도시 숙소 보기',activeTrip.start,activeTrip.end,'info'));
- return [...seen.values()].join('');
+}
+function renderPlannerCountryInfo(city){
+ const el=document.querySelector('#plannerCountryInfo');
+ if(!el)return;
+ const key=countryInfoKey(city);
+ if(el.dataset.countryInfo===key)return;
+ el.dataset.countryInfo=key;delete el.dataset.done;el.innerHTML='';
+ hydrateCountryInfo(el.parentElement||document);
+}
+
+// ── 제휴 재배치: 예약이 아직 안 된 곳에만 ───────────────
+// 숙소는 빈 날짜에만, 투어·입장권은 예약 필요한 관광지 카드에만,
+// AI 완성 직후에는 아직 예약 안 된 것만 체크리스트로 모은다.
+// 제공처는 아고다·클룩·마이리얼트립 가입 전까지 기존 트립닷컴 제휴를 쓴다.
+function emptyLodgingSegments(trip=activeTrip){
+ if(!trip||!Array.isArray(trip.days)||trip.days.length<2)return [];
+ const segments=[];
+ // 마지막 날은 체크아웃 날이라 그날 밤 숙소는 필요 없다.
+ for(let i=0;i<trip.days.length-1;i++){
+  if(lodgingForDay(trip,i))continue;
+  const city=dayCity(trip,i);
+  const date=tripDayDateISO(trip,i);
+  const last=segments[segments.length-1];
+  if(last&&last.cityName===city.name&&last.endIndex===i-1){last.endIndex=i;last.nights++;}
+  else segments.push({cityName:city.name,startIndex:i,endIndex:i,nights:1,checkIn:date});
+ }
+ segments.forEach(seg=>{seg.checkOut=tripDayDateISO(trip,seg.endIndex+1);});
+ return segments;
+}
+const OFFICIAL_BOOKING_ONLY=['지브리','알함브라','최후의 만찬','라이히스타크','앙코르와트 입장권'];
+function placeBookingKind(p){
+ if(!p||isCustomPlace(p)||isLodgingMovePlace(p))return '';
+ const name=String(p.name||''),meta=String(p.meta||''),tag=String(p.tag||'');
+ if(p.officialBooking||OFFICIAL_BOOKING_ONLY.some(k=>name.includes(k))||/공홈|공식\s*홈페이지.*예약|공식\s*사이트.*예약/.test(meta))return 'official';
+ if(/맛집|카페|쇼핑|산책|숙소/.test(tag))return '';
+ if(/박물관|미술관|전망대|타워|테마파크|유니버설|디즈니|수족관|동물원|케이블카|곤돌라|유람선|크루즈|공연|뮤지컬|온천|입장권|티켓|예약\s*필수|사전\s*예약/.test(name+' '+meta))return 'ticket';
+ if(tag==='관광지'||tag==='전망')return 'ticket';
+ return '';
+}
+function placeBookingHtml(p){
+ const kind=placeBookingKind(p);
+ if(!kind)return '';
+ if(kind==='official')return '<div class="place-booking">공식 홈페이지에서 예약하는 곳이에요</div>';
+ return '<div class="place-booking"><a href="'+esc(tripThingsUrl())+'" target="_blank" rel="noopener sponsored">입장권·투어 보기 →</a> <span>제휴</span></div>';
+}
+function bookingChecklistHtml(trip=activeTrip){
+ const items=[];
+ emptyLodgingSegments(trip).forEach(seg=>{
+  items.push('<li>'+esc(seg.cityName)+' 숙소 '+seg.nights+'박 아직 없어요 · <a href="'+esc(tripHotelUrl(seg.cityName,seg.checkIn,seg.checkOut))+'" target="_blank" rel="noopener sponsored">숙소 보기</a></li>');
+ });
+ const seen=new Set();
+ (trip.days||[]).forEach(day=>{
+  (day.places||[]).forEach(p=>{
+   const kind=placeBookingKind(p);
+   if(!kind||seen.has(p.name))return;
+   seen.add(p.name);
+   items.push(kind==='official'
+    ?'<li>'+esc(p.name)+' · 공식 홈페이지에서 예약해주세요</li>'
+    :'<li>'+esc(p.name)+' 입장권·투어 · <a href="'+esc(tripThingsUrl())+'" target="_blank" rel="noopener sponsored">보기</a></li>');
+  });
+ });
+ if(!items.length)return '';
+ return '<div class="booking-checklist"><b>아직 예약 안 된 것</b><ul>'+items.join('')+'</ul>'+affiliateNoteHtml()+'</div>';
+}
+function infoAffiliateHotelButtons(){
+ return emptyLodgingSegments(activeTrip).map(seg=>
+  affiliateHotelButton(seg.cityName,seg.cityName+' 숙소 '+seg.nights+'박 보기',seg.checkIn,seg.checkOut,'info')).join('');
 }
 
 // ── 내 여행 저장 (익명 기기 식별자 + 로컬 백업) ─────────
@@ -4196,7 +4358,8 @@ function renderInfoSection(){
   +'<div class="info-card"><h2>숙소</h2><p class="info-note">필요한 숙소만 직접 추가해주세요. 숙소를 옮긴다면 여러 곳을 추가하고 체크인·체크아웃 날짜 범위를 정해주세요. 이름이나 주소를 입력하면 구글지도 검색 결과가 바로 뜨고, 고르면 지도에 핀이 찍혀요. 그 날짜 AI 동선은 해당 숙소 기준으로 짜요. 금액은 예산 사전 지출에 자동으로 반영돼요.</p>'
   +(lodgings.length
    ?'<div class="info-saved-list">'+lodgings.map((lodging,index)=>lodgingEntryFields(lodging,index)).join('')+'</div>'
-   :'<div class="info-empty">아직 추가한 숙소가 없어요.</div><div class="info-actions">'+infoAffiliateHotelButtons()+'</div>')
+   :'<div class="info-empty">아직 추가한 숙소가 없어요.</div>')
+  +(infoAffiliateHotelButtons()?'<p class="info-note">아직 숙소 없는 날짜예요.</p><div class="info-actions">'+infoAffiliateHotelButtons()+'</div>':'')
   +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="addLodgingEntry()">숙소 추가 +</button></div>'
   +'<p class="info-amount-note">금액을 비우거나 숙소를 지우면 예산에 반영된 금액도 함께 사라져요. 같은 금액이 두 번 들어가지 않게 한 건으로만 관리해요.</p></div>'
   +'<div class="info-status" id="infoStatus" aria-live="polite"></div>';
@@ -4505,13 +4668,14 @@ function render(options={}){
    ?`<div class="place-main">${mainInner}</div>`
    :`<a class="place-main" href="${esc(googlePlaceUrl(p))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기">${mainInner}</a>`;
   const actions=isSampleReadOnly()?'':`<div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button></div><div class="place-menu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},-1)">위로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},1)">아래로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();openPlaceMemoModal(${i})">${custom?'제목·메모 수정':(memo?'메모 수정':'메모 추가')}</button>${timeDisplayOn()?`<button type="button" role="menuitem" onclick="closePlaceMenus();openStayModal(${i})">체류시간 수정</button>`:''}<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();removePlace(${i})">삭제</button></div>`;
-  return `<article class="place${custom?' custom-place':''}"><div class="num">${i+1}</div>${main}${actions}</article>`;
+  return `<article class="place${custom?' custom-place':''}"><div class="num">${i+1}</div>${main}${actions}${placeBookingHtml(p)}</article>`;
  };
  const placesHtml=d.places.length?d.places.map((p,i)=>`<div class="place-drag-wrap" data-drag-item>${placeCardHtml(p,i)}${i<d.places.length-1?travelLineHtml(d,p,d.places[i+1],i):''}</div>`).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색하거나, 자유 일정으로 투어·예약 일정을 추가해보세요.<br>장소를 추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
  const lodgingStartPair=travelPairAt(-1,d),lodgingEndPair=travelPairAt(d.places.length-1,d);
  const lodgingStartHtml=lodgingStartPair?travelLineHtml(d,lodgingStartPair.a,lodgingStartPair.b,-1,lodgingStartPair.label):'';
  const lodgingEndHtml=lodgingEndPair?travelLineHtml(d,lodgingEndPair.a,lodgingEndPair.b,d.places.length-1,lodgingEndPair.label):'';
- document.querySelector('#timeline').innerHTML=transferCardHtml()+lodgingStartHtml+placesHtml+lodgingEndHtml+'<div class="affiliate-tour-box">'+affiliateTourButton((city.name||'이 도시')+' 투어·입장권 보기','planner')+'</div>';
+ document.querySelector('#timeline').innerHTML=transferCardHtml()+lodgingStartHtml+placesHtml+lodgingEndHtml;
+ renderPlannerCountryInfo(city);
  // 이동 카드(도시 간)는 드래그 대상이 아니고 항상 맨 위에 고정된다.
  if(!isSampleReadOnly())attachDragList(document.querySelector('#timeline'),reorderPlace);
  renderLodgingChip();
@@ -6242,7 +6406,7 @@ async function runAiFillDay(options={}){
   setAiStatus(result.resultHtml);
   aiFillRunning=false;
   document.querySelector('#aiModal').classList.remove('active');
-  showAiResult(result.resultHtml,'modal:aiModal');
+  showAiResult(result.resultHtml+bookingChecklistHtml(trip),'modal:aiModal');
  }catch(e){
   console.warn('[routepang] AI 채우기 실패',e);
   if(e&&e.code==='ai_day_full'&&!rebuildMode){
@@ -6326,7 +6490,7 @@ async function runAiFillAllDays(){
  if(totalAdded>0){
   setAiStatus(summary);
   document.querySelector('#aiModal').classList.remove('active');
-  showAiResult(summary,'modal:aiModal');
+  showAiResult(summary+bookingChecklistHtml(trip),'modal:aiModal');
  }else{
   setAiStatus(summary+(stopped?'':'<br><button type="button" class="ai-retry-btn" onclick="runAiFillDay()">다시 시도</button>'));
  }
