@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-109';
+window.__RP_BUILD='2026-12-15-110';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -862,6 +862,7 @@ window.addEventListener('load',function(){
 <section id="screen-create" class="screen"><div class="create">
   <button class="back-btn" onclick="showScreen('home')">‹ 내 여행</button>
   <h1>어디로 떠나세요?</h1><p class="sub">도시와 날짜만 정하면 지도에서 바로 동선을 짤 수 있어요. 나중에 언제든 바꿀 수 있습니다.</p>
+  <div class="field-label"><label for="createTripTitle">여행 이름</label> <span style="color:var(--muted);font-size:13px">선택 · 비워두면 자동 제목</span></div><input class="text-input" id="createTripTitle" maxlength="60" placeholder="예: 엄마와 파리 여행" autocomplete="off">
   <div class="field-label">도시 <span style="color:var(--muted);font-size:13px">여러 개 추가 가능</span></div><div class="create-hint">가고 싶은 도시를 검색해서 추가해보세요. 여러 도시도 순서대로 넣을 수 있어요.</div><div class="selected-cities" id="selectedCities"><div class="empty-state" style="padding:14px"><b>아직 도시가 없어요</b>검색하거나 아래 인기 도시를 눌러 추가해보세요.</div></div><div class="search" id="citySearchWrap" style="margin:0 0 12px"><input id="citySearch" placeholder="도시 검색해서 추가 (예: 리옹, 드레스덴)" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="city-grid" id="cityGrid"><button class="city">바르셀로나</button><button class="city ">파리</button><button class="city ">로마</button><button class="city ">프라하</button><button class="city ">런던</button><button class="city ">리스본</button><button class="city ">방콕</button><button class="city ">다낭</button><button class="city ">발리</button><button class="city ">싱가포르</button><button class="city ">호치민</button><button class="city ">치앙마이</button></div>
   <div class="field-label">여행 날짜</div><div class="date-grid"><div class="date-box"><label>출발</label><button class="date-button" id="startDateBtn" onclick="openCalendar('start')">12월 14일</button><input type="hidden" id="startDate" value="2026-12-14"></div><div class="date-box"><label>도착</label><button class="date-button" id="endDateBtn" onclick="openCalendar('end')">12월 16일</button><input type="hidden" id="endDate" value="2026-12-16"></div></div>
   <div class="create-allocation" id="createAllocation" hidden><div class="field-label">도시별 날짜 배정</div><div class="create-hint">구간 경계를 끌어서 도시마다 머무는 날짜 수를 조정해보세요.</div><div class="city-bar" id="createCityBar" aria-label="도시별 날짜 배정"></div></div>
@@ -5822,6 +5823,7 @@ function syncSelectedCityCompat(){
 function resetCreateCities(){
  selectedCities=[];createDayAllocation={};syncSelectedCityCompat();
  const input=document.querySelector('#citySearch');if(input)input.value='';
+ const titleInput=document.querySelector('#createTripTitle');if(titleInput)titleInput.value='';
  if(autocompleteControllers.city)autocompleteControllers.city.clear();
  setDefaultTripDates();syncDates();
 }
@@ -5895,6 +5897,7 @@ function createTrip(){
  if(!selectedCities.length){alert('도시를 하나 이상 추가해주세요.');return;}
  const start=document.querySelector('#startDate').value,end=document.querySelector('#endDate').value;
  const group=(document.querySelector('#groupText').value||'').trim()||selectedGroup;
+ const title=(document.querySelector('#createTripTitle')?.value||'').trim().slice(0,60);
  const total=Math.min(tripDays(),90);
  const startDate=new Date(start+'T00:00:00');
  const cities=selectedCities.map(c=>cityEntry(c.name,{country:c.country,region:c.region,center:c.center,utcOffsetMinutes:c.utcOffsetMinutes}));
@@ -5908,7 +5911,7 @@ function createTrip(){
   days.push({label:(i+1)+'일차',date:`${d.getMonth()+1}월 ${d.getDate()}일`,dateISO:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),cityIndex:cityIndexByDay[i]||0,transfer:{},places:[]});
  }
  const first=cities[0];
- const trip={id:'trip-'+(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(16).slice(2)),city:first.name,cities,region:first.country||first.region||'',country:first.country||'',center:first.center||CITY_CENTERS[first.name]||null,group,start,end,badge:'새 여행',photoClass:'generic',lodging:null,lodgings:[],flights:emptyFlights(),days};
+ const trip={id:'trip-'+(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(16).slice(2)),title,city:first.name,cities,region:first.country||first.region||'',country:first.country||'',center:first.center||CITY_CENTERS[first.name]||null,group,start,end,badge:'새 여행',photoClass:'generic',lodging:null,lodgings:[],flights:emptyFlights(),days};
  ensureTripCities(trip);
  trip._createdAt=trip._updatedAt=new Date().toISOString();
  myTrips.unshift(trip);syncDisplayedTrips();
