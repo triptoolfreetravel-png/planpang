@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-115';
+window.__RP_BUILD='2026-12-15-116';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -921,6 +921,12 @@ window.addEventListener('load',function(){
     #screen-home .create-card{padding:10px 15px;margin-bottom:8px}
   }
 
+  /* 모바일: 내 여행 지도 숨김 (웹에서만 표시) */
+  @media(max-width:760px){
+    #screen-home .world-map-card{display:none!important}
+    #screen-home .home-layout>.home-trip-column{flex:1 1 auto;height:auto}
+  }
+
 </style>
 </head>
 <body>
@@ -1425,6 +1431,7 @@ function worldTripCities(){
  return [...byKey.values()];
 }
 function renderWorldMap(){
+ if(window.matchMedia&&window.matchMedia('(max-width:760px)').matches)return;
  const el=document.querySelector('#worldMap');
  if(!el)return;
  const cities=worldTripCities();
