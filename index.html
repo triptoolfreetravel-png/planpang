@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-111';
+window.__RP_BUILD='2026-12-15-112';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -854,6 +854,19 @@ window.addEventListener('load',function(){
     .home-layout{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,2fr);gap:16px;align-items:start}
     .world-map-card{order:0;position:sticky;top:24px;height:min(640px,calc(100dvh - 190px));min-height:420px}
   }
+  /* 내 여행: 화면은 고정하고 여행 목록만 스크롤 */
+  #screen-home .home{display:flex;flex-direction:column;overflow:hidden}
+  #screen-home .home>*{flex:0 0 auto}
+  #screen-home .home-layout{flex:1 1 auto;min-height:0}
+  .home-trip-column{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable;padding-right:2px}
+  @media(max-width:760px){
+    .world-map-card{flex:0 0 auto}
+    .home-trip-column{flex:1 1 auto}
+  }
+  @media(min-width:761px){
+    .home-layout{align-items:stretch;grid-template-rows:minmax(0,1fr)}
+    .world-map-card{position:relative;top:auto;height:100%;min-height:0}
+  }
 
 </style>
 </head>
@@ -1382,11 +1395,11 @@ function renderWorldMap(){
  }
  google.maps.event.trigger(worldMap,'resize');
  worldMarkers.forEach(m=>m.setMap(null));worldMarkers=[];
+ const planePin='data:image/svg+xml;charset=UTF-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="#2563eb" stroke="#ffffff" stroke-width="3"/><path fill="#ffffff" transform="translate(8 8) scale(0.8333)" d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2 1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>');
  cities.forEach(city=>{
   const marker=new google.maps.Marker({
    position:{lat:city.lat,lng:city.lng},map:worldMap,title:city.name,
-   label:{text:city.name.slice(0,1),color:'#fff',fontSize:'10px',fontWeight:'800'},
-   icon:{path:google.maps.SymbolPath.CIRCLE,scale:10,fillColor:'#2563eb',fillOpacity:1,strokeColor:'#fff',strokeWeight:2}
+   icon:{url:planePin,scaledSize:new google.maps.Size(32,32),anchor:new google.maps.Point(16,16)}
   });
   marker.addListener('click',()=>{
    const titles=city.trips.map(t=>esc(t.title)).join('<br>');
