@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-95';
+window.__RP_BUILD='2026-12-15-96';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1254,13 +1254,21 @@ let gmap=null,gmarkers=[],gsearchMarkers=[],gpolyline=null,gpolylines=[],ginfo=n
 const autocompleteControllers={};
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const TRIP_AFFILIATE_PARAMS='Allianceid=11739631&SID=338514436&trip_sub3=D22255158';
-const TRIP_HOTEL_CITY_IDS={'오사카':219,'파리':192,'바르셀로나':40795,'방콕':359,'로마':343,'후쿠오카':248,'시드니':501};
+const TRIP_HOTEL_CITY_IDS={
+ '런던':338,'파리':192,'리스본':1231,'마드리드':357,'바르셀로나':40795,'로마':343,'암스테르담':176,'프라하':1288,'비엔나':651,'빈':651,
+ '도쿄':228,'교토':734,'오사카':219,'후쿠오카':248,'삿포로':641,'나하':92573,'오키나와':92573,
+ '방콕':359,'다낭':1356,'하노이':286,'호치민':301,'호찌민':301,'나트랑':1777,'싱가포르':73,
+ '시드니':501,'멜버른':358,'퍼스':681,'골드코스트':1210
+};
 function tripHotelUrl(cityName,checkIn,checkOut){
- const cityId=TRIP_HOTEL_CITY_IDS[String(cityName||'').trim()];
- if(!cityId)return 'https://kr.trip.com/hotels?'+TRIP_AFFILIATE_PARAMS;
- let url='https://kr.trip.com/hotels/list?city='+cityId+'&'+TRIP_AFFILIATE_PARAMS;
- if(/^\d{4}-\d{2}-\d{2}$/.test(checkIn||'')&&/^\d{4}-\d{2}-\d{2}$/.test(checkOut||'')&&checkOut>checkIn)url+='&checkin='+checkIn+'&checkout='+checkOut;
- return url;
+ const name=String(cityName||'').trim();
+ const cityId=TRIP_HOTEL_CITY_IDS[name.replace(/\s+/g,'')];
+ const dates=(/^\d{4}-\d{2}-\d{2}$/.test(checkIn||'')&&/^\d{4}-\d{2}-\d{2}$/.test(checkOut||'')&&checkOut>checkIn)
+  ?'&checkin='+checkIn+'&checkout='+checkOut:'';
+ const common='&crn=1&adult=2&curr=KRW&locale=ko-KR&'+TRIP_AFFILIATE_PARAMS;
+ if(!cityId)return 'https://kr.trip.com/hotels/list?keyword='+encodeURIComponent(name)+dates+common;
+ const enc=encodeURIComponent(name);
+ return 'https://kr.trip.com/hotels/list?cityId='+cityId+'&city='+cityId+'&display='+enc+'&optionId='+cityId+'&optionType=City&optionName='+enc+dates+common;
 }
 function affiliateNoteHtml(){
  return '<span class="affiliate-note">트립닷컴 제휴 링크예요. 예약 시 트립툴이 수수료를 받을 수 있어요.</span>';
