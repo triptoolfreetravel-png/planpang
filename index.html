@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-106';
+window.__RP_BUILD='2026-12-15-107';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1311,6 +1311,10 @@ function affiliateTourButton(cityName,label,extraClass='',showNote=true){
  return '<a class="affiliate-tour-link'+(extraClass?' '+extraClass:'')+'" href="'+esc(myRealTripTourUrl(cityName))+'" target="_blank" rel="noopener sponsored">'+esc(label)+'</a>'
   +(showNote?affiliateNoteHtml():'');
 }
+function myRealTripTicketUrl(query){
+ const name=String(query||'').trim();
+ return 'https://www.myrealtrip.com/search?q='+encodeURIComponent(name?name+' 입장권':'입장권')+'&mkt_id='+MYREALTRIP_MKT_ID;
+}
 function klookTicketUrl(query){
  return 'https://www.klook.com/ko/search/result/?query='+encodeURIComponent(String(query||'').trim())+'&aid=148682';
 }
@@ -1323,9 +1327,9 @@ function openTicketChoiceModal(query,cityName){
  const sub=document.querySelector('#ticketChoiceSub');
  if(title)title.textContent='입장권 알아보기';
  if(sub)sub.textContent=(q?q+' 입장권을 ':'입장권을 ')+'어디에서 볼까요?';
- const mrt=document.getElementById('ticketChoiceMrt');if(mrt)mrt.style.display='none';
+ const mrt=document.getElementById('ticketChoiceMrt');if(mrt)mrt.style.display='';
  const trip=document.getElementById('ticketChoiceTrip');if(trip)trip.style.display='';
- const links={ticketChoiceKlook:klookTicketUrl(q),ticketChoiceGyg:getYourGuideTicketUrl(q),ticketChoiceTrip:tripThingsUrl(cityName||q)};
+ const links={ticketChoiceMrt:myRealTripTicketUrl(q),ticketChoiceKlook:klookTicketUrl(q),ticketChoiceGyg:getYourGuideTicketUrl(q),ticketChoiceTrip:tripThingsUrl(cityName||q)};
  Object.entries(links).forEach(([id,href])=>{const el=document.getElementById(id);if(el)el.href=href;});
  document.querySelector('#ticketChoiceModal').classList.add('active');
  rpHistPush('modal:ticketChoiceModal');
@@ -1492,7 +1496,7 @@ function renderPlannerCountryInfo(city){
 // ── 제휴 재배치: 예약이 아직 안 된 곳에만 ───────────────
 // 숙소는 빈 날짜에만, 투어·입장권은 예약 필요한 관광지 카드에만,
 // AI 완성 직후에는 아직 예약 안 된 것만 체크리스트로 모은다.
-// 투어는 마이리얼트립, 숙소는 트립닷컴, 입장권은 클룩·겟유어가이드·트립닷컴 선택창을 쓴다.
+// 투어는 마이리얼트립, 숙소는 트립닷컴, 입장권은 마이리얼트립·클룩·겟유어가이드·트립닷컴 선택창을 쓴다.
 function emptyLodgingSegments(trip=activeTrip){
  if(!trip||!Array.isArray(trip.days)||trip.days.length<2)return [];
  const segments=[];
@@ -3994,7 +3998,7 @@ function renderPlaceNoteBooking(show){
  const cityPrefix=cityName?cityName+' ':'';
  el.innerHTML='<div class="place-note-booking-links">'
   +'<a class="explore-booking-link" href="'+esc(myRealTripTourUrl(cityName))+'" target="_blank" rel="noopener sponsored"><b>'+esc(cityPrefix)+'투어 예약하기</b><span>마이리얼트립</span></a>'
-  +'<button type="button" class="explore-booking-link hotel" data-ticket-choice data-ticket-query="'+esc(cityName)+'" data-ticket-city="'+esc(cityName)+'"><b>'+esc(cityPrefix)+'입장권 예약하기</b><span>클룩 · 겟유어가이드 · 트립닷컴</span></button>'
+  +'<button type="button" class="explore-booking-link hotel" data-ticket-choice data-ticket-query="'+esc(cityName)+'" data-ticket-city="'+esc(cityName)+'"><b>'+esc(cityPrefix)+'입장권 예약하기</b><span>마이리얼트립 · 클룩 · 겟유어가이드 · 트립닷컴</span></button>'
   +'</div>'+affiliateNoteHtml();
 }
 function openAddCustomPlaceModal(){
@@ -7771,10 +7775,11 @@ function renderExplore(){
  const cities=['전체',...new Set(EXPLORE_ROUTES.map(route=>route.city))];
  const booking=document.querySelector('#exploreBooking');
  if(booking){
-  booking.innerHTML='<section class="explore-booking"><h2>투어 · 숙소 더 알아보기</h2><p>일정을 짜지 않아도 바로 둘러볼 수 있어요.</p>'
+  booking.innerHTML='<section class="explore-booking"><h2>투어 · 입장권 · 숙소 더 알아보기</h2><p>일정을 짜지 않아도 바로 둘러볼 수 있어요.</p>'
    +'<div class="explore-booking-links">'
    +'<button type="button" class="explore-booking-link" data-tour-choice><b>투어 더 알아보기</b><span>마이리얼트립 · 클룩 · 겟유어가이드</span></button>'
-   +'<a class="explore-booking-link hotel" href="'+esc('https://kr.trip.com/hotels/?curr=KRW&locale=ko-KR&'+TRIP_AFFILIATE_PARAMS)+'" target="_blank" rel="noopener sponsored"><b>숙소 더 알아보기</b><span>트립닷컴</span></a>'
+   +'<button type="button" class="explore-booking-link" data-ticket-choice data-ticket-query="" data-ticket-city=""><b>입장권 더 알아보기</b><span>마이리얼트립 · 클룩 · 겟유어가이드 · 트립닷컴</span></button>'
+   +'<a class="explore-booking-link hotel" href="'+esc('https://kr.trip.com/hotels/?curr=KRW&locale=ko-KR&'+TRIP_AFFILIATE_PARAMS)+'" target="_blank" rel="noopener sponsored" style="grid-column:1/-1"><b>숙소 더 알아보기</b><span>트립닷컴</span></a>'
    +'</div>'+affiliateNoteHtml()+'</section>';
  }
  filters.innerHTML=cities.map(city=>'<button type="button" class="explore-filter'+(city===exploreCityFilter?' active':'')+'" onclick="setExploreCity(\''+esc(city)+'\')">'+esc(city)+'</button>').join('');
