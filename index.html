@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-99';
+window.__RP_BUILD='2026-12-15-100';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -620,6 +620,18 @@ window.addEventListener('load',function(){
   .explore-filters::-webkit-scrollbar{display:none}
   .explore-filter{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 14px;font:inherit;font-size:13px;font-weight:900;color:var(--ink);cursor:pointer}
   .explore-filter.active{border-color:var(--blue);background:var(--blue);color:#fff}
+  .explore-booking{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 18px;box-shadow:0 4px 16px rgba(23,32,42,.045)}
+  .explore-booking h2{font-size:16px;font-weight:800;margin:0 0 4px}
+  .explore-booking p{margin:0 0 12px;color:var(--muted);font-size:12.5px;line-height:1.5}
+  .explore-booking-cities{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none}
+  .explore-booking-cities::-webkit-scrollbar{display:none}
+  .explore-booking-city{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 13px;font:inherit;font-size:12.5px;font-weight:800;color:var(--ink);cursor:pointer}
+  .explore-booking-city.active{border-color:var(--blue);background:var(--blue);color:#fff}
+  .explore-booking-links{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .explore-booking-link{display:flex;flex-direction:column;gap:2px;border-radius:14px;padding:13px 14px;text-decoration:none;background:#eef4ff;color:var(--blue)}
+  .explore-booking-link.hotel{background:#f0fdfa;color:#0f766e}
+  .explore-booking-link b{font-size:14.5px;font-weight:800}
+  .explore-booking-link span{font-size:11.5px;font-weight:700;opacity:.75}
   .explore-grid{display:grid;gap:14px}
   .explore-card{background:#fff;border:1px solid var(--line);border-radius:22px;padding:18px;box-shadow:0 10px 28px rgba(23,32,42,.06)}
   .explore-card h3{font-size:18px;letter-spacing:-.03em;margin:4px 0 7px}
@@ -774,9 +786,10 @@ window.addEventListener('load',function(){
 <section id="screen-explore" class="screen"><div class="phone-shell"><div class="tab-page">
 <div class="home-head"><div class="logo"><span class="logo-mark">⌖</span>트립툴</div><div class="avatar" data-account-avatar>?</div></div>
 <h1>탐색</h1><p class="sub">도시별 추천 동선과 장소를 둘러보고, 마음에 드는 동선이나 장소를 내 여행으로 담아보세요.</p>
-<button class="recommend-hero" type="button" onclick="openSampleTrip()"><b>오사카 4일 추천 동선</b><span>난바에서 시작해 오사카성, USJ, 신세카이까지 이어지는 대표 코스를 지도에서 확인해보세요.</span></button>
+<div id="exploreBooking"></div>
 <div class="explore-filters" id="exploreFilters" aria-label="도시 고르기"></div>
 <div class="explore-grid" id="exploreGrid"></div>
+<button class="recommend-hero" style="margin-top:18px" type="button" onclick="openSampleTrip()"><b>오사카 4일 추천 동선</b><span>난바에서 시작해 오사카성, USJ, 신세카이까지 이어지는 대표 코스를 지도에서 확인해보세요.</span></button>
 <h2 class="tab-section-title">도시로 새 여행 시작하기</h2>
 <div class="popular-city-grid" id="popularCityGrid"></div>
 </div><nav class="bottom-nav" aria-label="주요 메뉴"><button type="button" class="" onclick="showScreen('home')"><i>⌖</i>내 여행</button><button type="button" class="active" onclick="showScreen('explore')"><i>⌖</i>탐색</button><button type="button" class="" onclick="showScreen('community')"><i>◎</i>다른 이의 여행</button><button type="button" class="" onclick="openAccount()"><i>●</i>마이</button></nav></div></section>
@@ -999,6 +1012,7 @@ let shareModalBusy=false;
 let shareMode='acquaintance';
 let communityTripsCache=[];
 let exploreCityFilter='전체';
+let exploreBookingCity='오사카';
 let pendingExplorePlace=null;
 let commentTripId=null;
 let commentCurrentUserId=null;
@@ -7685,6 +7699,17 @@ function renderExplore(){
  const grid=document.querySelector('#exploreGrid');
  if(!filters||!grid)return;
  const cities=['전체',...new Set(EXPLORE_ROUTES.map(route=>route.city))];
+ const booking=document.querySelector('#exploreBooking');
+ if(booking){
+  const bookingCities=cities.slice(1);
+  if(!bookingCities.includes(exploreBookingCity))exploreBookingCity=bookingCities[0]||'';
+  booking.innerHTML='<section class="explore-booking"><h2>투어 · 숙소 더 알아보기</h2><p>일정을 짜지 않아도, 도시만 골라 바로 둘러볼 수 있어요.</p>'
+   +'<div class="explore-booking-cities" aria-label="투어 숙소 도시 고르기">'+bookingCities.map(city=>'<button type="button" class="explore-booking-city'+(city===exploreBookingCity?' active':'')+'" onclick="setExploreBookingCity(\''+esc(city)+'\')">'+esc(city)+'</button>').join('')+'</div>'
+   +'<div class="explore-booking-links">'
+   +'<a class="explore-booking-link" href="'+esc(myRealTripTourUrl(exploreBookingCity))+'" target="_blank" rel="noopener sponsored"><b>투어 더 알아보기</b><span>'+esc(exploreBookingCity)+' 투어 · 마이리얼트립</span></a>'
+   +'<a class="explore-booking-link hotel" href="'+esc(tripHotelUrl(exploreBookingCity))+'" target="_blank" rel="noopener sponsored"><b>숙소 더 알아보기</b><span>'+esc(exploreBookingCity)+' 숙소 · 트립닷컴</span></a>'
+   +'</div>'+affiliateNoteHtml()+'</section>';
+ }
  filters.innerHTML=cities.map(city=>'<button type="button" class="explore-filter'+(city===exploreCityFilter?' active':'')+'" onclick="setExploreCity(\''+esc(city)+'\')">'+esc(city)+'</button>').join('');
  const routes=EXPLORE_ROUTES.filter(route=>exploreCityFilter==='전체'||route.city===exploreCityFilter);
  grid.innerHTML=routes.map(route=>'<article class="explore-card"><span class="explore-city">'+esc(route.city)+' · '+esc(route.country)+'</span><h3>'+esc(route.title)+'</h3><p>'+esc(route.desc)+'</p>'
@@ -7697,7 +7722,8 @@ function renderExplore(){
   cityGrid.dataset.ready='1';
  }
 }
-function setExploreCity(city){exploreCityFilter=city;renderExplore();}
+function setExploreCity(city){exploreCityFilter=city;if(city!=='전체')exploreBookingCity=city;renderExplore();}
+function setExploreBookingCity(city){exploreBookingCity=city;renderExplore();}
 function isoDateAfter(days){
  const d=new Date();d.setDate(d.getDate()+days);
  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
