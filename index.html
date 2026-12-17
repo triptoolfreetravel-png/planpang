@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-105';
+window.__RP_BUILD='2026-12-15-106';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1323,7 +1323,21 @@ function openTicketChoiceModal(query,cityName){
  const sub=document.querySelector('#ticketChoiceSub');
  if(title)title.textContent='입장권 알아보기';
  if(sub)sub.textContent=(q?q+' 입장권을 ':'입장권을 ')+'어디에서 볼까요?';
+ const mrt=document.getElementById('ticketChoiceMrt');if(mrt)mrt.style.display='none';
+ const trip=document.getElementById('ticketChoiceTrip');if(trip)trip.style.display='';
  const links={ticketChoiceKlook:klookTicketUrl(q),ticketChoiceGyg:getYourGuideTicketUrl(q),ticketChoiceTrip:tripThingsUrl(cityName||q)};
+ Object.entries(links).forEach(([id,href])=>{const el=document.getElementById(id);if(el)el.href=href;});
+ document.querySelector('#ticketChoiceModal').classList.add('active');
+ rpHistPush('modal:ticketChoiceModal');
+}
+function openTourChoiceModal(){
+ const title=document.querySelector('#ticketChoiceTitle');
+ const sub=document.querySelector('#ticketChoiceSub');
+ if(title)title.textContent='투어 알아보기';
+ if(sub)sub.textContent='투어를 어디에서 볼까요?';
+ const mrt=document.getElementById('ticketChoiceMrt');if(mrt)mrt.style.display='';
+ const trip=document.getElementById('ticketChoiceTrip');if(trip)trip.style.display='none';
+ const links={ticketChoiceMrt:'https://www.myrealtrip.com/?mkt_id='+MYREALTRIP_MKT_ID,ticketChoiceKlook:'https://www.klook.com/ko/?aid=148682',ticketChoiceGyg:'https://www.getyourguide.com/?partner_id=Y4ORS9R&utm_medium=online_publisher'};
  Object.entries(links).forEach(([id,href])=>{const el=document.getElementById(id);if(el)el.href=href;});
  document.querySelector('#ticketChoiceModal').classList.add('active');
  rpHistPush('modal:ticketChoiceModal');
@@ -1333,6 +1347,8 @@ function closeTicketChoiceModal(){
  rpHistClose('modal:ticketChoiceModal');
 }
 document.addEventListener('click',e=>{
+ const tourBtn=e.target&&e.target.closest?e.target.closest('[data-tour-choice]'):null;
+ if(tourBtn){openTourChoiceModal();return;}
  const btn=e.target&&e.target.closest?e.target.closest('[data-ticket-choice]'):null;
  if(!btn)return;
  openTicketChoiceModal(btn.dataset.ticketQuery||'',btn.dataset.ticketCity||'');
@@ -7757,7 +7773,7 @@ function renderExplore(){
  if(booking){
   booking.innerHTML='<section class="explore-booking"><h2>투어 · 숙소 더 알아보기</h2><p>일정을 짜지 않아도 바로 둘러볼 수 있어요.</p>'
    +'<div class="explore-booking-links">'
-   +'<a class="explore-booking-link" href="'+esc('https://www.myrealtrip.com/search?mkt_id='+MYREALTRIP_MKT_ID)+'" target="_blank" rel="noopener sponsored"><b>투어 더 알아보기</b><span>마이리얼트립</span></a>'
+   +'<button type="button" class="explore-booking-link" data-tour-choice><b>투어 더 알아보기</b><span>마이리얼트립 · 클룩 · 겟유어가이드</span></button>'
    +'<a class="explore-booking-link hotel" href="'+esc('https://kr.trip.com/hotels/?curr=KRW&locale=ko-KR&'+TRIP_AFFILIATE_PARAMS)+'" target="_blank" rel="noopener sponsored"><b>숙소 더 알아보기</b><span>트립닷컴</span></a>'
    +'</div>'+affiliateNoteHtml()+'</section>';
  }
@@ -8042,6 +8058,7 @@ initAuthAndTrips();
 
 <div class="modal-backdrop" id="ticketChoiceModal" role="dialog" aria-modal="true" aria-labelledby="ticketChoiceTitle" onclick="if(event.target===this)closeTicketChoiceModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="ticketChoiceTitle">입장권 알아보기</h2><p id="ticketChoiceSub">어디에서 볼까요?</p></div><button class="icon" type="button" aria-label="닫기" onclick="closeTicketChoiceModal()">×</button></div>
 <div class="ticket-choice-list">
+<a id="ticketChoiceMrt" href="#" target="_blank" rel="noopener sponsored" onclick="closeTicketChoiceModal()" style="display:none">마이리얼트립에서 알아보기<span>MyRealTrip</span></a>
 <a id="ticketChoiceKlook" href="#" target="_blank" rel="noopener sponsored" onclick="closeTicketChoiceModal()">클룩에서 알아보기<span>Klook</span></a>
 <a id="ticketChoiceGyg" href="#" target="_blank" rel="noopener sponsored" onclick="closeTicketChoiceModal()">겟유어가이드에서 알아보기<span>GetYourGuide</span></a>
 <a id="ticketChoiceTrip" href="#" target="_blank" rel="noopener sponsored" onclick="closeTicketChoiceModal()">트립닷컴에서 알아보기<span>Trip.com</span></a>
