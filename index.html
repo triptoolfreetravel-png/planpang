@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-96';
+window.__RP_BUILD='2026-12-15-97';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1271,7 +1271,7 @@ function tripHotelUrl(cityName,checkIn,checkOut){
  return 'https://kr.trip.com/hotels/list?cityId='+cityId+'&city='+cityId+'&display='+enc+'&optionId='+cityId+'&optionType=City&optionName='+enc+dates+common;
 }
 function affiliateNoteHtml(){
- return '<span class="affiliate-note">트립닷컴 제휴 링크예요. 예약 시 트립툴이 수수료를 받을 수 있어요.</span>';
+ return '<span class="affiliate-note">제휴 링크예요. 예약 시 트립툴이 수수료를 받을 수 있어요.</span>';
 }
 function affiliateHotelButton(cityName,label,checkIn,checkOut,extraClass='',showNote=true){
  return '<a class="affiliate-hotel-link'+(extraClass?' '+extraClass:'')+'" href="'+esc(tripHotelUrl(cityName,checkIn,checkOut))+'" target="_blank" rel="noopener sponsored">'+esc(label)+'</a>'
@@ -1280,7 +1280,16 @@ function affiliateHotelButton(cityName,label,checkIn,checkOut,extraClass='',show
 function tripThingsUrl(){
  return 'https://kr.trip.com/things-to-do/?'+TRIP_AFFILIATE_PARAMS;
 }
-function affiliateTourButton(label,extraClass='',showNote=true){
+const MYREALTRIP_MKT_ID='MKTFQW';
+function myRealTripTourUrl(cityName){
+ const name=String(cityName||'').trim();
+ return 'https://www.myrealtrip.com/search?q='+encodeURIComponent(name?name+' 투어':'투어')+'&mkt_id='+MYREALTRIP_MKT_ID;
+}
+function affiliateTourButton(cityName,label,extraClass='',showNote=true){
+ return '<a class="affiliate-tour-link'+(extraClass?' '+extraClass:'')+'" href="'+esc(myRealTripTourUrl(cityName))+'" target="_blank" rel="noopener sponsored">'+esc(label)+'</a>'
+  +(showNote?affiliateNoteHtml():'');
+}
+function affiliateTicketButton(label,extraClass='',showNote=true){
  return '<a class="affiliate-tour-link'+(extraClass?' '+extraClass:'')+'" href="'+esc(tripThingsUrl())+'" target="_blank" rel="noopener sponsored">'+esc(label)+'</a>'
   +(showNote?affiliateNoteHtml():'');
 }
@@ -1419,7 +1428,7 @@ function renderPlannerCountryInfo(city){
 // ── 제휴 재배치: 예약이 아직 안 된 곳에만 ───────────────
 // 숙소는 빈 날짜에만, 투어·입장권은 예약 필요한 관광지 카드에만,
 // AI 완성 직후에는 아직 예약 안 된 것만 체크리스트로 모은다.
-// 제공처는 아고다·클룩·마이리얼트립 가입 전까지 기존 트립닷컴 제휴를 쓴다.
+// 투어는 마이리얼트립, 숙소·입장권은 트립닷컴 제휴를 쓴다.
 function emptyLodgingSegments(trip=activeTrip){
  if(!trip||!Array.isArray(trip.days)||trip.days.length<2)return [];
  const segments=[];
@@ -1449,7 +1458,8 @@ function placeBookingHtml(p){
  const kind=placeBookingKind(p);
  if(!kind)return '';
  if(kind==='official')return '<div class="place-booking">공식 홈페이지에서 예약하는 곳이에요</div>';
- return '<div class="place-booking"><a href="'+esc(tripThingsUrl())+'" target="_blank" rel="noopener sponsored">입장권·투어 보기 →</a> <span>제휴</span></div>';
+ const cityName=(activeTrip&&dayCity(activeTrip,current)&&dayCity(activeTrip,current).name)||'';
+ return '<div class="place-booking"><a href="'+esc(tripThingsUrl())+'" target="_blank" rel="noopener sponsored">입장권 보기 →</a> · <a href="'+esc(myRealTripTourUrl(cityName))+'" target="_blank" rel="noopener sponsored">투어 보기 →</a> <span>제휴</span></div>';
 }
 function bookingChecklistHtml(trip=activeTrip){
  const items=[];
@@ -1457,14 +1467,14 @@ function bookingChecklistHtml(trip=activeTrip){
   items.push('<li>'+esc(seg.cityName)+' 숙소 '+seg.nights+'박 아직 없어요 · <a href="'+esc(tripHotelUrl(seg.cityName,seg.checkIn,seg.checkOut))+'" target="_blank" rel="noopener sponsored">숙소 보기</a></li>');
  });
  const seen=new Set();
- (trip.days||[]).forEach(day=>{
+ (trip.days||[]).forEach((day,dayIndex)=>{
   (day.places||[]).forEach(p=>{
    const kind=placeBookingKind(p);
    if(!kind||seen.has(p.name))return;
    seen.add(p.name);
    items.push(kind==='official'
     ?'<li>'+esc(p.name)+' · 공식 홈페이지에서 예약해주세요</li>'
-    :'<li>'+esc(p.name)+' 입장권·투어 · <a href="'+esc(tripThingsUrl())+'" target="_blank" rel="noopener sponsored">보기</a></li>');
+    :'<li>'+esc(p.name)+' · <a href="'+esc(tripThingsUrl())+'" target="_blank" rel="noopener sponsored">입장권 보기</a> · <a href="'+esc(myRealTripTourUrl((dayCity(trip,dayIndex)||{}).name))+'" target="_blank" rel="noopener sponsored">투어 보기</a></li>');
   });
  });
  if(!items.length)return '';
@@ -7655,7 +7665,7 @@ function renderExplore(){
  const routes=EXPLORE_ROUTES.filter(route=>exploreCityFilter==='전체'||route.city===exploreCityFilter);
  grid.innerHTML=routes.map(route=>'<article class="explore-card"><span class="explore-city">'+esc(route.city)+' · '+esc(route.country)+'</span><h3>'+esc(route.title)+'</h3><p>'+esc(route.desc)+'</p>'
   +'<div class="explore-places">'+route.places.map((place,index)=>'<div class="explore-place"><div class="explore-place-main"><b>'+(index+1)+'. '+esc(place.name)+'</b><span>'+esc(place.meta)+(place.rating?' · ★ '+Number(place.rating).toFixed(1):'')+'</span></div><button type="button" onclick="openExploreSaveModal(\''+esc(route.id)+'\','+index+')">담기</button></div>').join('')+'</div>'
-  +'<div class="card-actions"><button type="button" class="primary-action" onclick="copyExploreRoute(\''+esc(route.id)+'\')">동선 전체 내 여행으로 복사</button><button type="button" onclick="startTripWithCity(\''+esc(route.city)+'\',\''+esc(route.country)+'\')">'+esc(route.city)+' 새 여행</button>'+affiliateHotelButton(route.city,route.city+' 숙소 가격 보기','','','',false)+affiliateTourButton(route.city+' 투어·입장권 보기')+'</div></article>').join('');
+  +'<div class="card-actions"><button type="button" class="primary-action" onclick="copyExploreRoute(\''+esc(route.id)+'\')">동선 전체 내 여행으로 복사</button><button type="button" onclick="startTripWithCity(\''+esc(route.city)+'\',\''+esc(route.country)+'\')">'+esc(route.city)+' 새 여행</button>'+affiliateHotelButton(route.city,route.city+' 숙소 가격 보기','','','',false)+affiliateTourButton(route.city,route.city+' 투어 보기','','',false)+affiliateTicketButton(route.city+' 입장권 보기')+'</div></article>').join('');
  const cityGrid=document.querySelector('#popularCityGrid');
  if(cityGrid&&!cityGrid.dataset.ready){
   const cities=[['오사카','일본','먹거리와 야경 중심'],['파리','유럽','대표 관광지와 카페'],['바르셀로나','유럽','가우디 건축 동선'],['방콕','동남아','시장과 사원, 맛집'],['다낭','동남아','해변과 근교 여행'],['로마','유럽','고대 유적과 광장'],['후쿠오카','일본','가볍게 떠나는 미식 여행'],['시드니','호주','항구와 해변 산책']];
