@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-101';
+window.__RP_BUILD='2026-12-15-102';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -438,6 +438,10 @@ window.addEventListener('load',function(){
   .place-memo{margin-top:8px;padding:9px 10px;border-radius:11px;background:#fffbeb;border:1px solid #fde68a;color:#713f12;font-size:12.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
   .place-memo b{display:block;margin-bottom:2px;font-size:11px;color:#92400e}
   .place-note-status{min-height:18px;margin-top:9px;color:#dc2626;font-size:12.5px;font-weight:800;line-height:1.45}
+  .place-note-booking{margin:14px 0 2px}
+  .place-note-booking[hidden]{display:none}
+  .place-note-booking-links{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .place-note-booking .affiliate-note{margin-top:7px}
 
   /* 1차: 하단 탭 / 추천·다른 이의 여행·마이 / 반응형 */
   .tab-page{height:100%;overflow:auto;padding:58px 18px 104px;background:linear-gradient(180deg,#f8fbff,#fff)}
@@ -1288,8 +1292,10 @@ function affiliateHotelButton(cityName,label,checkIn,checkOut,extraClass='',show
  return '<a class="affiliate-hotel-link'+(extraClass?' '+extraClass:'')+'" href="'+esc(tripHotelUrl(cityName,checkIn,checkOut))+'" target="_blank" rel="noopener sponsored">'+esc(label)+'</a>'
   +(showNote?affiliateNoteHtml():'');
 }
-function tripThingsUrl(){
- return 'https://kr.trip.com/things-to-do/?'+TRIP_AFFILIATE_PARAMS;
+function tripThingsUrl(cityName){
+ const name=String(cityName||'').trim();
+ if(!name)return 'https://kr.trip.com/things-to-do/?'+TRIP_AFFILIATE_PARAMS;
+ return 'https://kr.trip.com/things-to-do/list?keyword='+encodeURIComponent(name)+'&curr=KRW&locale=ko-KR&'+TRIP_AFFILIATE_PARAMS;
 }
 const MYREALTRIP_MKT_ID='MKTFQW';
 function myRealTripTourUrl(cityName){
@@ -1300,8 +1306,8 @@ function affiliateTourButton(cityName,label,extraClass='',showNote=true){
  return '<a class="affiliate-tour-link'+(extraClass?' '+extraClass:'')+'" href="'+esc(myRealTripTourUrl(cityName))+'" target="_blank" rel="noopener sponsored">'+esc(label)+'</a>'
   +(showNote?affiliateNoteHtml():'');
 }
-function affiliateTicketButton(label,extraClass='',showNote=true){
- return '<a class="affiliate-tour-link'+(extraClass?' '+extraClass:'')+'" href="'+esc(tripThingsUrl())+'" target="_blank" rel="noopener sponsored">'+esc(label)+'</a>'
+function affiliateTicketButton(label,extraClass='',showNote=true,cityName=''){
+ return '<a class="affiliate-tour-link'+(extraClass?' '+extraClass:'')+'" href="'+esc(tripThingsUrl(cityName))+'" target="_blank" rel="noopener sponsored">'+esc(label)+'</a>'
   +(showNote?affiliateNoteHtml():'');
 }
 // ── 나라 기본정보 (날씨·환율·시차) ─────────────────────
@@ -1488,7 +1494,7 @@ function placeBookingHtml(p){
  if(!kind)return '';
  if(kind==='official')return '<div class="place-booking">공식 홈페이지에서 예약하는 곳이에요</div>';
  const cityName=(activeTrip&&dayCity(activeTrip,current)&&dayCity(activeTrip,current).name)||'';
- return '<div class="place-booking"><span>예약</span><a href="'+esc(myRealTripTourUrl(cityName))+'" target="_blank" rel="noopener sponsored">투어 보기</a><a href="'+esc(tripThingsUrl())+'" target="_blank" rel="noopener sponsored">입장권 보기</a><span class="booking-tag">제휴</span></div>';
+ return '<div class="place-booking"><span>예약</span><a href="'+esc(myRealTripTourUrl(cityName))+'" target="_blank" rel="noopener sponsored">투어 보기</a><a href="'+esc(tripThingsUrl(cityName))+'" target="_blank" rel="noopener sponsored">입장권 보기</a><span class="booking-tag">제휴</span></div>';
 }
 function bookingChecklistHtml(trip=activeTrip){
  const items=[];
@@ -1503,7 +1509,7 @@ function bookingChecklistHtml(trip=activeTrip){
    seen.add(p.name);
    items.push(kind==='official'
     ?'<li>'+esc(p.name)+' · 공식 홈페이지에서 예약해주세요</li>'
-    :'<li>'+esc(p.name)+' · <a href="'+esc(tripThingsUrl())+'" target="_blank" rel="noopener sponsored">입장권 보기</a> · <a href="'+esc(myRealTripTourUrl((dayCity(trip,dayIndex)||{}).name))+'" target="_blank" rel="noopener sponsored">투어 보기</a></li>');
+    :'<li>'+esc(p.name)+' · <a href="'+esc(tripThingsUrl((dayCity(trip,dayIndex)||{}).name))+'" target="_blank" rel="noopener sponsored">입장권 보기</a> · <a href="'+esc(myRealTripTourUrl((dayCity(trip,dayIndex)||{}).name))+'" target="_blank" rel="noopener sponsored">투어 보기</a></li>');
   });
  });
  if(!items.length)return '';
@@ -3932,6 +3938,18 @@ function setPlaceNoteStatus(text){
  const el=document.querySelector('#placeNoteStatus');
  if(el)el.textContent=text||'';
 }
+function renderPlaceNoteBooking(show){
+ const el=document.querySelector('#placeNoteBooking');
+ if(!el)return;
+ el.hidden=!show;
+ if(!show){el.innerHTML='';return;}
+ const cityName=(activeTrip&&dayCity(activeTrip,current)&&dayCity(activeTrip,current).name)||'';
+ const cityPrefix=cityName?cityName+' ':'';
+ el.innerHTML='<div class="place-note-booking-links">'
+  +'<a class="explore-booking-link" href="'+esc(myRealTripTourUrl(cityName))+'" target="_blank" rel="noopener sponsored"><b>'+esc(cityPrefix)+'투어 예약하기</b><span>마이리얼트립</span></a>'
+  +'<a class="explore-booking-link hotel" href="'+esc(tripThingsUrl(cityName))+'" target="_blank" rel="noopener sponsored"><b>'+esc(cityPrefix)+'입장권 예약하기</b><span>트립닷컴</span></a>'
+  +'</div>'+affiliateNoteHtml();
+}
 function openAddCustomPlaceModal(){
  if(isSampleReadOnly())return;
  addingCustomPlace=true;
@@ -3942,6 +3960,7 @@ function openAddCustomPlaceModal(){
  document.querySelector('#placeNoteName').value='';
  document.querySelector('#placeNoteMemo').value='';
  document.querySelector('#placeNoteSaveBtn').textContent='일정에 추가하기';
+ renderPlaceNoteBooking(true);
  setPlaceNoteStatus('');
  document.querySelector('#placeNoteModal').classList.add('active');
  rpHistPush('modal:placeNoteModal');
@@ -3963,6 +3982,7 @@ function openPlaceMemoModal(i){
  document.querySelector('#placeNoteName').value=custom?place.name:'';
  document.querySelector('#placeNoteMemo').value=place.memo||'';
  document.querySelector('#placeNoteSaveBtn').textContent='저장하기';
+ renderPlaceNoteBooking(false);
  setPlaceNoteStatus('');
  document.querySelector('#placeNoteModal').classList.add('active');
  rpHistPush('modal:placeNoteModal');
@@ -7706,7 +7726,7 @@ function renderExplore(){
  const routes=EXPLORE_ROUTES.filter(route=>exploreCityFilter==='전체'||route.city===exploreCityFilter);
  grid.innerHTML=routes.map(route=>'<article class="explore-card"><span class="explore-city">'+esc(route.city)+' · '+esc(route.country)+'</span><h3>'+esc(route.title)+'</h3><p>'+esc(route.desc)+'</p>'
   +'<div class="explore-places">'+route.places.map((place,index)=>'<div class="explore-place"><div class="explore-place-main"><b>'+(index+1)+'. '+esc(place.name)+'</b><span>'+esc(place.meta)+(place.rating?' · ★ '+Number(place.rating).toFixed(1):'')+'</span></div><button type="button" onclick="openExploreSaveModal(\''+esc(route.id)+'\','+index+')">담기</button></div>').join('')+'</div>'
-  +'<div class="card-actions"><button type="button" class="primary-action" onclick="copyExploreRoute(\''+esc(route.id)+'\')">동선 전체 내 여행으로 복사</button><button type="button" onclick="startTripWithCity(\''+esc(route.city)+'\',\''+esc(route.country)+'\')">'+esc(route.city)+' 새 여행</button>'+affiliateHotelButton(route.city,route.city+' 숙소 가격 보기','','','',false)+affiliateTourButton(route.city,route.city+' 투어 보기','','',false)+affiliateTicketButton(route.city+' 입장권 보기')+'</div></article>').join('');
+  +'<div class="card-actions"><button type="button" class="primary-action" onclick="copyExploreRoute(\''+esc(route.id)+'\')">동선 전체 내 여행으로 복사</button><button type="button" onclick="startTripWithCity(\''+esc(route.city)+'\',\''+esc(route.country)+'\')">'+esc(route.city)+' 새 여행</button>'+affiliateHotelButton(route.city,route.city+' 숙소 가격 보기','','','',false)+affiliateTourButton(route.city,route.city+' 투어 보기','','',false)+affiliateTicketButton(route.city+' 입장권 보기','',true,route.city)+'</div></article>').join('');
  const cityGrid=document.querySelector('#popularCityGrid');
  if(cityGrid&&!cityGrid.dataset.ready){
   const cities=[['오사카','일본','먹거리와 야경 중심'],['파리','유럽','대표 관광지와 카페'],['바르셀로나','유럽','가우디 건축 동선'],['방콕','동남아','시장과 사원, 맛집'],['다낭','동남아','해변과 근교 여행'],['로마','유럽','고대 유적과 광장'],['후쿠오카','일본','가볍게 떠나는 미식 여행'],['시드니','호주','항구와 해변 산책']];
@@ -7911,8 +7931,9 @@ initAuthAndTrips();
 </div></div>
 
 <div class="modal-backdrop" id="placeNoteModal" role="dialog" aria-modal="true" aria-labelledby="placeNoteTitle" onclick="if(event.target===this)closePlaceNoteModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="placeNoteTitle">자유 일정 추가</h2><p id="placeNoteHint">투어·공연·예약 일정처럼 장소 검색 없이 제목만으로 넣을 수 있어요.</p></div><button class="icon" type="button" aria-label="닫기" onclick="closePlaceNoteModal()">×</button></div>
+<div class="place-note-booking" id="placeNoteBooking" hidden></div>
 <form onsubmit="savePlaceNoteModal(event)">
-<div class="form-field" id="placeNoteNameWrap"><label for="placeNoteName">일정 제목</label><input id="placeNoteName" maxlength="80" placeholder="예: 근교 투어, 공항 픽업, 공연 관람" autocomplete="off"></div>
+<div class="form-field" id="placeNoteNameWrap" style="margin-top:14px"><label for="placeNoteName">일정 제목</label><input id="placeNoteName" maxlength="80" placeholder="예: 근교 투어, 공항 픽업, 공연 관람" autocomplete="off"></div>
 <div class="form-field" style="margin-top:12px"><label for="placeNoteMemo">메모 (선택)</label><textarea id="placeNoteMemo" maxlength="500" placeholder="예: 오전 8시 호텔 앞 집합, 예약번호와 준비물"></textarea></div>
 <div class="place-note-status" id="placeNoteStatus" aria-live="polite"></div>
 <button class="primary create-submit" id="placeNoteSaveBtn" style="margin-top:8px" type="submit">일정에 추가하기</button>
