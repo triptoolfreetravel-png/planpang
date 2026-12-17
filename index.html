@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-102';
+window.__RP_BUILD='2026-12-15-103';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -4798,7 +4798,7 @@ function render(options={}){
   const main=custom
    ?`<div class="place-main">${mainInner}</div>`
    :`<a class="place-main" href="${esc(googlePlaceUrl(p))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기">${mainInner}</a>`;
-  const actions=isSampleReadOnly()?'':`<div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button></div><div class="place-menu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},-1)">위로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},1)">아래로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();openPlaceMemoModal(${i})">${custom?'제목·메모 수정':(memo?'메모 수정':'메모 추가')}</button>${timeDisplayOn()?`<button type="button" role="menuitem" onclick="closePlaceMenus();openStayModal(${i})">체류시간 수정</button>`:''}<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();removePlace(${i})">삭제</button></div>`;
+  const actions=isSampleReadOnly()?'':`<div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button></div><div class="place-menu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},-1)">위로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},1)">아래로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();openPlaceMemoModal(${i})">${custom?'제목·메모 수정':(memo?'메모 수정':'메모 추가')}</button>${canViewBudget(activeTrip)?`<button type="button" role="menuitem" onclick="closePlaceMenus();openPlaceExpense(${i})">지출 추가</button>`:''}${timeDisplayOn()?`<button type="button" role="menuitem" onclick="closePlaceMenus();openStayModal(${i})">체류시간 수정</button>`:''}<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();removePlace(${i})">삭제</button></div>`;
   return `<article class="place${custom?' custom-place':''}"><div class="num">${i+1}</div>${main}${actions}${placeBookingHtml(p)}</article>`;
  };
  const placesHtml=d.places.length?d.places.map((p,i)=>`<div class="place-drag-wrap" data-drag-item>${placeCardHtml(p,i)}${i<d.places.length-1?travelLineHtml(d,p,d.places[i+1],i):''}</div>`).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색하거나, 자유 일정으로 투어·예약 일정을 추가해보세요.<br>장소를 추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
@@ -7585,7 +7585,14 @@ async function saveBudgetSettings(){
   status.textContent=e.message||'예산을 저장하지 못했어요.';status.classList.add('error');
  }finally{btn.disabled=false;}
 }
-function openBudgetExpenseModal(expenseId){
+function openPlaceExpense(i){
+ const d=daysData[current];const p=d&&d.places[i];if(!p)return;
+ const tag=String(p.tag||p.cls||'');
+ const category=/맛집|식당|음식/.test(tag)?'식사':/카페/.test(tag)?'식사':/쇼핑/.test(tag)?'쇼핑':/숙소/.test(tag)?'숙소':'관광';
+ openBudgetExpenseModal(null,{date:d.dateISO||'',title:p.name||'',category});
+ setTimeout(()=>document.querySelector('#expenseAmount')?.focus(),50);
+}
+function openBudgetExpenseModal(expenseId,defaults){
  if(!canViewBudget(activeTrip))return;
  const data=budgetDataFor(activeTrip);
  const expense=expenseId?data.expenses.find(item=>item.id===expenseId):null;
@@ -7594,9 +7601,9 @@ function openBudgetExpenseModal(expenseId){
  editingExpenseId=expense?expense.id:null;
  document.querySelector('#budgetExpenseTitle').textContent=expense?'지출 수정':'지출 추가';
  const today=new Date();
- document.querySelector('#expenseDate').value=expense?expense.date:(today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0'));
- document.querySelector('#expenseName').value=expense?expense.title:'';
- document.querySelector('#expenseCategory').value=expense?expense.category:'식사';
+ document.querySelector('#expenseDate').value=expense?expense.date:((defaults&&defaults.date)||(today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0')));
+ document.querySelector('#expenseName').value=expense?expense.title:((defaults&&defaults.title)||'');
+ document.querySelector('#expenseCategory').value=expense?expense.category:((defaults&&defaults.category)||'식사');
  document.querySelector('#expenseAmount').value=expense?expense.amount:'';
  document.querySelector('#expenseAmountLabel').textContent='금액 ('+(data.budget.currency||'KRW')+')';
  document.querySelector('#expenseMemo').value=expense?(expense.memo||''):'';
