@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-128';
+window.__RP_BUILD='2026-12-15-129';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1264,7 +1264,7 @@ const sampleTrips=[
 
 // 다른 이의 여행 예시 일정 (탐색 1일 동선과 별개)
 function exP(name,meta,tag,lat,lng,rating,stayMinutes){return {name,meta,tag,cls:tag==='관광지'||tag==='전망'?'view':(tag==='맛집'||tag==='카페'?'food':''),lat,lng,address:'',rating,stayMinutes};}
-function exDay(label,date,dateISO,places,cityIndex=0){return {label,date,dateISO,cityIndex,transfer:{},places};}
+function exDay(label,date,dateISO,places,cityIndex=0,transfer={}){return {label,date,dateISO,cityIndex,transfer,places};}
 const COMMUNITY_EXAMPLE_TRIPS=[
  {id:'sample-bangkok-4d',city:'방콕',cities:[{name:'방콕',country:'태국'}],region:'태국',country:'태국',group:'친구들과',start:'2027-04-08',end:'2027-04-11',badge:'4일 동선',photoClass:'generic',sample:true,communityExample:true,title:'방콕 4일 예시',desc:'시암에서 왕궁·강변, 주말 시장, 차이나타운까지 아침부터 야경까지 알차게 이어지는 대표 코스예요.',metaOverride:['장소 28곳','보기 전용','복사해서 내 여행으로'],days:[
   exDay('1일차','4월 8일','2027-04-08',[
@@ -1340,7 +1340,7 @@ const COMMUNITY_EXAMPLE_TRIPS=[
    exP('프티 트리아농','14:45 · 마리 앙투아네트 별궁과 촌락 · 약 1시간 30분','관광지',48.8155,2.112,4.7,90),
    exP('생제르맹 데프레','17:30 · 파리로 돌아와 카페 거리 산책 · 약 45분','산책',48.854,2.3335,4.6,45),
    exP('카페 드 플로르','18:30 · 생제르맹 대표 카페에서 휴식 · 약 1시간','카페',48.8542,2.3326,4.4,60),
-   exP('센강변 산책','20:00 · 해 질 무렵 강변 따라 야경 산책 · 약 1시간','야경',48.8566,2.3358,4.8,60)],0),
+   exP('센강변 산책','20:00 · 해 질 무렵 강변 따라 야경 산책 · 약 1시간','야경',48.8566,2.3358,4.8,60)],0,{title:'파리 → 베르사유 이동',mode:'기차',code:'RER C',depTime:'08:05',arrTime:'08:50',from:'파리 시내 RER C역',to:'베르사유 샤토 리브고슈역',note:'돌아올 때도 같은 노선'}),
   exDay('6일차','5월 18일','2027-05-18',[
    exP('오르세 미술관','09:30 · 인상파의 중심 · 화요일 운영 · 예약 권장 · 약 2시간','관광지',48.86,2.3266,4.8,120),
    exP('생제르맹 데프레 교회','12:00 · 파리에서 가장 오래된 교회 · 약 30분','관광지',48.854,2.334,4.6,30),
@@ -1381,7 +1381,7 @@ const COMMUNITY_EXAMPLE_TRIPS=[
    exP('세도페이타 예술 거리','13:00 · 갤러리와 카페 골목 점심·산책 · 약 1시간 30분','카페',41.1558,-8.621,4.6,90),
    exP('마토지뉴스 해변','15:30 · 넓은 백사장에서 오후 산책 · 약 1시간','산책',41.178,-8.691,4.7,60),
    exP('마토지뉴스 해산물 거리','17:00 · 숯불 생선 저녁 · 약 1시간 30분','맛집',41.184,-8.689,4.6,90),
-   exP('히베이라 야경','19:30 · 마지막 밤 강변 야경 산책 · 약 1시간','야경',41.1406,-8.6131,4.7,60)],0),
+   exP('히베이라 야경','19:30 · 마지막 밤 강변 야경 산책 · 약 1시간','야경',41.1406,-8.6131,4.7,60)],0,{title:'포르투 → 마토지뉴스 이동',mode:'메트로',code:'A선',depTime:'14:55',arrTime:'15:25',from:'카사 다 무지카역',to:'마토지뉴스 술역'}),
  ]},
  {id:'sample-rome-florence-6d',city:'로마',cities:[{name:'로마',country:'이탈리아'},{name:'피렌체',country:'이탈리아'}],region:'이탈리아',country:'이탈리아',group:'친구들과',start:'2027-09-09',end:'2027-09-14',badge:'6일 동선',photoClass:'generic',sample:true,communityExample:true,title:'로마 + 피렌체 6일 예시',desc:'로마 고대 유적과 바티칸을 보고 기차로 피렌체로 넘어가 두오모와 우피치를 보는 코스예요.',metaOverride:['장소 42곳','보기 전용','복사해서 내 여행으로'],days:[
   exDay('1일차','9월 9일','2027-09-09',[
@@ -1423,7 +1423,7 @@ const COMMUNITY_EXAMPLE_TRIPS=[
    exP('시뇨리아 광장','14:45 · 베키오 궁전과 야외 조각 · 약 45분','관광지',43.7696,11.2558,4.8,45),
    exP('베키오 다리','15:45 · 아르노 강 위 보석상 다리 · 약 30분','관광지',43.768,11.2531,4.7,30),
    exP('산토 스피리토 광장','16:45 · 올트라르노 카페 거리 휴식 · 약 1시간','카페',43.7668,11.2478,4.6,60),
-   exP('미켈란젤로 광장','18:30 · 피렌체 전경 노을과 야경 · 약 1시간 15분','야경',43.7629,11.265,4.8,75)],1),
+   exP('미켈란젤로 광장','18:30 · 피렌체 전경 노을과 야경 · 약 1시간 15분','야경',43.7629,11.265,4.8,75)],1,{mode:'기차',depTime:'08:35',arrTime:'10:07',from:'로마 테르미니역',to:'피렌체 산타 마리아 노벨라역',note:'고속열차 · 사전 예약 권장'}),
   exDay('6일차','9월 14일','2027-09-14',[
    exP('우피치 미술관','08:30 · 오늘의 중심 · 화요일 운영 · 시간 지정 예약 필수 · 약 2시간 30분','관광지',43.7678,11.2553,4.7,150),
    exP('트라토리아 자자','11:45 · 산로렌초 시장 근처 토스카나 점심 · 약 1시간','맛집',43.7745,11.2535,4.5,60),
@@ -1449,7 +1449,7 @@ const COMMUNITY_EXAMPLE_TRIPS=[
    exP('바나힐 점심 뷔페','12:30 · 마을 안에서 점심 · 약 1시간','맛집',15.997,107.99,4.3,60),
    exP('판타지 파크','13:45 · 실내 놀이시설과 전망 · 약 1시간 30분','관광지',15.998,107.987,4.5,90),
    exP('린응사 바나힐','15:45 · 산 위 사원과 불상 · 약 45분','관광지',15.994,107.985,4.6,45),
-   exP('한강 야경 산책','18:30 · 시내로 돌아와 용다리 야경 · 약 1시간','야경',16.0611,108.2272,4.6,60)],0),
+   exP('한강 야경 산책','18:30 · 시내로 돌아와 용다리 야경 · 약 1시간','야경',16.0611,108.2272,4.6,60)],0,{title:'다낭 시내 → 바나힐 이동',mode:'버스',depTime:'07:40',arrTime:'08:25',from:'다낭 시내',to:'바나힐 케이블카역',note:'셔틀·전용차량 사전 예약'}),
   exDay('3일차','3월 6일','2027-03-06',[
    exP('오행산','08:30 · 오전 첫 코스로 동굴과 전망 · 약 1시간 45분','관광지',16.0033,108.2644,4.5,105),
    exP('논누억 해변','10:45 · 오행산 아래 해변 카페 휴식 · 약 45분','카페',16.005,108.271,4.5,45),
@@ -1457,7 +1457,7 @@ const COMMUNITY_EXAMPLE_TRIPS=[
    exP('코코넛 바구니배','14:15 · 코코넛 숲 수로 체험 · 약 1시간','관광지',15.893,108.355,4.6,60),
    exP('호이안 올드타운','15:45 · 노란 골목과 등불 거리 산책 · 약 1시간 30분','관광지',15.8801,108.338,4.7,90),
    exP('일본교','17:30 · 호이안 상징 다리 · 약 30분','관광지',15.8776,108.3264,4.6,30),
-   exP('투본강 등불 보트','18:30 · 강 위 등불 야경으로 마무리 · 약 1시간','야경',15.876,108.332,4.7,60)],0),
+   exP('투본강 등불 보트','18:30 · 강 위 등불 야경으로 마무리 · 약 1시간','야경',15.876,108.332,4.7,60)],0,{title:'다낭 → 호이안 이동',mode:'버스',depTime:'11:30',arrTime:'12:10',from:'논누억 해변',to:'안방 해변',note:'버스·전용차량'}),
  ]},
  {id:'sample-hongkong-4d',city:'홍콩',cities:[{name:'홍콩',country:'홍콩'}],region:'홍콩',country:'홍콩',group:'친구들과',start:'2027-11-04',end:'2027-11-07',badge:'4일 동선',photoClass:'generic',sample:true,communityExample:true,title:'홍콩 4일 예시',desc:'피크와 소호, 침사추이 야경, 란타우 빅부다, 구룡 사원까지 홍콩 대표 코스를 모았어요.',metaOverride:['장소 28곳','보기 전용','복사해서 내 여행으로'],days:[
   exDay('1일차','11월 4일','2027-11-04',[
@@ -1483,7 +1483,7 @@ const COMMUNITY_EXAMPLE_TRIPS=[
    exP('포린사 채식 점심','12:15 · 사원 식당에서 점심 · 약 45분','맛집',22.256,113.907,4.3,45),
    exP('옹핑 빌리지','13:15 · 케이블카 마을 카페 휴식 · 약 45분','카페',22.255,113.902,4.3,45),
    exP('타이오 어촌','14:45 · 수상 가옥과 어촌 골목 · 약 1시간 30분','산책',22.254,113.863,4.5,90),
-   exP('침사추이 하버 야경','19:00 · 시내로 돌아와 심포니 오브 라이츠 · 약 1시간','야경',22.2939,114.1694,4.7,60)],0),
+   exP('침사추이 하버 야경','19:00 · 시내로 돌아와 심포니 오브 라이츠 · 약 1시간','야경',22.2939,114.1694,4.7,60)],0,{title:'옹핑 → 타이오 이동',mode:'버스',code:'21번',depTime:'14:10',arrTime:'14:35',from:'옹핑 빌리지',to:'타이오 어촌',note:'배차 간격 확인'}),
   exDay('4일차','11월 7일','2027-11-07',[
    exP('황대선사','09:30 · 홍콩 대표 사원에서 시작 · 약 1시간','관광지',22.3418,114.1936,4.6,60),
    exP('남련원','11:00 · 당나라 양식 정원 산책 · 약 45분','산책',22.3397,114.2058,4.7,45),
@@ -1514,7 +1514,7 @@ const COMMUNITY_EXAMPLE_TRIPS=[
    exP('유니버설 스튜디오 재팬','08:30 · 오늘은 하루 통째로 이곳이 중심 · 입장권·익스프레스 패스 사전 구매 · 개장 시간 날짜별 확인','관광지',34.6654,135.4323,4.5,540),
    exP('슈퍼 닌텐도 월드','10:00 · 입장 정리권 시간에 맞춰 방문 · 약 2시간','관광지',34.6675,135.4285,4.7,120),
    exP('위저딩 월드 오브 해리 포터','13:30 · 호그와트 성과 버터맥주 · 약 2시간','관광지',34.6685,135.43,4.7,120),
-   exP('유니버설 시티워크 오사카','19:30 · 파크를 나와 저녁과 기념품 · 약 1시간 30분','맛집',34.667,135.44,4.2,90)],0),
+   exP('유니버설 시티워크 오사카','19:30 · 파크를 나와 저녁과 기념품 · 약 1시간 30분','맛집',34.667,135.44,4.2,90)],0,{title:'오사카 시내 → 유니버설 스튜디오 이동',mode:'기차',code:'JR 유메사키선',depTime:'07:50',arrTime:'08:20',from:'난바역',to:'유니버설시티역',note:'니시쿠조역 환승'}),
   exDay('4일차','4월 18일','2027-04-18',[
    exP('구로몬시장','09:00 · 아침 먹거리로 시작 · 가게별 영업시간 확인 · 약 1시간 15분','맛집',34.6654,135.5063,4.1,75),
    exP('덴덴타운','10:45 · 전자·애니메이션 거리 구경 · 약 1시간','쇼핑',34.659,135.506,4.3,60),
@@ -4277,14 +4277,17 @@ function renderDayChips(){
 function renderDays(){renderCityBar();renderDayChips();}
 function transferSummary(t){
  if(!t||!Object.keys(t).length)return '';
- return [t.mode,t.code,t.depTime&&t.arrTime?t.depTime+' → '+t.arrTime:(t.depTime||t.arrTime),t.from&&t.to?t.from+' → '+t.to:(t.from||t.to)].filter(Boolean).join(' · ');
+ return [t.mode,t.code,t.depTime&&t.arrTime?t.depTime+' → '+t.arrTime:(t.depTime||t.arrTime),t.from&&t.to?t.from+' → '+t.to:(t.from||t.to),t.note].filter(Boolean).join(' · ');
 }
 function transferCardHtml(){
- if(current<=0)return '';
- const prev=dayCity(activeTrip,current-1),city=dayCity(activeTrip,current);
- if(prev.name===city.name)return '';
- const summary=transferSummary(daysData[current].transfer);
- return `<button class="transfer-card" type="button" onclick="openTransferModal()"><b>${esc(prev.name)} → ${esc(city.name)} 이동</b><span>${esc(summary||'기차·버스 등 이동 방법을 직접 입력해보세요')}</span><small>${summary?'눌러서 수정하기':'눌러서 입력하기 · 비워둬도 돼요'}</small></button>`;
+ const transfer=daysData[current]&&daysData[current].transfer;
+ const summary=transferSummary(transfer);
+ const prev=current>0?dayCity(activeTrip,current-1):null,city=dayCity(activeTrip,current);
+ const cityChanged=!!(prev&&prev.name!==city.name);
+ if(!cityChanged&&!summary)return '';
+ const title=(transfer&&transfer.title)||(prev?prev.name+' → '+city.name+' 이동':city.name+' 이동');
+ const hint=summary?(isSampleReadOnly()?'예시 이동 일정이에요':'눌러서 수정하기'):'눌러서 입력하기 · 비워둬도 돼요';
+ return `<button class="transfer-card" type="button" onclick="openTransferModal()"><b>${esc(title)}</b><span>${esc(summary||'기차·버스 등 이동 방법을 직접 입력해보세요')}</span><small>${hint}</small></button>`;
 }
 
 // ── 도시 내 이동 시간 (도보·택시/대중교통) ─────────────────
@@ -6158,9 +6161,9 @@ function addPlannerCity(entry){
 }
 function openTransferModal(){
  if(isSampleReadOnly())return;
- const prev=dayCity(activeTrip,current-1),city=dayCity(activeTrip,current);
+ const prev=current>0?dayCity(activeTrip,current-1):null,city=dayCity(activeTrip,current);
  const t=daysData[current].transfer||{};
- document.querySelector('#transferTitle').textContent=prev.name+' → '+city.name+' 이동';
+ document.querySelector('#transferTitle').textContent=t.title||(prev?prev.name+' → '+city.name+' 이동':city.name+' 이동');
  document.querySelector('#transferMode').value=t.mode||'기차';
  document.querySelector('#transferCode').value=t.code||'';
  document.querySelector('#transferDepTime').value=t.depTime||'';
@@ -6172,6 +6175,7 @@ function openTransferModal(){
 function closeTransferModal(){document.querySelector('#transferModal').classList.remove('active');rpHistClose('modal:transferModal')}
 function saveTransfer(){
  daysData[current].transfer={
+  ...(daysData[current].transfer||{}),
   mode:document.querySelector('#transferMode').value,
   code:document.querySelector('#transferCode').value.trim(),
   depTime:document.querySelector('#transferDepTime').value,
@@ -9029,7 +9033,7 @@ initAuthAndTrips();
 
 <div class="modal-backdrop" id="transferModal" onclick="if(event.target===this)closeTransferModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="transferTitle">도시 이동</h2><p>아는 만큼만 적어두면 돼요. 전부 선택 입력이에요.</p></div><button class="icon" onclick="closeTransferModal()">×</button></div>
 <div class="form-grid">
- <div class="form-field"><label>이동 수단</label><select id="transferMode"><option>기차</option><option>버스</option><option>비행기</option><option>렌트카</option><option>페리</option><option>기타</option></select></div>
+ <div class="form-field"><label>이동 수단</label><select id="transferMode"><option>기차</option><option>버스</option><option>메트로</option><option>트램</option><option>비행기</option><option>렌트카</option><option>페리</option><option>기타</option></select></div>
  <div class="form-field"><label>편명 (선택)</label><input id="transferCode" placeholder="예: TGV 6210"></div>
  <div class="form-field"><label>출발 시간</label><input id="transferDepTime" type="time"></div>
  <div class="form-field"><label>도착 시간</label><input id="transferArrTime" type="time"></div>
