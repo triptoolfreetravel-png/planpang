@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-121';
+window.__RP_BUILD='2026-12-15-122';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1500,7 +1500,7 @@ function updatePlannerHeader(){
  const titleEl=document.querySelector('.trip-title');
  const editable=!isSampleReadOnly();
  if(titleEl){titleEl.textContent=tripDisplayTitle(t);titleEl.disabled=!editable;titleEl.classList.toggle('editable',editable);titleEl.title=editable?'여행 제목 수정':'여행 제목';}
- document.querySelector('.trip-sub').textContent=[tripCityNames(t).join(' → '),t.group,fmtRange(t)].filter(Boolean).join(' · ');
+ document.querySelector('.trip-sub').textContent=[tripCityNames(t).join(' · '),t.group,fmtRange(t)].filter(Boolean).join(' · ');
  const heroTitle=document.querySelector('#screen-planner .hero-title-btn');
  if(heroTitle){heroTitle.textContent=(typeof t.title==='string'&&t.title.trim())?t.title.trim():(city.name+' '+t.days.length+'일 동선');heroTitle.disabled=!editable;heroTitle.classList.toggle('editable',editable);heroTitle.title=editable?'여행 제목 수정':'여행 제목';}
  const titleMenuBtn=document.querySelector('#tripTitleMenuBtn');
