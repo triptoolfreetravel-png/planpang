@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-118';
+window.__RP_BUILD='2026-12-15-119';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -951,7 +951,8 @@ window.addEventListener('load',function(){
   .app-toast .toast-close{background:transparent;color:#fff;padding:6px;font-size:16px}
   .bottom-nav svg{width:21px;height:21px;display:block;margin:0 auto 2px}
   /* 메뉴는 스크롤 영역에 잘리지 않게 화면 기준으로 띄운다 */
-  .planner-menu,.place-menu{position:fixed;z-index:2600;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
+  .planner-menu,.place-menu{position:fixed;z-index:9990;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;visibility:visible;opacity:1;pointer-events:auto}
+  .planner-menu:not([hidden]),.place-menu:not([hidden]){display:block}
   /* 저장됨 표시가 로그인 카드에 겹치지 않게 */
   .save-status{margin:2px 0 8px}
   .save-status:empty{display:none}
@@ -5838,35 +5839,70 @@ function reorderPlace(from,to){
 }
 function movePlace(i,dir){reorderPlace(i,i+dir)}
 function removePlace(i){if(isSampleReadOnly())return;daysData[current].places.splice(i,1);render();renderTripList()}
+let floatingMenuState=null;
+function restoreFloatingMenu(menu){
+ if(!menu)return;
+ menu.hidden=true;
+ if(menu._ownerBtn)menu._ownerBtn.setAttribute('aria-expanded','false');
+ const home=menu._homeParent;
+ if(home&&home.isConnected){
+  if(menu._homeNext&&menu._homeNext.parentNode===home)home.insertBefore(menu,menu._homeNext);
+  else home.appendChild(menu);
+ }else if(menu.parentNode===document.body){
+  menu.remove();
+ }
+ if(floatingMenuState&&floatingMenuState.menu===menu)floatingMenuState=null;
+}
 function closePlaceMenus(){
- document.querySelectorAll('.place-menu').forEach(m=>m.hidden=true);
+ document.querySelectorAll('.place-menu').forEach(m=>restoreFloatingMenu(m));
  rpHistClose('menu:place');
 }
 function closePlannerMenu(){
- const menu=document.querySelector('#plannerMenu');if(menu)menu.hidden=true;
+ const menu=document.querySelector('#plannerMenu');if(menu)restoreFloatingMenu(menu);
  rpHistClose('menu:planner');
 }
 function positionFloatingMenu(menu,btn){
  if(!menu||!btn)return;
+ // 스크롤 영역·카드 안에 있으면 fixed여도 조상 스타일에 잘릴 수 있어 body로 옮긴다.
+ if(menu.parentNode!==document.body){
+  menu._homeParent=menu.parentNode;
+  menu._homeNext=menu.nextSibling;
+  document.body.appendChild(menu);
+ }
+ btn._menu=menu;
+ menu._ownerBtn=btn;
+ floatingMenuState={menu,btn,openedAt:Date.now()};
  menu.hidden=false;
+ menu.style.visibility='hidden';
+ const vv=window.visualViewport;
+ const vw=vv?vv.width:window.innerWidth;
+ const vh=vv?vv.height:window.innerHeight;
+ const vx=vv?vv.offsetLeft:0;
+ const vy=vv?vv.offsetTop:0;
  const rect=btn.getBoundingClientRect();
- const width=menu.offsetWidth||190;
- const height=menu.offsetHeight||240;
- const left=Math.max(10,Math.min(rect.right-width,window.innerWidth-width-10));
+ const width=Math.min(menu.offsetWidth||190,vw-20);
+ const height=Math.min(menu.offsetHeight||240,vh-20);
+ menu.style.width=width+'px';
+ const left=Math.max(vx+10,Math.min(rect.right-width,vx+vw-width-10));
  let top=rect.bottom+6;
- if(top+height>window.innerHeight-10)top=Math.max(10,rect.top-height-6);
+ if(top+height>vy+vh-10)top=rect.top-height-6;
+ top=Math.max(vy+10,Math.min(top,vy+vh-height-10));
  menu.style.left=left+'px';
  menu.style.top=top+'px';
  menu.style.right='auto';
- menu.style.maxHeight=Math.max(160,window.innerHeight-top-10)+'px';
+ menu.style.bottom='auto';
+ menu.style.maxHeight=Math.max(160,vh-20)+'px';
+ menu.style.visibility='visible';
+ btn.setAttribute('aria-expanded','true');
 }
 function togglePlaceMenu(event){
  event.stopPropagation();
  const btn=event.currentTarget;
  const article=btn.closest('.place');
- const menu=article?article.querySelector('.place-menu'):null;
+ const menu=btn._menu||(article?article.querySelector('.place-menu'):null);
  const wasOpen=!!(menu&&!menu.hidden);
  closePlannerMenu();closeAllAutocomplete();closePlaceMenus();
+ btn.setAttribute('aria-expanded','false');
  if(menu&&!wasOpen){positionFloatingMenu(menu,btn);rpHistPush('menu:place');}
 }
 function togglePlannerMenu(event){
@@ -5875,36 +5911,35 @@ function togglePlannerMenu(event){
  const menu=document.querySelector('#plannerMenu');
  const wasOpen=!!(menu&&!menu.hidden);
  closePlaceMenus();closeAllAutocomplete();closePlannerMenu();
+ btn.setAttribute('aria-expanded','false');
  if(menu&&!wasOpen){positionFloatingMenu(menu,btn);rpHistPush('menu:planner');}
 }
-window.addEventListener('resize',()=>{closePlannerMenu();closePlaceMenus();});
-document.addEventListener('scroll',e=>{
- if(e.target&&e.target.closest&&e.target.closest('.planner-menu,.place-menu'))return;
- closePlannerMenu();closePlaceMenus();
-},true);
-// 바깥 클릭 닫기 (디폴트 규칙): 가장 위에 열린 레이어 하나만, 그 바깥을 눌렀을 때 닫는다.
-// 여는 클릭 자체는 rpHistOpenedAt 가드로 제외하고, 지도 클릭은 지도 리스너가 처리한다.
-document.addEventListener('click',e=>{
- const layer=rpHistStack[rpHistStack.length-1];
- if(!layer||layer==='planner')return;
- if(Date.now()-(rpHistOpenedAt[layer]||0)<100)return;
- const t=e.target;
- if(!t||!t.closest)return;
- if(layer.startsWith('modal:')){
-  if(t.id===layer.slice(6))rpCloseLayer(layer); // 배경(바깥) 클릭만 닫는다
-  return;
- }
- let inside=false;
- if(layer==='poi')inside=!!t.closest('#poiCard,#placeSearch,.cat-bar,#map');
- else if(layer==='search')inside=!!t.closest('#searchResults,#placeSearch,.cat-bar,#map');
- else if(layer==='menu:planner')inside=!!t.closest('#plannerMenu,.planner-menu-btn');
- else if(layer==='menu:place')inside=!!t.closest('.place-menu,.place-menu-btn');
- else if(layer.startsWith('ac:')){
-  const ctrl=autocompleteControllers[layer.slice(3)];
-  inside=!!(ctrl&&ctrl.input.closest('.search')&&t.closest('.search')===ctrl.input.closest('.search'));
- }
- if(!inside)rpCloseLayer(layer);
+let floatingMenuRaf=0;
+function repositionFloatingMenu(){
+ if(!floatingMenuState||floatingMenuState.menu.hidden)return;
+ const {menu,btn}=floatingMenuState;
+ if(!btn.isConnected){closePlannerMenu();closePlaceMenus();return;}
+ const rect=btn.getBoundingClientRect();
+ const vv=window.visualViewport;
+ const vh=vv?vv.height:window.innerHeight;
+ const vy=vv?vv.offsetTop:0;
+ // 여는 클릭 직후의 포커스 스크롤·주소창 resize로 바로 닫히지 않게 하고,
+ // 버튼이 화면 밖으로 완전히 나갔을 때만 닫는다.
+ if(Date.now()-floatingMenuState.openedAt>600&&(rect.bottom<vy||rect.top>vy+vh)){closePlannerMenu();closePlaceMenus();return;}
+ positionFloatingMenu(menu,btn);
+ floatingMenuState.openedAt=Date.now()-1000;
+}
+window.addEventListener('resize',()=>{
+ if(!floatingMenuState)return;
+ cancelAnimationFrame(floatingMenuRaf);
+ floatingMenuRaf=requestAnimationFrame(repositionFloatingMenu);
 });
+document.addEventListener('scroll',e=>{
+ if(!floatingMenuState)return;
+ if(e.target&&e.target.closest&&e.target.closest('.planner-menu,.place-menu'))return;
+ cancelAnimationFrame(floatingMenuRaf);
+ floatingMenuRaf=requestAnimationFrame(repositionFloatingMenu);
+},true);
 function goMyLocation(){
  if(!navigator.geolocation||!mapsReady||!gmap)return;
  navigator.geolocation.getCurrentPosition(pos=>{
