@@ -8,7 +8,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-120';
+window.__RP_BUILD='2026-12-15-121';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1040,6 +1040,11 @@ window.addEventListener('load',function(){
   /* 저장 토스트: 모달·메뉴 위에서 확실히 보이게 */
   .app-toast{z-index:12000;bottom:max(96px,calc(env(safe-area-inset-bottom) + 84px));width:min(460px,calc(100vw - 28px));padding:15px 16px;font-size:14px;border:1px solid rgba(255,255,255,.18)}
   .app-toast.show{animation:appToastIn .22s ease-out}
+  /* 일정 화면 저장하기 버튼: 자동 저장과 별개로 지금 바로 저장 */
+  .app header .save-pill{flex:0 0 auto;min-height:40px;padding:8px 11px;font-size:12px;line-height:1;border-radius:999px;color:var(--blue);border-color:#bfdbfe;background:#eff6ff}
+  .app header .save-pill:disabled{opacity:.55;cursor:default}
+  @media(max-width:760px){.app header .logo{display:none}.app header .save-pill{padding:8px 10px}}
+  @media(min-width:761px){.app header .save-pill{padding:10px 15px;font-size:13px}}
 </style>
 </head>
 <body>
@@ -1093,6 +1098,7 @@ window.addEventListener('load',function(){
     <div class="trip-title-wrap"><button class="trip-title" type="button" title="여행 제목 수정" aria-label="여행 제목 수정" onclick="openTripTitleModal()">오사카 4일 예시</button><div class="trip-sub">오사카 · 친구들과 · 12월 18일–21일</div></div>
     <div class="spacer"></div>
     <button class="ghost share-btn" type="button" aria-label="공유" title="공유" onclick="openShareModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></button>
+    <button class="ghost save-pill" id="plannerSaveBtn" type="button" onclick="saveActiveTripNow(this)">저장하기</button>
     <button class="primary ai-pill" onclick="openAiModal()">✦ AI 채우기</button>
   </header>
   <main>
@@ -2795,6 +2801,31 @@ function schedulePersistActiveTrip(){
  if(!authInitialized)return; // 계정 판별 전에는 익명/계정 중 어디로 저장할지 정하지 않는다.
  clearTimeout(saveTimers.get(trip.id));
  saveTimers.set(trip.id,setTimeout(()=>saveTripToServer(trip.id),800));
+}
+async function saveActiveTripNow(btn){
+ const trip=activeTrip;
+ if(!trip){showAppToast('저장할 여행이 없어요.');return;}
+ if(isSampleReadOnly()){
+  showAppToast(trip.sample?'예시 여행은 보기 전용이에요. 복사하거나 새 여행을 만들면 저장할 수 있어요.':'보기 전용으로 공유받은 여행이라 저장할 수 없어요. 내 여행으로 복사해보세요.','새 여행 만들기',"closeAppToast();showScreen('create')");
+  return;
+ }
+ if(btn&&btn.disabled)return;
+ const label=btn?btn.textContent:'';
+ if(btn){btn.disabled=true;btn.textContent='저장 중…';}
+ try{
+  trip._updatedAt=new Date().toISOString();
+  if(!trip._createdAt)trip._createdAt=trip._updatedAt;
+  lastSeenSnapshots.set(trip.id,tripSnapshot(trip));
+  dirtyTripIds.add(trip.id);
+  writeTripsBackup();
+  sortMyTrips();renderTripList();
+  setSaveStatus('저장 중…');
+  const ok=authInitialized?await saveTripToServer(trip.id):false;
+  if(ok){setSaveStatus('저장됨');showAppToast('일정을 저장했어요.');}
+  else showAppToast('이 기기에 저장했어요. 연결되면 다시 저장해요.');
+ }finally{
+  if(btn){btn.disabled=false;btn.textContent=label||'저장하기';}
+ }
 }
 async function saveTripToServer(id,options={}){
  if(!authInitialized)return false;
