@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-134';
+window.__RP_BUILD='2026-12-15-135';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -950,7 +950,8 @@ window.addEventListener('load',function(){
   .help-step{display:flex;gap:12px;border:1px solid var(--line);border-radius:16px;padding:14px;background:#fbfcfe}
   .help-step-num{flex:0 0 auto;width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:900}
   .help-step b{display:block;margin-bottom:3px}
-  .help-step span{color:var(--muted);font-size:13px;line-height:1.55}
+  .help-step>div>span{color:var(--muted);font-size:13px;line-height:1.55}
+  .help-step .help-step-num{color:#fff;font-size:14px}
   .app-toast{position:fixed;z-index:4000;left:50%;bottom:96px;transform:translateX(-50%);width:min(440px,calc(100% - 28px));display:flex;align-items:center;gap:10px;background:rgba(23,32,42,.96);color:#fff;border-radius:16px;padding:13px 14px;box-shadow:var(--shadow);font-size:13px;font-weight:750;line-height:1.45}
   .app-toast[hidden]{display:none}
   .app-toast span{flex:1}
@@ -1045,7 +1046,7 @@ window.addEventListener('load',function(){
   .planner-menu button[aria-checked="true"] .menu-switch{background:var(--blue)}
   .planner-menu button[aria-checked="true"] .menu-switch::after{transform:translateX(19px)}
   /* 저장 토스트: 모달·메뉴 위에서 확실히 보이게 */
-  .app-toast{z-index:12000;bottom:max(96px,calc(env(safe-area-inset-bottom) + 84px));width:min(460px,calc(100vw - 28px));padding:15px 16px;font-size:14px;border:1px solid rgba(255,255,255,.18)}
+  .app-toast{z-index:9000;bottom:max(96px,calc(env(safe-area-inset-bottom) + 84px));width:min(460px,calc(100vw - 28px));padding:15px 16px;font-size:14px;border:1px solid rgba(255,255,255,.18)}
   .app-toast.show{animation:appToastIn .22s ease-out}
   /* 일정 화면 저장하기 버튼: 자동 저장과 별개로 지금 바로 저장 */
   .app header .save-pill{flex:0 0 auto;min-height:40px;padding:8px 11px;font-size:12px;line-height:1;border-radius:999px;color:var(--blue);border-color:#bfdbfe;background:#eff6ff}
@@ -1083,6 +1084,16 @@ window.addEventListener('load',function(){
   #profileContent{max-width:760px;margin:0 auto}
   #profileContent>.profile-card{max-width:560px;margin-left:auto;margin-right:auto}
   @media(min-width:1100px){.explore-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .poi-card{scrollbar-width:thin;overscroll-behavior:contain}
+  .poi-scroll-hint{position:sticky;bottom:-14px;margin:10px -16px -14px;padding:22px 16px 10px;background:linear-gradient(180deg,rgba(255,255,255,0),#fff 55%);color:var(--blue);font-size:12px;font-weight:900;text-align:center;pointer-events:none}
+  .poi-scroll-hint[hidden]{display:none}
+  .explore-booking{margin:0 0 18px}
+  .explore-booking-group{margin-top:12px}
+  .explore-booking-group>b{display:block;font-size:13px;margin-bottom:7px}
+  .explore-booking-links.providers{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .explore-booking-links.providers .explore-booking-link{align-items:center;text-align:center;padding:11px 6px}
+  .explore-booking-link.disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
+  @media(max-width:760px){.explore-booking-links.providers{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media(min-width:761px){
     .bottom-nav{top:12px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:min(560px,52vw);padding:6px}
     .bottom-nav button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:7px 6px;font-size:12.5px}
@@ -1107,12 +1118,12 @@ window.addEventListener('load',function(){
 <section id="screen-explore" class="screen"><div class="phone-shell"><div class="tab-page">
 <div class="home-head"><div class="logo"><span class="logo-mark">✈</span>트립툴</div><div class="head-actions"><button class="help-btn" type="button" aria-label="도움말" title="도움말" onclick="openHelpModal()">?</button><button class="avatar" data-account-avatar type="button" aria-label="마이" title="마이" onclick="openAccount()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 3.8-6 8-6s7.2 2 8 6"/></svg></button></div></div>
 <h1>탐색</h1><p class="sub">도시별 추천 동선과 장소를 둘러보고, 마음에 드는 동선이나 장소를 내 여행으로 담아보세요.</p>
-<div class="explore-filters" id="exploreFilters" aria-label="도시 고르기"></div>
+<div id="exploreBooking"></div><div class="explore-filters" id="exploreFilters" aria-label="도시 고르기"></div>
 <div class="explore-grid" id="exploreGrid"></div>
 <button class="recommend-hero" style="margin-top:18px" type="button" onclick="openSampleTrip()"><b>오사카 4일 추천 동선</b><span>난바에서 시작해 오사카성, USJ, 신세카이까지 이어지는 대표 코스를 지도에서 확인해보세요.</span></button>
 <h2 class="tab-section-title">도시로 새 여행 시작하기</h2>
 <div class="popular-city-grid" id="popularCityGrid"></div>
-<div id="exploreBooking"></div><footer class="site-footer"><div class="footer-links"><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="http://pf.kakao.com/_xaxbxnBn" target="_blank" rel="noopener noreferrer">문의하기</a></div><b>주식회사 트립툴여행</b> · 대표 김명식<br>사업자등록번호 844-88-03273<br>이메일 <a href="mailto:triptool.freetravel@gmail.com">triptool.freetravel@gmail.com</a></footer>
+<footer class="site-footer"><div class="footer-links"><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="http://pf.kakao.com/_xaxbxnBn" target="_blank" rel="noopener noreferrer">문의하기</a></div><b>주식회사 트립툴여행</b> · 대표 김명식<br>사업자등록번호 844-88-03273<br>이메일 <a href="mailto:triptool.freetravel@gmail.com">triptool.freetravel@gmail.com</a></footer>
 </div><nav class="bottom-nav" aria-label="주요 메뉴"><button type="button" class="" onclick="showScreen('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>내 여행</button><button type="button" class="active" onclick="showScreen('explore')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>탐색</button><button type="button" class="" onclick="showScreen('community')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.2 2.8-5 6-5s5.4 1.8 6 5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 15.2c2.6.2 4.4 1.8 5 4.8"/></svg>다른 이의 여행</button><button type="button" class="" onclick="openAccount()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 3.8-6 8-6s7.2 2 8 6"/></svg>마이</button></nav></div></section>
 
 <section id="screen-community" class="screen"><div class="phone-shell"><div class="tab-page">
@@ -3473,7 +3484,7 @@ function dayPinColor(dayIndex){return DAY_PIN_COLORS[Math.abs(dayIndex||0)%DAY_P
 function addMapMarker(p,label,title,color='#2563eb',scale=17,onClick=null,zIndex=null){
  const marker=new google.maps.Marker({
   position:{lat:p.lat,lng:p.lng},map:gmap,title:title||p.name,
-  label:{text:String(label),color:'#fff',fontWeight:'900',fontSize:'13px'},
+  label:{text:String(label),color:'#fff',fontWeight:'900',fontSize:(scale<=14?'11px':'13px')},
   icon:{path:google.maps.SymbolPath.CIRCLE,scale,fillColor:color,fillOpacity:1,strokeColor:'#fff',strokeWeight:3},
   ...(zIndex!=null?{zIndex}:{})
  });
@@ -3502,8 +3513,18 @@ function renderOverviewMap(bottomPad){
  const bounds=new google.maps.LatLngBounds();let hasPoint=false;
  const dayPoints=daysData.map(d=>d.places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)));
  // 날짜별 장소 핀(라벨=일차)과 도시 내 동선
+ const shownPins=[];
  dayPoints.forEach((places,di)=>{
-  places.forEach(p=>{addMapMarker(p,isLodgingMovePlace(p)?'⌂':di+1,(di+1)+'일차 · '+p.name,isLodgingMovePlace(p)?'#0f766e':dayPinColor(di));bounds.extend({lat:p.lat,lng:p.lng});hasPoint=true;});
+  places.forEach(p=>{
+   // 전체 보기에서 가까운 핀은 살짝 벌려 번호가 겹쳐 읽히지 않게 한다.
+   let lat=p.lat,lng=p.lng,tries=0;
+   while(shownPins.some(q=>Math.abs(q.lat-lat)<0.0016&&Math.abs(q.lng-lng)<0.0016)&&tries<8){
+    tries++;const ang=tries*2.4;lat=p.lat+Math.sin(ang)*0.0011*tries;lng=p.lng+Math.cos(ang)*0.0011*tries;
+   }
+   shownPins.push({lat,lng});
+   addMapMarker({...p,lat,lng},isLodgingMovePlace(p)?'⌂':di+1,(di+1)+'일차 · '+p.name,isLodgingMovePlace(p)?'#0f766e':dayPinColor(di),13,null,100+di);
+   bounds.extend({lat:p.lat,lng:p.lng});hasPoint=true;
+  });
   const overviewEndpoints=lodgingEndpointsForDay(activeTrip,di);
   const routePath=places.length?[
    ...(lodgingHasCoords(overviewEndpoints.start)?[overviewEndpoints.start]:[]),
@@ -3853,11 +3874,15 @@ function renderPoiCard(poi,note){
   <button class="primary poi-add" ${added||isSampleReadOnly()?'disabled':''} onclick="addPoiToItinerary()">${added?'이미 일정에 추가됨 ✓':(isSampleReadOnly()?'보기 전용 여행이에요':daysData[current].label+' 일정에 추가')}</button>
   ${note?`<div class="poi-note">${esc(note)}</div>`:''}
   ${reviews}
+  ${reviews?'<div class="poi-scroll-hint" data-poi-scroll-hint>아래로 스크롤하면 소개·리뷰가 더 있어요 ↓</div>':''}
   ${isSampleReadOnly()?'':`<button class="soft poi-lodging" type="button" ${isLodging?'disabled':''} onclick="setPoiAsLodging()">${isLodging?'⌂ 숙소로 설정됨':'⌂ 숙소로 설정 (일정에 넣지 않음)'}</button>`}`;
  // 검색 목록이 떠 있으면 패널만 숨겨 카드와 겹치지 않게 한다.
  const panel=document.querySelector('#searchResults');
  if(panel&&!panel.hidden&&searchResultsData.length){panel.hidden=true;searchPanelSuspended=true;}
  card.hidden=false;rpHistPush('poi');
+ const hint=card.querySelector('[data-poi-scroll-hint]');
+ const syncHint=()=>{if(hint)hint.hidden=!(card.scrollHeight>card.clientHeight+8&&card.scrollTop+card.clientHeight<card.scrollHeight-24);};
+ card.onscroll=syncHint;requestAnimationFrame(syncHint);
 }
 function closePoiCard(){
  const card=document.querySelector('#poiCard');if(card)card.hidden=true;currentPoi=null;rpHistClose('poi');
@@ -4072,9 +4097,10 @@ function attachCustomAutocomplete(opts){
   if(e.key!=='Enter'||e.isComposing||ctrl.composing||imeComposing)return;
   if(opts.onEnter){e.preventDefault();ctrl.hideDropdown();opts.onEnter();}
  });
+ dropdown.addEventListener('pointerdown',e=>{e.preventDefault();clearTimeout(ctrl.blurTimer);});
  input.addEventListener('focus',()=>{
   clearTimeout(ctrl.blurTimer);
-  if(input.value.trim()&&ctrl.predictions.length&&!ctrl.composing)ctrl.showDropdown();
+  if(input.value.trim()&&!ctrl.composing){if(ctrl.predictions.length)ctrl.showDropdown();else ctrl.refresh();}
  });
  input.addEventListener('blur',()=>{
   // 드롭다운 클릭이 먼저 처리되도록 잠깐 기다렸다 닫는다.
@@ -6417,14 +6443,15 @@ const placeSearchEl=document.querySelector('#placeSearch');
 let searchBlurTimer=null;
 function openSearchSheet(){clearTimeout(searchBlurTimer);if(plannerAside.classList.contains('searching'))return;plannerAside.classList.add('searching');if(sheetScroll)sheetScroll.scrollTop=0;plannerAside.scrollTop=0}
 function closeSearchSheet(){clearTimeout(searchBlurTimer);searchBlurTimer=setTimeout(()=>{if(imeComposing){closeSearchSheet();return;}plannerAside.classList.remove('searching');},300)}
-placeSearchEl.addEventListener('focusin',openSearchSheet);
-placeSearchEl.addEventListener('click',openSearchSheet);
+placeSearchEl.addEventListener('focusin',e=>{if(e.target&&e.target.id==='searchBtn')return;openSearchSheet();});
+placeSearchEl.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#searchBtn'))return;openSearchSheet();});
 placeSearchEl.addEventListener('focusout',closeSearchSheet);
 const categoryBarEl=document.querySelector('#categoryBar');
 if(categoryBarEl){
  categoryBarEl.addEventListener('pointerdown',()=>clearTimeout(searchBlurTimer));
  categoryBarEl.addEventListener('focusin',openSearchSheet);
 }
+document.querySelector('#searchBtn').addEventListener('pointerdown',()=>{clearTimeout(searchBlurTimer);});
 document.querySelector('#searchBtn').onclick=()=>runPlaceSearch();
 const aiBtnEl=document.querySelector('#aiBtn');if(aiBtnEl)aiBtnEl.onclick=()=>openAiModal();
 // 초기화 호출은 스크립트 맨 끝에서 한다. 여기서 바로 부르면 뒤쪽 const/let
@@ -6769,6 +6796,7 @@ function refreshAiModalState(){
 let appToastTimer=null;
 function showAppToast(message,actionLabel,actionName){
  const toast=document.querySelector('#appToast');if(!toast)return;
+ try{closePlannerMenu();closePlaceMenus();}catch(e){}
  toast.querySelector('[data-toast-text]').textContent=message;
  const action=toast.querySelector('[data-toast-action]');
  if(actionLabel&&actionName){action.hidden=false;action.textContent=actionLabel;action.setAttribute('onclick',actionName);}else{action.hidden=true;action.removeAttribute('onclick');}
@@ -8900,18 +8928,22 @@ function renderExplore(){
  const cities=['전체',...new Set(EXPLORE_ROUTES.map(route=>route.city))];
  const booking=document.querySelector('#exploreBooking');
  if(booking){
-  booking.innerHTML='<section class="explore-booking"><h2>투어 · 입장권 · 숙소 더 알아보기</h2><p>일정을 짜지 않아도 바로 둘러볼 수 있어요.</p>'
-   +'<div class="explore-booking-links">'
-   +'<button type="button" class="explore-booking-link" data-tour-choice><b>투어 더 알아보기</b><span>마이리얼트립 · 클룩 · 겟유어가이드</span></button>'
-   +'<button type="button" class="explore-booking-link" data-ticket-choice data-ticket-query="" data-ticket-city=""><b>입장권 더 알아보기</b><span>마이리얼트립 · 클룩 · 겟유어가이드 · 트립닷컴</span></button>'
-   +'<a class="explore-booking-link hotel" href="'+esc('https://kr.trip.com/hotels/?curr=KRW&locale=ko-KR&'+TRIP_AFFILIATE_PARAMS)+'" target="_blank" rel="noopener sponsored" style="grid-column:1/-1"><b>숙소 더 알아보기</b><span>트립닷컴</span></a>'
-   +'</div>'+affiliateNoteHtml()+'</section>';
+  booking.innerHTML='<section class="explore-booking"><h2>예약 알아보기</h2><p>일정을 짜지 않아도 바로 둘러볼 수 있어요.</p>'
+   +'<div class="explore-booking-group"><b>숙소 예약하기</b><div class="explore-booking-links">'
+   +'<a class="explore-booking-link hotel" href="'+esc('https://kr.trip.com/hotels/?curr=KRW&locale=ko-KR&'+TRIP_AFFILIATE_PARAMS)+'" target="_blank" rel="noopener sponsored"><b>트립닷컴</b></a>'
+   +'<button type="button" class="explore-booking-link disabled" disabled aria-disabled="true" title="아고다 제휴 승인 후 열려요"><b>아고다</b><span>준비 중</span></button>'
+   +'</div></div>'
+   +'<div class="explore-booking-group"><b>입장권 · 투어 예약하기</b><div class="explore-booking-links providers">'
+   +'<a class="explore-booking-link" href="'+esc(myRealTripTourUrl(''))+'" target="_blank" rel="noopener sponsored"><b>마이리얼트립</b></a>'
+   +'<a class="explore-booking-link" href="https://www.klook.com/ko/?aid=148682" target="_blank" rel="noopener sponsored"><b>클룩</b></a>'
+   +'<a class="explore-booking-link" href="https://www.getyourguide.com/?partner_id=Y4ORS9R&utm_medium=online_publisher" target="_blank" rel="noopener sponsored"><b>겟유어가이드</b></a>'
+   +'</div></div>'+affiliateNoteHtml()+'</section>';
  }
  filters.innerHTML=cities.map(city=>'<button type="button" class="explore-filter'+(city===exploreCityFilter?' active':'')+'" onclick="setExploreCity(\''+esc(city)+'\')">'+esc(city)+'</button>').join('');
  const routes=EXPLORE_ROUTES.filter(route=>exploreCityFilter==='전체'||route.city===exploreCityFilter);
  grid.innerHTML=routes.map(route=>'<article class="explore-card"><span class="explore-city">'+esc(route.city)+' · '+esc(route.country)+'</span><h3>'+esc(route.title)+'</h3><p>'+esc(route.desc)+'</p>'
   +'<div class="explore-places">'+route.places.map((place,index)=>'<div class="explore-place"><div class="explore-place-main"><b>'+(index+1)+'. '+esc(place.name)+'</b><span>'+esc(place.meta)+(place.rating?' · ★ '+Number(place.rating).toFixed(1):'')+'</span></div><button type="button" onclick="openExploreSaveModal(\''+esc(route.id)+'\','+index+')">담기</button></div>').join('')+'</div>'
-  +'<div class="card-actions"><button type="button" class="primary-action" onclick="copyExploreRoute(\''+esc(route.id)+'\')">동선 전체 내 여행으로 복사</button><button type="button" onclick="startTripWithCity(\''+esc(route.city)+'\',\''+esc(route.country)+'\')">'+esc(route.city)+' 새 여행</button>'+affiliateHotelButton(route.city,route.city+' 숙소 가격 보기','','','',false)+affiliateTourButton(route.city,route.city+' 투어 보기','','',false)+affiliateTicketButton(route.city+' 입장권 보기','',true,route.city)+'</div></article>').join('');
+  +'<div class="card-actions"><button type="button" class="primary-action" onclick="copyExploreRoute(\''+esc(route.id)+'\')">동선 전체 내 여행으로 복사</button><button type="button" onclick="startTripWithCity(\''+esc(route.city)+'\',\''+esc(route.country)+'\')">'+esc(route.city)+' 새 여행</button>'+'</div></article>').join('');
  const cityGrid=document.querySelector('#popularCityGrid');
  if(cityGrid&&!cityGrid.dataset.ready){
   const cities=[['오사카','일본','먹거리와 야경 중심'],['파리','유럽','대표 관광지와 카페'],['바르셀로나','유럽','가우디 건축 동선'],['방콕','동남아','시장과 사원, 맛집'],['다낭','동남아','해변과 근교 여행'],['로마','유럽','고대 유적과 광장'],['후쿠오카','일본','가볍게 떠나는 미식 여행'],['시드니','호주','항구와 해변 산책']];
