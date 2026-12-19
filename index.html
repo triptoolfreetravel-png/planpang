@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-141';
+window.__RP_BUILD='2026-12-15-142';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -55,7 +55,7 @@ window.addEventListener('load',function(){
   .hero{padding:4px 2px 16px}.hero h1{font-size:26.5px;line-height:1.18;letter-spacing:-.045em;margin:0 0 8px}.hero p{margin:0;color:var(--muted);line-height:1.55}
   .search{display:flex;gap:8px;margin:16px 0}.search input{flex:1;border:1px solid var(--line);border-radius:14px;padding:13px 14px;outline:none;background:#fbfcfe}.search input:focus{border-color:var(--blue);background:#fff}
   .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 11px;font-weight:700;color:#465364}.chip.active{background:var(--ink);color:#fff;border-color:var(--ink)}
-  .days{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.day{border:1px solid var(--line);background:#fff;border-radius:14px;padding:11px;text-align:left}.day b{display:block}.day span{font-size:11.5px;color:var(--muted)}.day.active{border-color:var(--blue);background:var(--blue-soft);color:var(--blue)}
+  .days{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:8px;margin:14px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}.day{border:1px solid var(--line);background:#fff;border-radius:14px;padding:11px;text-align:left}.day b{display:block}.day span{font-size:11.5px;color:var(--muted)}.day.active{border-color:var(--blue);background:var(--blue-soft);color:var(--blue)}
   .section-head{display:flex;align-items:center;justify-content:space-between;margin:20px 0 10px}.section-head h2{font-size:16px;margin:0}.section-head span{font-size:12px;color:var(--muted)}
   .timeline{position:relative;display:grid;gap:10px}.timeline:before{content:"";position:absolute;left:17px;top:18px;bottom:18px;width:2px;background:#dbe7ff}
   .place{position:relative;display:grid;grid-template-columns:36px 1fr auto;gap:11px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:13px}
@@ -1116,7 +1116,9 @@ window.addEventListener('load',function(){
 
   /* 겹침·잘림·여백 재수정 */
   .poi-card,.search-results{bottom:calc(var(--sheet-h,52%) + 12px);max-height:calc(100% - var(--sheet-h,52%) - 76px)}
-  #screen-planner .days{padding:4px 2px 8px;scroll-padding-inline:2px}
+  #screen-planner .days{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding:4px 2px 8px;scroll-padding-inline:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #screen-planner .days::-webkit-scrollbar{display:none}
+  #screen-planner .days>.day{flex:0 0 auto;width:auto;white-space:nowrap}
   .app-toast{z-index:10050;word-break:keep-all;overflow-wrap:anywhere}
   .app-toast span{min-width:0}
   @media(max-width:760px){
