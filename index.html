@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-136';
+window.__RP_BUILD='2026-12-15-138';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1091,18 +1091,19 @@ window.addEventListener('load',function(){
   .explore-booking-group{margin-top:12px}
   .explore-booking-group>b{display:block;font-size:13px;margin-bottom:7px}
   .explore-booking-links.providers{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .explore-booking-links.providers .explore-booking-link{align-items:center;text-align:center;padding:11px 6px}
+  .explore-booking-links.providers .explore-booking-link{align-items:center;text-align:center}
   .explore-booking-link.disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
 
-  .explore-booking-link.provider{align-items:center;justify-content:center;text-align:center;min-height:54px;box-sizing:border-box}
+  .explore-booking-link.provider{align-items:center;justify-content:center;text-align:center;height:58px;min-height:58px;padding:8px 6px;box-sizing:border-box}
   .provider-name{display:inline-flex;align-items:center;justify-content:center;gap:8px}
   .provider-mark{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex:0 0 26px;border-radius:8px;color:#fff;font-size:14px;font-weight:900;line-height:1;opacity:1;box-shadow:0 2px 6px rgba(15,23,42,.16)}
+  .provider-logo{width:26px;height:26px;flex:0 0 26px;border-radius:7px;object-fit:contain;background:#fff;box-shadow:0 2px 6px rgba(15,23,42,.14)}
   .provider-mark.trip{background:#287dfa}
   .provider-mark.agoda{background:linear-gradient(135deg,#ff567d 0 33%,#ffc24b 33% 66%,#32d0aa 66%);color:#3b1d5e}
   .provider-mark.mrt{background:#2b96ed}
   .provider-mark.klook{background:#ff5b00}
   .provider-mark.gyg{background:#ff5533}
-  .explore-booking-link.disabled .provider-mark{filter:grayscale(.35);opacity:.75}
+  .explore-booking-link.disabled .provider-logo{filter:grayscale(.35);opacity:.75}
   @media(max-width:760px){.explore-booking-links.providers{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media(min-width:761px){
     .bottom-nav{top:12px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:min(560px,52vw);padding:6px}
@@ -8940,13 +8941,13 @@ function renderExplore(){
  if(booking){
   booking.innerHTML='<section class="explore-booking"><h2>예약 알아보기</h2><p>일정을 짜지 않아도 바로 둘러볼 수 있어요.</p>'
    +'<div class="explore-booking-group"><b>숙소 예약하기</b><div class="explore-booking-links">'
-   +'<a class="explore-booking-link hotel provider" href="'+esc('https://kr.trip.com/hotels/?curr=KRW&locale=ko-KR&'+TRIP_AFFILIATE_PARAMS)+'" target="_blank" rel="noopener sponsored"><span class="provider-name"><span class="provider-mark trip" aria-hidden="true">T</span><b>트립닷컴</b></span></a>'
-   +'<button type="button" class="explore-booking-link disabled provider" disabled aria-disabled="true" title="아고다 제휴 승인 후 열려요"><span class="provider-name"><span class="provider-mark agoda" aria-hidden="true">a</span><b>아고다</b></span><span>준비 중</span></button>'
+   +'<a class="explore-booking-link hotel provider" href="'+esc('https://kr.trip.com/hotels/?curr=KRW&locale=ko-KR&'+TRIP_AFFILIATE_PARAMS)+'" target="_blank" rel="noopener sponsored"><span class="provider-name"><img class="provider-logo" src="https://kr.trip.com/favicon64.png" alt="" aria-hidden="true" loading="lazy" onerror="this.style.display=\'none\'"><b>트립닷컴</b></span></a>'
+   +'<button type="button" class="explore-booking-link disabled provider" disabled aria-disabled="true" title="아고다 제휴 승인 후 열려요"><span class="provider-name"><img class="provider-logo" src="https://www.agoda.com/favicon.ico" alt="" aria-hidden="true" loading="lazy" onerror="this.style.display=\'none\'"><b>아고다</b></span><span>준비 중</span></button>'
    +'</div></div>'
    +'<div class="explore-booking-group"><b>입장권 · 투어 예약하기</b><div class="explore-booking-links providers">'
-   +'<a class="explore-booking-link provider" href="'+esc(myRealTripTourUrl(''))+'" target="_blank" rel="noopener sponsored"><span class="provider-name"><span class="provider-mark mrt" aria-hidden="true">M</span><b>마이리얼트립</b></span></a>'
-   +'<a class="explore-booking-link provider" href="https://www.klook.com/ko/?aid=148682" target="_blank" rel="noopener sponsored"><span class="provider-name"><span class="provider-mark klook" aria-hidden="true">K</span><b>클룩</b></span></a>'
-   +'<a class="explore-booking-link provider" href="https://www.getyourguide.com/?partner_id=Y4ORS9R&utm_medium=online_publisher" target="_blank" rel="noopener sponsored"><span class="provider-name"><span class="provider-mark gyg" aria-hidden="true">G</span><b>겟유어가이드</b></span></a>'
+   +'<a class="explore-booking-link provider" href="'+esc(myRealTripTourUrl(''))+'" target="_blank" rel="noopener sponsored"><span class="provider-name"><img class="provider-logo" src="https://dffoxz5he03rp.cloudfront.net/logos/logo_mrt_v2_web_120x120.png" alt="" aria-hidden="true" loading="lazy" onerror="this.style.display=\'none\'"><b>마이리얼트립</b></span></a>'
+   +'<a class="explore-booking-link provider" href="https://www.klook.com/ko/?aid=148682" target="_blank" rel="noopener sponsored"><span class="provider-name"><img class="provider-logo" src="https://www.klook.com/favicon.ico" alt="" aria-hidden="true" loading="lazy" onerror="this.style.display=\'none\'"><b>클룩</b></span></a>'
+   +'<a class="explore-booking-link provider" href="https://www.getyourguide.com/?partner_id=Y4ORS9R&utm_medium=online_publisher" target="_blank" rel="noopener sponsored"><span class="provider-name"><img class="provider-logo" src="https://cdn.getyourguide.com/tf/assets/static/favicon.ico" alt="" aria-hidden="true" loading="lazy" onerror="this.style.display=\'none\'"><b>겟유어가이드</b></span></a>'
    +'</div></div>'+affiliateNoteHtml()+'</section>';
  }
  filters.innerHTML=cities.map(city=>'<button type="button" class="explore-filter'+(city===exploreCityFilter?' active':'')+'" onclick="setExploreCity(\''+esc(city)+'\')">'+esc(city)+'</button>').join('');
