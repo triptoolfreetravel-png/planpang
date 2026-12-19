@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-138';
+window.__RP_BUILD='2026-12-15-139';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1112,6 +1112,26 @@ window.addEventListener('load',function(){
     .auth,.home,.tab-page{padding-top:86px;padding-bottom:44px}
     #screen-home .home{padding-top:86px;padding-bottom:44px}
     #screen-my .tab-page{padding-bottom:44px}
+  }
+
+  /* 겹침·잘림·여백 재수정 */
+  .poi-card,.search-results{bottom:calc(var(--sheet-h,52%) + 12px);max-height:calc(100% - var(--sheet-h,52%) - 76px)}
+  #screen-planner .days{padding:4px 2px 8px;scroll-padding-inline:2px}
+  .app-toast{z-index:10050;word-break:keep-all;overflow-wrap:anywhere}
+  .app-toast span{min-width:0}
+  @media(max-width:760px){
+    #screen-planner aside{bottom:28px;height:calc(var(--sheet-h,52%) - 28px)}
+    #screen-planner aside.searching{height:calc(92% - 28px)}
+    #screen-my .tab-page{display:flex;flex-direction:column;padding-bottom:96px}
+    #screen-my .site-footer{margin-top:auto}
+  }
+  @media(min-width:761px){
+    .auth,.home,.tab-page,.create{height:calc(100% - 78px);margin-top:78px;padding-top:24px}
+    #screen-home .home{padding-top:24px}
+    .poi-card,.search-results{top:64px;bottom:36px;max-height:none}
+    #screen-planner .days{flex-wrap:wrap;overflow:visible}
+    #profileContent{max-width:560px}
+    #screen-my .home-head,#screen-my .site-footer{width:min(560px,100%);margin-left:auto;margin-right:auto}
   }
 </style>
 <meta name="naver-site-verification" content="1094296b0c33284ce25d268f209f5fb87667bad9" />
@@ -3516,7 +3536,7 @@ function dashedLine(path,color='#2563eb',weight=4){
  gpolylines.push(line);return line;
 }
 function fitMapBounds(bounds,bottomPad,minZoom){
- gmap.fitBounds(bounds,{top:64,right:32,bottom:bottomPad,left:32});
+ gmap.fitBounds(bounds,{top:76,right:60,bottom:bottomPad,left:60});
  google.maps.event.addListenerOnce(gmap,'idle',()=>{if((gmap.getZoom()||0)<minZoom)gmap.setZoom(minZoom);});
 }
 function renderOverviewMap(bottomPad){
@@ -3529,11 +3549,11 @@ function renderOverviewMap(bottomPad){
   places.forEach(p=>{
    // 전체 보기에서 가까운 핀은 살짝 벌려 번호가 겹쳐 읽히지 않게 한다.
    let lat=p.lat,lng=p.lng,tries=0;
-   while(shownPins.some(q=>Math.abs(q.lat-lat)<0.0016&&Math.abs(q.lng-lng)<0.0016)&&tries<8){
-    tries++;const ang=tries*2.4;lat=p.lat+Math.sin(ang)*0.0011*tries;lng=p.lng+Math.cos(ang)*0.0011*tries;
+   while(shownPins.some(q=>Math.abs(q.lat-lat)<0.0045&&Math.abs(q.lng-lng)<0.0045)&&tries<14){
+    tries++;const ang=tries*2.4;lat=p.lat+Math.sin(ang)*0.0018*tries;lng=p.lng+Math.cos(ang)*0.0018*tries;
    }
    shownPins.push({lat,lng});
-   addMapMarker({...p,lat,lng},isLodgingMovePlace(p)?'⌂':di+1,(di+1)+'일차 · '+p.name,isLodgingMovePlace(p)?'#0f766e':dayPinColor(di),13,null,100+di);
+   addMapMarker({...p,lat,lng},isLodgingMovePlace(p)?'⌂':di+1,(di+1)+'일차 · '+p.name,isLodgingMovePlace(p)?'#0f766e':dayPinColor(di),11.5,null,100+di);
    bounds.extend({lat:p.lat,lng:p.lng});hasPoint=true;
   });
   const overviewEndpoints=lodgingEndpointsForDay(activeTrip,di);
@@ -3715,7 +3735,7 @@ function renderSearchMarkers(items){
   }
   const bounds=new google.maps.LatLngBounds();
   items.forEach(it=>bounds.extend({lat:it.lat,lng:it.lng}));
-  gmap.fitBounds(bounds,{top:86,right:38,bottom:bottomPad,left:38});
+  gmap.fitBounds(bounds,{top:92,right:56,bottom:bottomPad,left:56});
  });
 }
 function closeSearchResults(){
