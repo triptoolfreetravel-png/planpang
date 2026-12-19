@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-139';
+window.__RP_BUILD='2026-12-15-140';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -7470,7 +7470,15 @@ function aiFillInputs(){
   pace:selectedPace
  };
 }
-async function fillAiOneDay({trip,dayIndex,rebuildMode,inputs,onVerify,otherDaysPlaces,fillScope}){
+let aiFillChain=Promise.resolve();
+function fillAiOneDay(args){
+ // 전체 채우기·다시 짜기가 겹쳐 눌려도 날짜 생성이 동시에 나가지 않게
+ // 한 줄로 세운다. 서버 계정 잠금(409)과 충돌하는 동시실행을 막는다.
+ const run=aiFillChain.then(()=>fillAiOneDayInner(args),()=>fillAiOneDayInner(args));
+ aiFillChain=run.catch(()=>{});
+ return run;
+}
+async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRetry,otherDaysPlaces,fillScope}){
  const day=daysData[dayIndex],city=dayCity(trip,dayIndex);
  // 다시 짜다 실패하면 원래 일정을 되돌릴 수 있게 먼저 복사해둔다.
  const rebuildSnapshot=rebuildMode?JSON.parse(JSON.stringify(day.places)):null;
@@ -7479,11 +7487,15 @@ async function fillAiOneDay({trip,dayIndex,rebuildMode,inputs,onVerify,otherDays
  const mustVisitText=inputs.mustVisitText;
  const mustItems=parseMustVisitItems(mustVisitText);
  try{
-  const aiController=('AbortController' in window)?new AbortController():null;
-  const aiTimeout=aiController?setTimeout(()=>aiController.abort(),95000):null;
-  let res;
-  try{
-   res=await fetch(API_BASE+'/api/ai/fill-day',{
+  let res,payload;
+  // 잠금(409)·일시 제한(429)·생성 실패(502/503)·네트워크 끊김은
+  // 날짜를 실패로 확정하지 않고 잠시 기다렸다가 같은 날짜를 다시 요청한다.
+  // 앞 요청이 서버에서 아직 돌고 있으면 409가 오므로, 기다리면 풀린다.
+  for(let attempt=0;;attempt++){
+   const aiController=('AbortController' in window)?new AbortController():null;
+   const aiTimeout=aiController?setTimeout(()=>aiController.abort(),95000):null;
+   try{
+    res=await fetch(API_BASE+'/api/ai/fill-day',{
    method:'POST',
    headers:authHeaders({'Content-Type':'application/json'}),
    body:JSON.stringify({
@@ -7509,10 +7521,26 @@ async function fillAiOneDay({trip,dayIndex,rebuildMode,inputs,onVerify,otherDays
     tripDayCount:trip.days.length,
     otherDaysPlaces:(otherDaysPlaces||[]).map(p=>p.name).filter(Boolean).slice(0,80)
    }),
-   signal:aiController?aiController.signal:undefined
-   });
-  }finally{if(aiTimeout)clearTimeout(aiTimeout);}
-  const payload=await res.json().catch(()=>({}));
+    signal:aiController?aiController.signal:undefined
+    });
+   }catch(fetchError){
+    if(attempt<2&&(fetchError&&(fetchError.name==='AbortError'||fetchError instanceof TypeError))){
+     if(onRetry)onRetry(attempt+1,0);
+     await new Promise(resolve=>setTimeout(resolve,3000*(attempt+1)));
+     continue;
+    }
+    throw fetchError;
+   }finally{if(aiTimeout)clearTimeout(aiTimeout);}
+   payload=await res.json().catch(()=>({}));
+   const retryableStatus=res.status===409||res.status===502||res.status===503
+    ||(res.status===429&&payload.error!=='ai_daily_limit');
+   if(retryableStatus&&attempt<2){
+    if(onRetry)onRetry(attempt+1,res.status);
+    await new Promise(resolve=>setTimeout(resolve,3000*(attempt+1)));
+    continue;
+   }
+   break;
+  }
   if(res.status===401||payload.error==='login_required'){
    currentUser=null;sessionToken='';
    try{localStorage.removeItem(SESSION_TOKEN_KEY);}catch(e){}
@@ -7783,6 +7811,7 @@ async function runAiFillDay(options={}){
  }
 }
 async function runAiFillAllDays(){
+ if(aiFillRunning)return;
  const trip=activeTrip;
  const inputs=aiFillInputs();
  const allMustItems=parseMustVisitItems(inputs.mustVisitText);
@@ -7806,14 +7835,35 @@ async function runAiFillAllDays(){
    const remainingMust=allMustItems.filter(item=>!daysData.some((d,i)=>mustItemRepresented(item,d.places,dayCity(trip,i))));
    const otherDaysPlaces=daysData.flatMap((d,i)=>i===dayIndex?[]:d.places);
    try{
-    const result=await fillAiOneDay({
-     trip,dayIndex,fillScope:'all',otherDaysPlaces,
-     inputs:{...inputs,mustVisitText:remainingMust.join(', ')},
-     onVerify:()=>{
-      updateAiLoadingStep('장소 정보 확인 중');
-      setAiStatus('<b>'+esc(progress)+'</b> · AI가 고른 장소를 실제 장소인지 확인하고 있어요…');
+    let result=null,lastDayError=null;
+    // 날짜는 순서대로 하나씩만 실행하고, 실패한 날짜는 다음 날짜로
+    // 넘어가기 전에 한 번 더 시도한다. 재시도 전에는 그 날짜를
+    // 시도 전 상태로 되돌려 장소가 중복으로 쌓이지 않게 한다.
+    for(let dayAttempt=0;dayAttempt<2&&!result;dayAttempt++){
+     const placesSnapshot=JSON.parse(JSON.stringify(day.places));
+     try{
+      result=await fillAiOneDay({
+       trip,dayIndex,fillScope:'all',otherDaysPlaces,
+       inputs:{...inputs,mustVisitText:remainingMust.join(', ')},
+       onVerify:()=>{
+        updateAiLoadingStep('장소 정보 확인 중');
+        setAiStatus('<b>'+esc(progress)+'</b> · AI가 고른 장소를 실제 장소인지 확인하고 있어요…');
+       },
+       onRetry:(retryNo)=>{
+        setAiStatus('<b>'+esc(progress)+'</b> · 앞 생성이 끝나길 기다렸다가 이 날짜를 다시 시도하고 있어요… ('+retryNo+'번째 재시도)');
+       }
+      });
+     }catch(dayError){
+      lastDayError=dayError;
+      day.places=placesSnapshot;
+      const retryableDay=dayError&&(dayError.code==='ai_empty'||dayError.name==='AbortError'
+       ||dayError.status===409||dayError.status===429||dayError.status>=500);
+      if(!retryableDay||dayAttempt>=1)throw dayError;
+      setAiStatus('<b>'+esc(progress)+'</b> · 이 날짜를 다시 시도하고 있어요…');
+      await new Promise(resolve=>setTimeout(resolve,2000));
      }
-    });
+    }
+    if(!result)throw lastDayError||new Error('AI 동선 만들기에 실패했어요.');
     results.push({dayLabel:day.label,cityName:city.name,status:'done',added:result.added});
     // 날짜가 끝날 때마다 바로 저장해 중간에 실패해도 된 날짜는 남는다.
     render();renderTripList();schedulePersistActiveTrip();
