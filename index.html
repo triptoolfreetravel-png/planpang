@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-133';
+window.__RP_BUILD='2026-12-15-134';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1076,6 +1076,21 @@ window.addEventListener('load',function(){
   #screen-planner .timeline>*{min-width:0;max-width:100%;box-sizing:border-box}
   .world-map-empty{bottom:34px}
   @media(min-width:761px){.poi-card,.search-results{bottom:36px}}
+
+  /* PC 상단 메뉴·마이 카드 폭·탐색 3열·하단 탭 여백 */
+  .home,.tab-page{padding-bottom:118px}
+  #screen-home .home{padding-bottom:118px}
+  #profileContent{max-width:760px;margin:0 auto}
+  #profileContent>.profile-card{max-width:560px;margin-left:auto;margin-right:auto}
+  @media(min-width:1100px){.explore-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media(min-width:761px){
+    .bottom-nav{top:12px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:min(560px,52vw);padding:6px}
+    .bottom-nav button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:7px 6px;font-size:12.5px}
+    .bottom-nav svg{margin:0;flex:0 0 auto}
+    .auth,.home,.tab-page{padding-top:86px;padding-bottom:44px}
+    #screen-home .home{padding-top:86px;padding-bottom:44px}
+    #screen-my .tab-page{padding-bottom:44px}
+  }
 </style>
 <meta name="naver-site-verification" content="1094296b0c33284ce25d268f209f5fb87667bad9" />
 <meta name="google-site-verification" content="4UPfnXZNHjHCRDmcfX4v88FIP2kTafuS_kGYsK9a81U" />
@@ -3478,6 +3493,10 @@ function dashedLine(path,color='#2563eb',weight=4){
  });
  gpolylines.push(line);return line;
 }
+function fitMapBounds(bounds,bottomPad,minZoom){
+ gmap.fitBounds(bounds,{top:64,right:32,bottom:bottomPad,left:32});
+ google.maps.event.addListenerOnce(gmap,'idle',()=>{if((gmap.getZoom()||0)<minZoom)gmap.setZoom(minZoom);});
+}
 function renderOverviewMap(bottomPad){
  ensureTripCities(activeTrip);
  const bounds=new google.maps.LatLngBounds();let hasPoint=false;
@@ -3516,7 +3535,7 @@ function renderOverviewMap(bottomPad){
   dashedLine([from,to],'#f97316',5);
   bounds.extend({lat:from.lat,lng:from.lng});bounds.extend({lat:to.lat,lng:to.lng});hasPoint=true;
  }
- if(hasPoint)gmap.fitBounds(bounds,{top:76,right:44,bottom:bottomPad,left:44});
+ if(hasPoint)fitMapBounds(bounds,Math.min(bottomPad,220),10);
  mapFitPending=false;
 }
 function renderMap(options={}){
@@ -3565,12 +3584,12 @@ function renderMap(options={}){
    gmap.setCenter({lat:c.lat,lng:c.lng});gmap.setZoom(c.zoom||12);
    const latDelta=0.045,lngDelta=0.06/Math.max(0.35,Math.cos(c.lat*Math.PI/180));
    const b=new google.maps.LatLngBounds({lat:c.lat-latDelta,lng:c.lng-lngDelta},{lat:c.lat+latDelta,lng:c.lng+lngDelta});
-   gmap.fitBounds(b,{top:76,right:44,bottom:bottomPad0,left:44});
+   fitMapBounds(b,Math.min(bottomPad0,220),12);
   }else{
    const bounds=new google.maps.LatLngBounds();
    places.forEach(p=>bounds.extend({lat:p.lat,lng:p.lng}));
    [dayEndpoints.start,dayEndpoints.end].forEach(lodging=>{if(lodgingHasCoords(lodging))bounds.extend({lat:lodging.lat,lng:lodging.lng});});
-   gmap.fitBounds(bounds,{top:76,right:44,bottom:bottomPad0,left:44});
+   fitMapBounds(bounds,Math.min(bottomPad0,220),13);
   }
   mapFitPending=false;
  }
@@ -6330,6 +6349,14 @@ document.addEventListener('scroll',e=>{
  cancelAnimationFrame(floatingMenuRaf);
  floatingMenuRaf=requestAnimationFrame(repositionFloatingMenu);
 },true);
+document.addEventListener('pointerdown',e=>{
+ if(!floatingMenuState)return;
+ if(e.target&&e.target.closest&&e.target.closest('.planner-menu,.place-menu,.planner-menu-btn,.place-menu-btn'))return;
+ closePlannerMenu();closePlaceMenus();
+},true);
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&floatingMenuState){closePlannerMenu();closePlaceMenus();}
+});
 function goMyLocation(){
  if(!navigator.geolocation||!mapsReady||!gmap)return;
  navigator.geolocation.getCurrentPosition(pos=>{
@@ -8989,6 +9016,7 @@ function openSampleTrip(){
 }
 
 function showScreen(name){
+ closePlannerMenu();closePlaceMenus();
  if(name!=='planner'&&rpHistStack.includes('planner')){
   // 플래너를 떠날 때는 위에 떠 있는 카드/목록부터 정리하고 플래너 항목도 소비한다.
   // popstate로 돌아온 경우(rpHistPopping)에는 항목이 이미 소비돼 있어 다시 소비하지 않는다.
