@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-165';
+window.__RP_BUILD='2026-12-15-166';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -9713,7 +9713,7 @@ async function runLinkImport(){
  const text=document.querySelector('#importLinkText').value.trim();
  const status=document.querySelector('#importStatus');
  if(!url&&!text){status.textContent='링크나 영상 설명을 넣어주세요.';return;}
- const btn=document.querySelector('#importLinkBtn');btn.disabled=true;btn.textContent='장소 뽑는 중…';startImportLoading(status,[{at:0,text:'영상을 분석하고 있어요'},{at:5,text:'장면을 살펴보고 있어요'},{at:9,text:'댓글도 확인하고 있어요'},{at:15,text:'장소를 추출하고 있어요'},{at:24,text:'찾은 장소를 확인하고 있어요'},{at:36,text:'거의 다 됐어요'}]);
+ const btn=document.querySelector('#importLinkBtn');btn.disabled=true;btn.textContent='장소 뽑는 중…';startImportLoading(status,[{at:0,text:'영상을 분석하고 있어요'},{at:5,text:'장면을 살펴보고 있어요'},{at:9,text:'댓글도 확인하고 있어요'},{at:12,text:'음성도 듣고 있어요'},{at:15,text:'장소를 추출하고 있어요'},{at:24,text:'찾은 장소를 확인하고 있어요'},{at:36,text:'거의 다 됐어요'}]);
  try{
   const res=await fetch(API_BASE+'/api/import/link',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({url,text})});
   const payload=await res.json().catch(()=>({}));
