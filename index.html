@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-149';
+window.__RP_BUILD='2026-12-15-150';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1154,7 +1154,7 @@ window.addEventListener('load',function(){
   .checklist-wrap{padding:14px 2px}.checklist-add{display:flex;gap:8px;margin:12px 0}.checklist-add input{flex:1}
   .check-item{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:#fff;border-radius:13px;padding:11px 12px;margin:8px 0}
   .check-item.done span{text-decoration:line-through;color:var(--muted)}.check-item span{flex:1}
-  #voucherModal .modal{width:min(920px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px)}#voucherModalBody iframe{display:block;width:100%;height:min(76dvh,900px);border:0;border-radius:12px;background:#fff}
+  #voucherModal .modal{width:min(920px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px)}#voucherModalBody iframe{display:block;width:100%;height:min(76dvh,900px);border:0;border-radius:12px;background:#fff}#voucherModalBody .pdf-pages{max-height:min(76dvh,900px);overflow-y:auto;-webkit-overflow-scrolling:touch;border-radius:12px;background:#eef1f5;padding:8px}#voucherModalBody .pdf-pages canvas{display:block;width:100%;height:auto;background:#fff;border-radius:6px;box-shadow:0 2px 10px rgba(23,32,42,.12)}#voucherModalBody .pdf-pages canvas+canvas{margin-top:10px}#voucherModalBody .pdf-loading{padding:36px 16px;text-align:center;color:var(--muted);font-weight:700}
   .voucher-line{grid-column:2/-1;margin-top:8px;display:flex;gap:8px;flex-wrap:nowrap;width:100%}.voucher-line button{flex:0 1 auto;white-space:nowrap;word-break:keep-all;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
   .import-preview{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px;line-height:1.6;background:#fbfcfe}
   .import-preview label{display:flex;gap:8px;align-items:flex-start;margin:7px 0}
@@ -9244,25 +9244,84 @@ function attachVoucher(i){
  const input=document.querySelector('#voucherFileInput');
  input.value='';input.click();
 }
-let voucherObjectUrl='';
+let voucherObjectUrl='',voucherOpenToken=0,pdfJsPromise=null;
 function isPdfVoucher(v){return /pdf/i.test(String((v&&v.type)||''))||/\.pdf$/i.test(String((v&&v.name)||''))||String((v&&v.dataUrl)||'').startsWith('data:application/pdf');}
+function voucherBytes(v){
+ const raw=String(v.dataUrl||'');const comma=raw.indexOf(',');if(comma<0)throw new Error('bad voucher');
+ const bin=atob(raw.slice(comma+1));const bytes=new Uint8Array(bin.length);
+ for(let j=0;j<bin.length;j++)bytes[j]=bin.charCodeAt(j);
+ return bytes;
+}
 function voucherBlobUrl(v){
  const raw=String(v.dataUrl||'');const comma=raw.indexOf(',');if(comma<0)return raw;
  const mime=isPdfVoucher(v)?'application/pdf':(raw.slice(5,comma).split(';')[0]||v.type||'application/octet-stream');
- const bin=atob(raw.slice(comma+1));const bytes=new Uint8Array(bin.length);
- for(let j=0;j<bin.length;j++)bytes[j]=bin.charCodeAt(j);
- return URL.createObjectURL(new Blob([bytes],{type:mime}));
+ return URL.createObjectURL(new Blob([voucherBytes(v)],{type:mime}));
 }
-function openVoucher(i){
+// 모바일 브라우저는 iframe 안 PDF(blob)를 빈 화면으로 보여주는 경우가 많아,
+// PDF.js로 각 페이지를 캔버스 이미지로 그려서 보여준다. 열 때만 불러온다.
+function loadPdfJs(){
+ if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);
+ if(pdfJsPromise)return pdfJsPromise;
+ pdfJsPromise=new Promise((resolve,reject)=>{
+  const sc=document.createElement('script');
+  sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  sc.onload=()=>{
+   try{window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';resolve(window.pdfjsLib);}
+   catch(e){reject(e);}
+  };
+  sc.onerror=()=>{pdfJsPromise=null;reject(new Error('pdfjs load failed'));};
+  document.head.appendChild(sc);
+ });
+ return pdfJsPromise;
+}
+async function renderPdfVoucher(v,token){
+ const body=document.querySelector('#voucherModalBody');
+ body.innerHTML='<div class="pdf-pages"><div class="pdf-loading">바우처를 불러오는 중이에요…</div></div>';
+ const pdfjs=await loadPdfJs();
+ const pdf=await pdfjs.getDocument({data:voucherBytes(v)}).promise;
+ if(token!==voucherOpenToken)return;
+ const wrap=document.createElement('div');wrap.className='pdf-pages';
+ body.innerHTML='';body.appendChild(wrap);
+ const cssWidth=Math.max(280,wrap.clientWidth-16);
+ const dpr=Math.min(2,window.devicePixelRatio||1);
+ const pages=Math.min(pdf.numPages,20);
+ for(let n=1;n<=pages;n++){
+  if(token!==voucherOpenToken)return;
+  const page=await pdf.getPage(n);
+  const base=page.getViewport({scale:1});
+  const viewport=page.getViewport({scale:(cssWidth/base.width)*dpr});
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.floor(viewport.width);canvas.height=Math.floor(viewport.height);
+  canvas.setAttribute('role','img');canvas.setAttribute('aria-label','바우처 '+(n)+'페이지');
+  wrap.appendChild(canvas);
+  await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+ }
+ if(pdf.numPages>pages){
+  const more=document.createElement('div');more.className='pdf-loading';
+  more.textContent='앞 '+pages+'페이지만 보여드려요. 전체는 아래 파일로 열어주세요.';
+  wrap.appendChild(more);
+ }
+}
+async function openVoucher(i){
  const v=daysData[current].places[i]&&daysData[current].places[i].voucher;
  if(!v||!v.dataUrl)return;
+ const token=++voucherOpenToken;
  try{
   if(voucherObjectUrl)URL.revokeObjectURL(voucherObjectUrl);
   voucherObjectUrl=voucherBlobUrl(v);
   document.querySelector('#voucherModalTitle').textContent=v.name||'바우처';
-  document.querySelector('#voucherModalBody').innerHTML=isPdfVoucher(v)?`<iframe src="${voucherObjectUrl}#toolbar=0&navpanes=0&scrollbar=0&view=FitH" title="바우처 PDF"></iframe>`:`<img src="${voucherObjectUrl}" alt="바우처" style="max-width:100%;border-radius:12px">`;
   const dl=document.querySelector('#voucherDownload');dl.href=voucherObjectUrl;dl.download=v.name||(isPdfVoucher(v)?'voucher.pdf':'voucher.jpg');
   document.querySelector('#voucherModal').classList.add('active');rpHistPush('modal:voucherModal');
+  if(isPdfVoucher(v)){
+   try{await renderPdfVoucher(v,token);}
+   catch(e){
+    if(token!==voucherOpenToken)return;
+    // PDF.js를 못 불러오면 기존 방식으로라도 시도하고, 파일 열기 버튼을 안내한다.
+    document.querySelector('#voucherModalBody').innerHTML=`<iframe src="${voucherObjectUrl}#toolbar=0&navpanes=0&scrollbar=0&view=FitH" title="바우처 PDF"></iframe><p style="color:var(--muted);text-align:center;margin:10px 0 0">화면에 안 보이면 아래 ‘파일로 저장·열기’를 눌러주세요.</p>`;
+   }
+  }else{
+   document.querySelector('#voucherModalBody').innerHTML=`<img src="${voucherObjectUrl}" alt="바우처" style="max-width:100%;border-radius:12px">`;
+  }
  }catch(e){showAppToast('바우처를 열지 못했어요. 다시 첨부해주세요.');}
 }
 function closeVoucherModal(){document.querySelector('#voucherModal').classList.remove('active');rpHistClose('modal:voucherModal');}
