@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-179';
+window.__RP_BUILD='2026-12-15-180';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -312,6 +312,7 @@ window.addEventListener('load',function(){
   .confirm-actions button{min-height:52px;border-radius:15px;font-size:15px;font-weight:900;touch-action:manipulation;cursor:pointer}
   .confirm-cancel{border:1px solid var(--line);background:#fff;color:var(--ink)}
   .confirm-delete{border:0;background:#dc2626;color:#fff}
+  .confirm-yes{border:0;background:var(--blue);color:#fff}
   .trip-dates-summary{margin-top:14px;border:1px solid var(--line);border-radius:14px;background:#fbfcfe;padding:12px 13px;color:var(--muted);font-size:12.5px;font-weight:750;line-height:1.55}
   .trip-dates-warning{margin-top:10px;border:1px solid #fecaca;border-radius:14px;background:#fef2f2;padding:12px 13px;color:#991b1b;font-size:12.5px;font-weight:800;line-height:1.55}
   .trip-dates-warning[hidden]{display:none}
@@ -1338,7 +1339,7 @@ function rpCloseLayer(layer){
  if(layer==='planner'){showScreen('home');return;}
  if(layer.startsWith('modal:')){
   const id=layer.slice(6);
-  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,tripTitleModal:closeTripTitleModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,placeNoteModal:closePlaceNoteModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal,ticketChoiceModal:closeTicketChoiceModal,travelToolsModal:closeTravelToolsModal,moveDayModal:closeMoveDayModal};
+  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,tripTitleModal:closeTripTitleModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,placeNoteModal:closePlaceNoteModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal,ticketChoiceModal:closeTicketChoiceModal,travelToolsModal:closeTravelToolsModal,moveDayModal:closeMoveDayModal,duplicatePlaceModal:closeDuplicatePlaceModal};
   const close=closers[id];
   if(close)close();
   else{const m=document.getElementById(id);if(m)m.classList.remove('active');rpHistClose(layer);}
@@ -3627,7 +3628,7 @@ function renderOverviewMap(bottomPad){
     tries++;const ang=tries*2.4;lat=p.lat+Math.sin(ang)*0.0018*tries;lng=p.lng+Math.cos(ang)*0.0018*tries;
    }
    shownPins.push({lat,lng});
-   addMapMarker({...p,lat,lng},isLodgingMovePlace(p)?'⌂':di+1,(di+1)+'일차 · '+p.name,isLodgingMovePlace(p)?'#0f766e':dayPinColor(di),11.5,()=>focusPlaceInList(di,daysData[di].places.indexOf(p)),100+di);
+   addMapMarker({...p,lat,lng},isLodgingMovePlace(p)?'⌂':di+1,(di+1)+'일차 · '+p.name,isLodgingMovePlace(p)?'#0f766e':dayPinColor(di),11.5,()=>openSavedPlaceCard(di,daysData[di].places.indexOf(p)),100+di);
    bounds.extend({lat:p.lat,lng:p.lng});hasPoint=true;
   });
   const overviewEndpoints=lodgingEndpointsForDay(activeTrip,di);
@@ -3677,6 +3678,15 @@ function focusPlaceInList(dayIndex,i){
  if(sheetRatio<52){applySheetRatio(52);try{localStorage.setItem('rp-sheet-ratio','52');}catch(e){}}
  setTimeout(()=>{const cards=document.querySelectorAll('#timeline .place');const card=cards[i];if(card){card.classList.add('selected');card.scrollIntoView({behavior:'smooth',block:'center'});}},60);
 }
+function openSavedPlaceCard(dayIndex,i){
+ const place=daysData[dayIndex]&&daysData[dayIndex].places[i];
+ if(!place)return;
+ // 일정 카드로 이동해 보여주면서, 저장 안 된 장소와 같은 장소 카드도 함께 연다.
+ focusPlaceInList(dayIndex,i);
+ const seed={name:place.name||'선택한 장소',address:place.address||place.meta||'',rating:place.rating||null,userRatingCount:place.userRatingCount||null,photoUrl:place.photoUrl||'',reviews:[],todayHours:'',placeId:place.placeId||'',types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null,lat:place.lat,lng:place.lng};
+ if(place.placeId)openPoiCard(place.placeId,{lat:()=>place.lat,lng:()=>place.lng},seed);
+ else renderPoiCard(seed);
+}
 function renderMap(options={}){
  if(!mapsReady||!gmap)return;
  const pins=document.querySelector('#mapPins');if(pins)pins.style.display='none';
@@ -3687,7 +3697,7 @@ function renderMap(options={}){
  if(options.focusPlace)mapOverview=false;
  if(mapOverview&&plannerVisible){renderOverviewMap(bottomPad0);return;}
  const places=daysData[current].places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
- daysData[current].places.forEach((p,i)=>{if(Number.isFinite(p.lat)&&Number.isFinite(p.lng))addMapMarker(p,isLodgingMovePlace(p)?'⌂':i+1,(current+1)+'일차 · '+p.name,isLodgingMovePlace(p)?'#0f766e':dayPinColor(current),i===selectedPlaceIndex?22:17,()=>focusPlaceInList(current,i),i===selectedPlaceIndex?900:100+i);});
+ daysData[current].places.forEach((p,i)=>{if(Number.isFinite(p.lat)&&Number.isFinite(p.lng))addMapMarker(p,isLodgingMovePlace(p)?'⌂':i+1,(current+1)+'일차 · '+p.name,isLodgingMovePlace(p)?'#0f766e':dayPinColor(current),i===selectedPlaceIndex?22:17,()=>openSavedPlaceCard(current,i),i===selectedPlaceIndex?900:100+i);});
  const dayEndpoints=lodgingEndpointsForDay(activeTrip,current);
  const dayLodging=dayEndpoints.end;
  [dayEndpoints.start,dayEndpoints.end].filter((lodging,index,arr)=>lodgingHasCoords(lodging)&&arr.findIndex(item=>item&&item.id===lodging.id)===index)
@@ -3989,7 +3999,7 @@ function renderPoiCard(poi,note){
   ${poi.photoUrl?`<img class="poi-photo" src="${esc(poi.photoUrl)}" alt="">`:''}
   <div class="poi-head"><h3>${esc(poi.name)}</h3><button class="icon poi-close" title="닫기" onclick="closePoiCard()">×</button></div>
   <div class="poi-rating">${esc(stars)}</div>
-  <div class="poi-actions"><button class="primary poi-add" ${added||isSampleReadOnly()?'disabled':''} onclick="addPoiToItinerary()">${added?'이미 일정에 추가됨 ✓':(isSampleReadOnly()?'보기 전용 여행이에요':daysData[current].label+' 일정에 추가')}</button><button class="poi-food-add" type="button" ${savedKinds.includes('restaurant')||isSampleReadOnly()?'disabled':''} onclick="addPoiToFood('restaurant')">${savedKinds.includes('restaurant')?'🥄 맛집에 저장됨 ✓':'🥄 맛집에 추가'}</button><button class="poi-food-add cafe" type="button" ${savedKinds.includes('cafe')||isSampleReadOnly()?'disabled':''} onclick="addPoiToFood('cafe')">${savedKinds.includes('cafe')?'☕ 카페에 저장됨 ✓':'☕ 카페에 추가'}</button></div>
+  <div class="poi-actions"><button class="primary poi-add" ${isSampleReadOnly()?'disabled':''} onclick="addPoiToItinerary()">${isSampleReadOnly()?'보기 전용 여행이에요':daysData[current].label+' 일정에 추가'}</button><button class="poi-food-add" type="button" ${savedKinds.includes('restaurant')||isSampleReadOnly()?'disabled':''} onclick="addPoiToFood('restaurant')">${savedKinds.includes('restaurant')?'🥄 맛집에 저장됨 ✓':'🥄 맛집에 추가'}</button><button class="poi-food-add cafe" type="button" ${savedKinds.includes('cafe')||isSampleReadOnly()?'disabled':''} onclick="addPoiToFood('cafe')">${savedKinds.includes('cafe')?'☕ 카페에 저장됨 ✓':'☕ 카페에 추가'}</button></div>
   <div class="poi-below">${poi.address?`<div class="poi-addr">${esc(poi.address)}</div>`:''}${poi.todayHours?`<div class="poi-hours">오늘 ${esc(poi.todayHours)}</div>`:''}${note?`<div class="poi-note">${esc(note)}</div>`:''}${reviews}</div>
   ${reviews?'<div class="poi-scroll-hint" data-poi-scroll-hint>아래로 스크롤하면 소개·리뷰가 더 있어요 ↓</div>':''}
   ${isSampleReadOnly()?'':`<button class="soft poi-lodging" type="button" ${isLodging?'disabled':''} onclick="setPoiAsLodging()">${isLodging?'⌂ 숙소로 설정됨':'⌂ 숙소로 설정 (일정에 넣지 않음)'}</button>`}`;
@@ -4009,16 +4019,41 @@ function closePoiCard(){
   const panel=document.querySelector('#searchResults');if(panel)panel.hidden=false;
  }
 }
-function addPoiToItinerary(){
+let pendingDuplicatePoi=null;
+let pendingDuplicateDay=null;
+function openDuplicatePlaceModal(poi,dayIndex){
+ pendingDuplicatePoi=poi;pendingDuplicateDay=dayIndex;
+ const modal=document.querySelector('#duplicatePlaceModal');
+ if(!modal){pendingDuplicatePoi=null;pendingDuplicateDay=null;return;}
+ modal.classList.add('active');rpHistPush('modal:duplicatePlaceModal');
+ const no=document.querySelector('#duplicatePlaceNo');
+ if(no)setTimeout(()=>no.focus(),0);
+}
+function closeDuplicatePlaceModal(){
+ pendingDuplicatePoi=null;pendingDuplicateDay=null;
+ const modal=document.querySelector('#duplicatePlaceModal');
+ if(modal)modal.classList.remove('active');
+ rpHistClose('modal:duplicatePlaceModal');
+}
+function confirmDuplicatePlaceAdd(){
+ const poi=pendingDuplicatePoi,dayIndex=pendingDuplicateDay;
+ closeDuplicatePlaceModal();
+ if(poi&&Number.isInteger(dayIndex))addPoiToItinerary(true,poi,dayIndex);
+}
+function addPoiToItinerary(force=false,poiOverride=null,dayIndexOverride=null){
  if(isSampleReadOnly())return;
- if(!currentPoi||poiAlreadyAdded(currentPoi))return;
- const poi=currentPoi;
- const wasEmpty=daysData[current].places.length===0;
+ const poi=poiOverride||currentPoi;
+ const dayIndex=Number.isInteger(dayIndexOverride)?dayIndexOverride:current;
+ if(!poi||!daysData[dayIndex])return;
+ const alreadyAdded=daysData[dayIndex].places.some(p=>(poi.placeId&&p.placeId===poi.placeId)||(p.name===poi.name&&Math.abs(p.lat-poi.lat)<1e-6&&Math.abs(p.lng-poi.lng)<1e-6));
+ if(alreadyAdded&&!force){openDuplicatePlaceModal(poi,dayIndex);return;}
+ const wasEmpty=daysData[dayIndex].places.length===0;
  const poiTypes=placeTypesOf(poi),poiTag=placeTagFromTypes(poiTypes);
- const newPlace={name:poi.name,meta:poi.address||'지도에서 저장한 장소',tag:poiTag,cls:poiTag==='관광지'?'view':(poiTag==='맛집'||poiTag==='카페'?'food':''),lat:poi.lat,lng:poi.lng,placeId:poi.placeId||'',address:poi.address||'',rating:poi.rating||null,userRatingCount:poi.userRatingCount||null,types:poiTypes,primaryType:poi.primaryType||poiTypes[0]||'',cityName:dayCity(activeTrip,current).name,utcOffsetMinutes:Number.isFinite(poi.utcOffsetMinutes)?poi.utcOffsetMinutes:null};
- daysData[current].places.push(newPlace);
- render({focusPlace:newPlace,firstPlace:wasEmpty});
- renderPoiCard(poi); // 버튼을 '이미 일정에 추가됨'으로 갱신
+ const newPlace={name:poi.name,meta:poi.address||'지도에서 저장한 장소',tag:poiTag,cls:poiTag==='관광지'?'view':(poiTag==='맛집'||poiTag==='카페'?'food':''),lat:poi.lat,lng:poi.lng,placeId:poi.placeId||'',address:poi.address||'',rating:poi.rating||null,userRatingCount:poi.userRatingCount||null,types:poiTypes,primaryType:poi.primaryType||poiTypes[0]||'',cityName:dayCity(activeTrip,dayIndex).name,utcOffsetMinutes:Number.isFinite(poi.utcOffsetMinutes)?poi.utcOffsetMinutes:null};
+ daysData[dayIndex].places.push(newPlace);
+ if(dayIndex===current)render({focusPlace:newPlace,firstPlace:wasEmpty});
+ else render();
+ if(currentPoi&&((poi.placeId&&currentPoi.placeId===poi.placeId)||currentPoi.name===poi.name))renderPoiCard(poi);
 }
 function addPoiToFood(kind){
  if(isSampleReadOnly()||!currentPoi||!activeTrip)return;
@@ -4032,12 +4067,12 @@ function addPoiToFood(kind){
  renderPoiCard(poi);
  if(plannerTab==='food'){renderFoodSection(false);if(mapsReady&&gmap)renderMap();}
 }
-async function openPoiCard(placeId,latLng){
+async function openPoiCard(placeId,latLng,seed=null){
  const aside=document.querySelector('#screen-planner aside');
  if(aside)aside.classList.remove('searching');
- const fallback={name:'선택한 장소',address:'',rating:null,userRatingCount:null,photoUrl:'',reviews:[],todayHours:'',placeId,lat:latLng?latLng.lat():tripCenter(activeTrip).lat,lng:latLng?latLng.lng():tripCenter(activeTrip).lng};
+ const fallback={name:(seed&&seed.name)||'선택한 장소',address:(seed&&seed.address)||'',rating:(seed&&seed.rating)||null,userRatingCount:(seed&&seed.userRatingCount)||null,photoUrl:(seed&&seed.photoUrl)||'',reviews:[],todayHours:'',placeId,types:(seed&&seed.types)||[],primaryType:(seed&&seed.primaryType)||'',utcOffsetMinutes:seed&&Number.isFinite(seed.utcOffsetMinutes)?seed.utcOffsetMinutes:null,lat:latLng?latLng.lat():tripCenter(activeTrip).lat,lng:latLng?latLng.lng():tripCenter(activeTrip).lng};
  if(poiCache.has(placeId)){renderPoiCard(poiCache.get(placeId));return;}
- renderPoiCard(fallback,'장소 정보를 불러오는 중이에요…');
+ renderPoiCard(fallback,seed?'':'장소 정보를 불러오는 중이에요…');
  try{
   const {Place}=await google.maps.importLibrary('places');
   const place=new Place({id:placeId});
@@ -10253,6 +10288,7 @@ initAuthAndTrips();
 </div></div>
 
 <div class="modal-backdrop" id="deleteTripModal" role="dialog" aria-modal="true" aria-labelledby="deleteTripTitle" onclick="if(event.target===this)closeDeleteTripModal()"><div class="modal confirm-modal"><h2 id="deleteTripTitle">이 여행을 삭제할까요?</h2><p><span class="confirm-trip-name" id="deleteTripName"></span> 여행과 저장한 장소가 삭제돼요.</p><div class="confirm-actions"><button class="confirm-cancel" id="deleteTripCancel" type="button" onclick="closeDeleteTripModal()">취소</button><button class="confirm-delete" type="button" onclick="confirmDeleteTrip()">삭제</button></div></div></div>
+<div class="modal-backdrop" id="duplicatePlaceModal" role="dialog" aria-modal="true" aria-labelledby="duplicatePlaceTitle" onclick="if(event.target===this)closeDuplicatePlaceModal()"><div class="modal confirm-modal"><h2 id="duplicatePlaceTitle">이미 추가되어있는 장소예요. 그래도 추가하시겠어요?</h2><div class="confirm-actions"><button class="confirm-cancel" id="duplicatePlaceNo" type="button" onclick="closeDuplicatePlaceModal()">아니요</button><button class="confirm-yes" type="button" onclick="confirmDuplicatePlaceAdd()">네</button></div></div></div>
 <div class="modal-backdrop" id="shareModal" onclick="if(event.target===this)closeShareModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>여행 공유하기</h2><p>공유 코드를 받은 사람은 이 여행과 날짜별 사진을 볼 수 있어요. 편집을 허용하면 동선과 사진도 함께 고칠 수 있어요.</p></div><button class="icon" type="button" onclick="closeShareModal()">×</button></div>
 <div id="shareModalBody"></div>
 </div></div>
