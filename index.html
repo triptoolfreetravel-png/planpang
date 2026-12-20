@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-158';
+window.__RP_BUILD='2026-12-15-159';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -6318,8 +6318,9 @@ function addPlannerCityByName(name){
 }
 function addPlannerCity(entry){
  ensureTripCities(activeTrip);
- let idx=activeTrip.cities.findIndex(c=>c.name===entry.name);
- if(idx<0){activeTrip.cities.push(entry);idx=activeTrip.cities.length-1;}
+ // 같은 도시로 다시 돌아오는 일정도 가능하게 중복 추가를 허용한다.
+ activeTrip.cities.push({...entry});
+ const idx=activeTrip.cities.length-1;
  const targetDay=addCityForDayIndex;
  closeAddCityModal();
  if(targetDay!==null&&targetDay!==undefined){editingDayIndex=targetDay;assignDayCity(idx);return;}
@@ -6906,7 +6907,8 @@ function resetCreateCities(){
  setDefaultTripDates();syncDates();
 }
 function addSelectedCity(entry){
- if(!selectedCities.some(c=>c.name===entry.name))selectedCities.push(entry);
+ // 같은 도시를 두 번 넣는 일정(예: 파리→리옹→파리)도 허용한다.
+ selectedCities.push({...entry});
  syncSelectedCityCompat();renderCreate();
 }
 function removeSelectedCity(i){if(i<0||i>=selectedCities.length)return;selectedCities.splice(i,1);syncSelectedCityCompat();renderCreate();}
@@ -6916,9 +6918,8 @@ function moveSelectedCity(i,dir){
  syncSelectedCityCompat();renderCreate();
 }
 function toggleChipCity(name,region){
- const idx=selectedCities.findIndex(c=>c.name===name);
- if(idx>=0)selectedCities.splice(idx,1);
- else selectedCities.push(cityEntry(name,{region}));
+ // 칩을 누를 때마다 한 번씩 추가한다. 삭제는 위 선택 목록에서 한다.
+ selectedCities.push(cityEntry(name,{region}));
  syncSelectedCityCompat();renderCreate();
 }
 
@@ -6956,7 +6957,7 @@ function renderCreate(){
   selectedWrap.innerHTML=selectedCities.length?selectedCities.map((c,i)=>`<div class="selected-city" data-drag-item><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(c.name)} 순서 변경 핸들">≡</button><span class="order">${i+1}</span><b>${esc(c.name)}</b><small>${esc(c.country||c.region||'')}</small><button class="icon" type="button" title="위로" onclick="moveSelectedCity(${i},-1)">↑</button><button class="icon" type="button" title="아래로" onclick="moveSelectedCity(${i},1)">↓</button><button class="city-delete" type="button" title="도시 삭제" aria-label="${esc(c.name)} 삭제" onclick="event.stopPropagation();removeSelectedCity(${i})">삭제</button></div>`).join(''):'<div class="empty-state" style="padding:14px"><b>아직 도시가 없어요</b>검색하거나 아래 인기 도시를 눌러 추가해보세요.</div>';
   attachCityDrag(selectedWrap,(from,to)=>{const [moved]=selectedCities.splice(from,1);selectedCities.splice(to,0,moved);syncSelectedCityCompat();renderCreate();});
  }
- document.querySelector('#cityGrid').innerHTML=visible.length?visible.map(x=>`<button class="city ${selectedCities.some(c=>c.name===x.c)?'active':''}" type="button" onclick="toggleChipCity('${x.c}','${x.r}')">${x.c}</button>`).join(''):'<div style="grid-column:1/-1;color:var(--muted);padding:12px 2px">인기 도시에는 없어요. 위 검색으로 전 세계 도시를 추가할 수 있어요.</div>';
+ document.querySelector('#cityGrid').innerHTML=visible.length?visible.map(x=>{const n=selectedCities.filter(c=>c.name===x.c).length;return `<button class="city ${n?'active':''}" type="button" onclick="toggleChipCity('${x.c}','${x.r}')">${x.c}${n>1?' ×'+n:''}</button>`}).join(''):'<div style="grid-column:1/-1;color:var(--muted);padding:12px 2px">인기 도시에는 없어요. 위 검색으로 전 세계 도시를 추가할 수 있어요.</div>';
  document.querySelector('#groupGrid').innerHTML=['혼자','연인과','친구들과','가족과','부모님과','아이와'].map(g=>`<button class="city ${g===selectedGroup?'active':''}" type="button" onclick="selectedGroup='${g}';renderCreate()">${g}</button>`).join('');
  const d=Math.min(tripDays(),90);
  const createBtn=document.querySelector('#createTripBtn');
