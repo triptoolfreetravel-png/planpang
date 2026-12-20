@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-160';
+window.__RP_BUILD='2026-12-15-161';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -9714,7 +9714,7 @@ function renderImportPreview(){
   box.innerHTML=lines.length?`<div class="import-preview">${lines.join('')}<button class="primary create-submit" type="button" onclick="applyScreenshotImport()">${document.querySelector('#importTripSelect').value==='__new__'?'새 여행 만들고 넣기':'선택한 내용 일정에 넣기'}</button></div>`:'';
  }else{
   const places=d.places||[];
-  status.textContent=places.length?((d.city?d.city+' 장소 ':'')+places.length+'곳을 찾았어요. 넣을 장소를 골라주세요.'+(d.note?' '+d.note:'')):'제목·설명·챕터·자막에서 확정할 장소를 찾지 못했어요. 영상 설명을 같이 붙여넣어보세요.';
+  status.textContent=places.length?((d.city?d.city+' 장소 ':'')+places.length+'곳을 찾았어요. 넣을 장소를 골라주세요.'+(d.note?' '+d.note:'')):('확정할 장소를 찾지 못했어요.'+(d.note?' '+d.note:' 영상 설명을 같이 붙여넣어보세요.'));
   box.innerHTML=places.length?`<div class="import-preview">${places.map((pl,i)=>`<label><input type="checkbox" data-import-place="${i}"${pl.confidence==='low'?'':' checked'}><span><b>${esc(pl.name)}</b>${pl.city?' · '+esc(pl.city):''}${pl.confidence==='low'?' <small>· 확인 필요 후보</small>':''}${pl.reason?'<br><small>'+esc(pl.reason)+'</small>':''}${pl.evidence?'<br><small>근거: '+esc(pl.evidence)+'</small>':''}</span></label>`).join('')}<button class="primary create-submit" type="button" onclick="applyLinkImport()">${document.querySelector('#importTripSelect').value==='__new__'?'새 여행 만들고 넣기':'선택한 장소 일정에 넣기'}</button></div>`:'';
  }
 }
