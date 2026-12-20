@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-184';
+window.__RP_BUILD='2026-12-15-189';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -6497,26 +6497,44 @@ function removePlace(i){
 }
 
 
-// ── Places 호출 캐시 (기기 저장) ─────────────────────
-// 같은 도시 맛집·카페 추천과 AI 장소 확인을 반복 호출하지 않게 기기에 30일 보관하고,
-// 서버 공유 캐시(도시+장소명, 30일)를 먼저 확인해 다른 사용자의 확인 결과도 재사용한다.
-const RP_PLACES_CACHE_KEY='rp-places-cache-v2',RP_PLACES_CACHE_TTL=30*24*60*60*1000,RP_PLACES_CACHE_MAX=600;
+// ── Google Places 약관 허용 범위 캐시 ─────────────────────
+// place_id는 무기한, 좌표는 최대 30일만 보관한다. 이름·주소·평점·리뷰 등
+// 비예외 필드는 기기/공유 캐시에 저장하지 않으며, 필요할 때 새로 조회한다.
+// 기존 v1/v2 캐시에는 비예외 필드가 들어 있어 즉시 삭제한다.
+const RP_PLACES_CACHE_KEY='rp-place-refs-v3',RP_PLACES_CACHE_TTL=30*24*60*60*1000,RP_PLACES_CACHE_MAX=600;
+try{localStorage.removeItem('rp-places-cache-v1');localStorage.removeItem('rp-places-cache-v2');}catch(e){}
 let rpPlacesCacheMem=null;
+function rpSanitizePlaceRef(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return null;
+ const placeId=String(value.placeId||value.place_id||value.id||'').trim();
+ const lat=Number(value.lat),lng=Number(value.lng);
+ if(!placeId||placeId.length>300||!Number.isFinite(lat)||!Number.isFinite(lng))return null;
+ return {placeId,lat,lng};
+}
 function rpPlacesCacheLoad(){
  if(rpPlacesCacheMem)return rpPlacesCacheMem;
- try{rpPlacesCacheMem=JSON.parse(localStorage.getItem(RP_PLACES_CACHE_KEY)||'{}')||{};}catch(e){rpPlacesCacheMem={};}
+ try{
+  const raw=JSON.parse(localStorage.getItem(RP_PLACES_CACHE_KEY)||'{}')||{};
+  rpPlacesCacheMem={};
+  for(const [placeId,hit] of Object.entries(raw)){
+   const ref=rpSanitizePlaceRef(hit&&hit.v);
+   if(ref&&ref.placeId===placeId&&Date.now()-(hit.t||0)<=RP_PLACES_CACHE_TTL)rpPlacesCacheMem[placeId]={t:hit.t,v:ref};
+  }
+ }catch(e){rpPlacesCacheMem={};}
  return rpPlacesCacheMem;
-}
-function rpPlacesCacheGet(key){
- const box=rpPlacesCacheLoad(),hit=box[key];
- if(!hit||Date.now()-hit.t>RP_PLACES_CACHE_TTL){if(hit){delete box[key];rpPlacesCacheSave();}return undefined;}
- return hit.v;
 }
 function rpPlacesCacheSave(){
  try{localStorage.setItem(RP_PLACES_CACHE_KEY,JSON.stringify(rpPlacesCacheMem||{}));}catch(e){}
 }
+// 기존 호출부는 이름/목록 캐시를 기대하므로 항상 미스로 처리해 fresh 조회하게 한다.
+function rpPlacesCacheGet(key){return undefined;}
 function rpPlacesCacheSet(key,value){
- const box=rpPlacesCacheLoad();box[key]={t:Date.now(),v:value};
+ const values=Array.isArray(value)?value:[value];
+ const box=rpPlacesCacheLoad();
+ for(const valueItem of values){
+  const ref=rpSanitizePlaceRef(valueItem);
+  if(ref)box[ref.placeId]={t:Date.now(),v:ref};
+ }
  const keys=Object.keys(box);
  if(keys.length>RP_PLACES_CACHE_MAX){
   keys.sort((a,b)=>(box[a].t||0)-(box[b].t||0)).slice(0,keys.length-RP_PLACES_CACHE_MAX).forEach(k=>delete box[k]);
@@ -6524,37 +6542,22 @@ function rpPlacesCacheSet(key,value){
  rpPlacesCacheSave();
 }
 function rpCacheNorm(v){return String(v||'').toLowerCase().replace(/\s+/g,' ').trim();}
-const rpSharedPlaceCacheMem=new Map();
-async function rpSharedPlaceCacheGet(item){
- if(rpSharedPlaceCacheMem.has(item.key))return rpSharedPlaceCacheMem.get(item.key);
- try{
-  const res=await fetch(API_BASE+'/api/places/cache/lookup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:[item]})});
-  if(!res.ok)return undefined;
-  const payload=await res.json();
-  if(payload&&payload.hits&&Object.prototype.hasOwnProperty.call(payload.hits,item.key)){
-   const value=payload.hits[item.key];
-   rpSharedPlaceCacheMem.set(item.key,value);
-   rpPlacesCacheSet(item.key,value);
-   return value;
-  }
- }catch(e){}
- return undefined;
-}
+// 이름으로 공유 캐시를 조회하지 않는다. place_id를 이미 아는 경우에만 좌표를 조회한다.
+async function rpSharedPlaceCacheGet(item){return undefined;}
 function rpSharedPlaceCacheSet(item,result,aliases=[]){
- const items=[item,...aliases].filter((entry,index,all)=>entry&&entry.key&&all.findIndex(other=>other.key===entry.key)===index);
- items.forEach(entry=>{
-  rpSharedPlaceCacheMem.set(entry.key,result);
-  rpPlacesCacheSet(entry.key,result);
- });
- fetch(API_BASE+'/api/places/cache/store',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({items:items.map(entry=>({...entry,result}))})}).catch(()=>{});
+ rpPlacesCacheSet('',result);
+ const values=Array.isArray(result)?result:[result];
+ const items=values.map(rpSanitizePlaceRef).filter(Boolean)
+  .map(ref=>({namespace:'place-id',key:'place-id|'+ref.placeId,placeId:ref.placeId,result:ref}));
+ if(!items.length)return;
+ fetch(API_BASE+'/api/places/cache/store',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({items})}).catch(()=>{});
 }
 function rpPlaceCacheNorm(v){
  return rpCacheNorm(v).replace(/[^\p{L}\p{N}]+/gu,'');
 }
 function rpAiVerifyCacheItem(city,placeName,strictName=false){
- const name=rpPlaceCacheNorm(placeName);
- if(!name)return null;
- return {namespace:'ai-verify',key:['ai-verify',rpPlaceCacheNorm(city.name),strictName?'strict':'normal',name].join('|'),cityName:city.name,placeName:String(placeName||'')};
+ // 이름 기반 캐시 키를 만들지 않는다. 호출부 호환용 최소 객체만 반환한다.
+ return {namespace:'place-id',key:'',cityName:'',placeName:''};
 }
 
 // ── 맛집·카페 탭 / 다른 날짜로 이동 ─────────────────────
