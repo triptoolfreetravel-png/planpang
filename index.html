@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-143';
+window.__RP_BUILD='2026-12-15-144';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -9265,25 +9265,41 @@ function attachVoucher(i){
  const input=document.querySelector('#voucherFileInput');
  input.value='';input.click();
 }
+let voucherObjectUrl='';
+function isPdfVoucher(v){return /pdf/i.test(String((v&&v.type)||''))||/\.pdf$/i.test(String((v&&v.name)||''))||String((v&&v.dataUrl)||'').startsWith('data:application/pdf');}
+function voucherBlobUrl(v){
+ const raw=String(v.dataUrl||'');const comma=raw.indexOf(',');if(comma<0)return raw;
+ const mime=isPdfVoucher(v)?'application/pdf':(raw.slice(5,comma).split(';')[0]||v.type||'application/octet-stream');
+ const bin=atob(raw.slice(comma+1));const bytes=new Uint8Array(bin.length);
+ for(let j=0;j<bin.length;j++)bytes[j]=bin.charCodeAt(j);
+ return URL.createObjectURL(new Blob([bytes],{type:mime}));
+}
 function openVoucher(i){
  const v=daysData[current].places[i]&&daysData[current].places[i].voucher;
  if(!v||!v.dataUrl)return;
- const w=window.open('','_blank');
- if(w){w.document.write('<title>'+esc(v.name||'바우처')+'</title>'+(String(v.type||'').includes('pdf')?'<iframe src="'+v.dataUrl+'" style="width:100%;height:100vh;border:0"></iframe>':'<img src="'+v.dataUrl+'" style="max-width:100%">'));w.document.close();}
+ try{
+  if(voucherObjectUrl)URL.revokeObjectURL(voucherObjectUrl);
+  voucherObjectUrl=voucherBlobUrl(v);
+  document.querySelector('#voucherModalTitle').textContent=v.name||'바우처';
+  document.querySelector('#voucherModalBody').innerHTML=isPdfVoucher(v)?`<iframe src="${voucherObjectUrl}" title="바우처 PDF" style="width:100%;height:68vh;border:0;border-radius:12px;background:#fff"></iframe>`:`<img src="${voucherObjectUrl}" alt="바우처" style="max-width:100%;border-radius:12px">`;
+  const dl=document.querySelector('#voucherDownload');dl.href=voucherObjectUrl;dl.download=v.name||(isPdfVoucher(v)?'voucher.pdf':'voucher.jpg');
+  document.querySelector('#voucherModal').classList.add('active');rpHistPush('modal:voucherModal');
+ }catch(e){showAppToast('바우처를 열지 못했어요. 다시 첨부해주세요.');}
 }
+function closeVoucherModal(){document.querySelector('#voucherModal').classList.remove('active');rpHistClose('modal:voucherModal');}
 function deleteVoucher(i){delete daysData[current].places[i].voucher;render();schedulePersistActiveTrip();}
 document.addEventListener('change',async e=>{
  if(!e.target||e.target.id!=='voucherFileInput')return;
  const file=e.target.files&&e.target.files[0];if(!file||voucherTargetIndex<0)return;
  try{
-  let dataUrl;
-  if(file.type==='application/pdf'){
-   if(file.size>650000)throw new Error('PDF는 650KB 이하만 첨부할 수 있어요. 캡처 이미지로 넣어주세요.');
-   dataUrl=await readFileDataUrl(file);
+  let dataUrl;const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name||'');
+  if(isPdf){
+   if(file.size>3000000)throw new Error('PDF는 3MB 이하만 첨부할 수 있어요.');
+   dataUrl=String(await readFileDataUrl(file)).replace(/^data:[^;,]*/,'data:application/pdf');
   }else{
    dataUrl=await compressImageFile(file,1400,0.82);
   }
-  daysData[current].places[voucherTargetIndex].voucher={name:file.name,type:file.type,dataUrl};
+  daysData[current].places[voucherTargetIndex].voucher={name:file.name,type:isPdf?'application/pdf':(file.type||'image/jpeg'),dataUrl};
   render();schedulePersistActiveTrip();showAppToast('바우처를 일정 카드에 붙였어요.');
  }catch(err){showAppToast(err.message||'바우처를 붙이지 못했어요.');}
 });
@@ -9314,7 +9330,8 @@ let importTab='link',importResult=null;
 function openImportModal(tab='link'){
  const select=document.querySelector('#importTripSelect');
  const trips=(myTrips||[]).filter(t=>!t.sample);
- select.innerHTML=(trips.length?trips.map(t=>`<option value="${esc(t.id)}" ${activeTrip&&t.id===activeTrip.id?'selected':''}>${esc(tripDisplayTitle(t))}</option>`).join(''):'<option value="">새 여행으로 만들기</option>');
+ select.innerHTML='<option value="__new__">+ 새 여행으로 만들기</option>'+trips.map(t=>`<option value="${esc(t.id)}" ${activeTrip&&t.id===activeTrip.id?'selected':''}>${esc(tripDisplayTitle(t))}</option>`).join('');
+ if(!trips.length||!activeTrip||!trips.some(t=>t.id===activeTrip.id))select.value='__new__';
  setImportTab(tab);
  document.querySelector('#importStatus').innerHTML='';
  document.querySelector('#importPreview').innerHTML='';importResult=null;
@@ -9390,9 +9407,10 @@ function renderImportPreview(){
 function ensureImportTrip(data){
  let trip=importTargetTrip();
  if(trip)return trip;
- const cityName=(data&&data.city)||'새 여행';
- const start=(data&&data.startDate)||new Date().toISOString().slice(0,10);
- const end=(data&&data.endDate)||start;
+ const cityName=(data&&data.city)||(data&&data.places&&data.places[0]&&data.places[0].city)||(data&&data.lodgings&&data.lodgings[0]&&data.lodgings[0].cityName)||'새 여행';
+ const foundDates=[data&&data.startDate,data&&data.endDate,...((data&&data.flights)||[]).flatMap(f=>[f.departureDate,f.arrivalDate]),...((data&&data.lodgings)||[]).flatMap(l=>[l.checkInDate,l.checkOutDate]),...((data&&data.items)||[]).map(i=>i.date)].filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')).sort();
+ const start=(data&&data.startDate)||foundDates[0]||new Date().toISOString().slice(0,10);
+ const end=(data&&data.endDate)||foundDates[foundDates.length-1]||start;
  const startD=new Date(start+'T00:00:00'),endD=new Date(end+'T00:00:00');
  const total=Math.max(1,Math.min(30,Math.round((endD-startD)/86400000)+1||1));
  const city=cityEntry(cityName,{});
@@ -9459,12 +9477,13 @@ initAuthAndTrips();
 
 <div class="modal-backdrop" id="importModal" onclick="if(event.target===this)closeImportModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>예약·링크에서 가져오기</h2><p>캡처나 여행 링크를 넣으면 일정에 넣을 내용을 먼저 보여드려요.</p></div><button class="icon" type="button" onclick="closeImportModal()">×</button></div>
 <div class="city-grid" style="grid-template-columns:repeat(2,1fr)"><button type="button" class="city" id="importTabShot" onclick="setImportTab('shot')">예약 스크린샷</button><button type="button" class="city" id="importTabLink" onclick="setImportTab('link')">인스타·유튜브 링크</button></div>
-<div class="field-label">넣을 여행</div><select class="text-input" id="importTripSelect"></select>
+<div class="field-label">넣을 여행</div><select class="text-input" id="importTripSelect"></select><p style="color:var(--muted);font-size:12px;line-height:1.55;margin:6px 2px 0">여행이 아직 없어도 괜찮아요. ‘새 여행으로 만들기’를 고르면 링크·캡처 내용으로 새 여행을 만들어 넣어드려요.</p>
 <div id="importShotPane"><div class="field-label">항공권·호텔·투어 예약 캡처</div><input class="text-input" id="importShotFile" type="file" accept="image/*"><p style="color:var(--muted);font-size:12px;line-height:1.55">날짜·시간·장소를 읽어 항공·숙소 정보와 날짜별 일정에 등록해요. 등록 전에 내용을 확인합니다.</p><button class="primary create-submit" type="button" id="importShotBtn" onclick="runScreenshotImport()">캡처 읽어오기</button></div>
 <div id="importLinkPane" hidden><div class="field-label">여행 릴스·영상 링크</div><input class="text-input" id="importLinkUrl" placeholder="인스타그램 또는 유튜브 링크 붙여넣기"><div class="field-label">설명·캡션을 같이 붙이면 더 정확해요 (선택)</div><textarea class="text-input" id="importLinkText" rows="4" maxlength="4000" placeholder="영상 설명에 장소 이름이 있으면 붙여넣어주세요"></textarea><button class="primary create-submit" type="button" id="importLinkBtn" onclick="runLinkImport()">링크에서 장소 뽑기</button></div>
 <div id="importStatus" aria-live="polite" style="margin-top:12px;line-height:1.6"></div><div id="importPreview"></div>
 </div></div>
-<input id="voucherFileInput" type="file" accept="image/*,application/pdf" hidden>
+<div class="modal-backdrop" id="voucherModal" onclick="if(event.target===this)closeVoucherModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start;gap:12px"><h2 id="voucherModalTitle" style="word-break:break-all">바우처</h2><button class="icon" type="button" onclick="closeVoucherModal()">×</button></div><div id="voucherModalBody"></div><a id="voucherDownload" class="primary create-submit" style="display:block;text-align:center;text-decoration:none;margin-top:12px" href="#">파일로 저장·열기</a></div></div>
+<input id="voucherFileInput" type="file" accept="image/*,application/pdf,.pdf" hidden>
 <div class="modal-backdrop" id="aiModal" onclick="if(event.target===this)closeAiModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>AI에게 맡기기 전에</h2><p>취향을 알려주면 동선과 맛집을 더 잘 맞춰드릴게요. 로그인하면 AI 일정을 무료로 만들 수 있어요.</p></div><button class="icon" onclick="closeAiModal()">×</button></div>
 <div class="field-label">채울 범위</div><div class="city-grid" id="aiScopeGrid" style="grid-template-columns:repeat(2,1fr)"></div><div id="aiScopeHint" aria-live="polite" style="color:var(--muted);font-size:12px;font-weight:700;margin-top:8px;line-height:1.55"></div>
 <div class="field-label">기존 일정이 있으면</div><div class="city-grid" id="aiExistingGrid" style="grid-template-columns:repeat(3,1fr)"></div><div id="aiExistingHint" style="color:var(--muted);font-size:12px;font-weight:700;margin-top:8px;line-height:1.55"></div><div class="field-label">여행 스타일 <span style="color:var(--muted);font-size:13px">최대 2개</span></div><div class="city-grid" id="aiStyleGrid"></div><div id="aiStyleHint" aria-live="polite" style="color:var(--muted);font-size:12px;font-weight:700;margin-top:8px"></div>
