@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-176';
+window.__RP_BUILD='2026-12-15-177';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -2583,6 +2583,21 @@ const NON_BOOKING_PLACE_TYPES=new Set(['restaurant','cafe','coffee_shop','bakery
 function placeTypesOf(p){
  const raw=[p&&p.primaryType,p&&p.placeType,p&&p.category,...(Array.isArray(p&&p.types)?p.types:[])];
  return [...new Set(raw.filter(Boolean).map(v=>String(v).trim().toLowerCase()))];
+}
+const TRANSIT_HUB_TYPES=new Set(['ferry_terminal','train_station','subway_station','bus_station','airport','transit_station','light_rail_station']);
+function isTransitHubPlace(p,candidate){
+ // 페리터미널·역·공항·버스터미널은 왕복 출발·복귀로 같은 날 두 번
+ // 나와도 중복이 아니다. 서버 표시, 구글 장소 타입, 이름 순으로 본다.
+ if(candidate&&candidate.transitHub)return true;
+ if(p&&p.transitHub)return true;
+ const tag=String((p&&p.tag)||(candidate&&candidate.type)||'');
+ if(/맛집|카페|쇼핑/.test(tag))return false;
+ const types=placeTypesOf(p);
+ if(types.some(t=>TRANSIT_HUB_TYPES.has(t)))return true;
+ const text=[p&&p.name,candidate&&candidate.name,candidate&&candidate.localName,candidate&&candidate.mustVisitFor].filter(Boolean).join(' ');
+ if(/페리\s*(터미널|선착장)|여객\s*(터미널|선착장)|선착장|항구\s*터미널|기차역|전철역|지하철역|버스터미널|버스\s*터미널|고속\s*터미널|공항|ferry\s*(terminal|port|pier|jetty)|train\s*station|railway\s*station|metro\s*station|subway\s*station|light\s*rail\s*station|bus\s*(terminal|station)|coach\s*(terminal|station)|airport|port\s*terminal/i.test(text))return true;
+ const station=/(?:^|[\s·・,.'’\-_/])(?:[가-힣A-Za-z0-9]+역)(?:$|[\s·・,.'’\-_/])|역$/;
+ return station.test(String((p&&p.name)||'').trim())||station.test(String((candidate&&candidate.name)||'').trim());
 }
 function placeTagFromTypes(types){
  const list=Array.isArray(types)?types:[];
@@ -7580,6 +7595,16 @@ function orderAiDayPlaces(day,addedPlaces,city,hadExisting,anchor=null){
    if(generic.some((p,i)=>at(p)!==at(lunch)+1+i))return false;
   }
   if(eveningSights.some(p=>(lunch&&at(p)<at(lunch))||(cafe&&at(p)<at(cafe))))return false;
+  // 이동 거점의 출발·복귀는 AI가 준 순서 자리를 지킨다. 거리만으로
+  // 정렬하면 같은 거점 두 개가 붙어 버려 왕복 동선이 깨진다.
+  for(const p of order){
+   if(!addedSet.has(p)||!isTransitHubPlace(p)||!Number.isFinite(p.aiOrderIndex))continue;
+   for(const q of order){
+    if(q===p||!addedSet.has(q)||!Number.isFinite(q.aiOrderIndex))continue;
+    if(p.aiOrderIndex<q.aiOrderIndex&&at(p)>at(q))return false;
+    if(p.aiOrderIndex>q.aiOrderIndex&&at(p)<at(q))return false;
+   }
+  }
   // 사용자가 이미 넣어 둔 장소들의 상대 순서는 AI가 뒤집지 않는다.
   for(let i=1;i<existingOrder.length;i++){
    if(at(existingOrder[i-1])>at(existingOrder[i]))return false;
@@ -7822,7 +7847,7 @@ async function verifyAiPlace(candidate,city,strictName=false){
   if(cached!==undefined){
    if(!cached)return null;
    if(cached.farPlace)return {farPlace:true,distanceKm:cached.distanceKm};
-   return {...cached,tag:candidate.type||'관광',cls:candidate.type==='맛집'||candidate.type==='카페'?'food':'',cityName:city.name,aiReason:candidate.reason||'',mustVisitFor:candidate.mustVisitFor||'',aiGenerated:true,stayMinutes:candidate.stayMinutes||null};
+   return {...cached,tag:candidate.type||'관광',cls:candidate.type==='맛집'||candidate.type==='카페'?'food':'',cityName:city.name,aiReason:candidate.reason||'',mustVisitFor:candidate.mustVisitFor||'',aiGenerated:true,transitHub:!!candidate.transitHub,stayMinutes:candidate.stayMinutes||null};
   }
   const queries=aiPlaceQueries(candidate,city);
   let place=null,farDistanceKm=null;
@@ -7870,13 +7895,14 @@ async function verifyAiPlace(candidate,city,strictName=false){
    lat:place.location.lat(),lng:place.location.lng(),
    placeId:place.id||'',address:place.formattedAddress||'',
    rating:place.rating||null,userRatingCount:place.userRatingCount||null,
+   types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',
    utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null
   };
   rpPlacesCacheSet(cacheKey,verified);
   return {...verified,
    tag:candidate.type||'관광',cls:candidate.type==='맛집'||candidate.type==='카페'?'food':'',
    cityName:city.name,
-   aiReason:candidate.reason||'',mustVisitFor:candidate.mustVisitFor||'',aiGenerated:true,
+   aiReason:candidate.reason||'',mustVisitFor:candidate.mustVisitFor||'',aiGenerated:true,transitHub:!!candidate.transitHub,
    stayMinutes:candidate.stayMinutes||null
   };
  }catch(e){
@@ -8064,17 +8090,24 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
     ||(lodgingHasCoords(dayLodging)&&Math.abs(verified.lat-dayLodging.lat)<1e-6&&Math.abs(verified.lng-dayLodging.lng)<1e-6)))){
     skipped++;continue; // 숙소는 기준점이라 일정 장소로 넣지 않는다.
    }
-   if((verified.placeId&&otherIds.has(verified.placeId))||otherNames.has(verified.name)){
-    skipped++;continue; // 전체 채우기에서 다른 날짜와 같은 장소를 반복하지 않는다.
+   const transitHub=isTransitHubPlace(verified,candidate);
+   if(transitHub)verified.transitHub=true;
+   const sameHubCount=transitHub
+    ?day.places.filter(pl=>isTransitHubPlace(pl)&&((verified.placeId&&pl.placeId===verified.placeId)||pl.name===verified.name)).length
+     +verifiedCandidates.filter(v=>isTransitHubPlace(v.place,v.candidate)&&((verified.placeId&&v.place.placeId===verified.placeId)||v.place.name===verified.name)).length
+    :0;
+   if(transitHub&&sameHubCount>=2){skipped++;continue;} // 같은 거점은 출발·복귀 두 번까지만
+   if(!transitHub&&((verified.placeId&&otherIds.has(verified.placeId))||otherNames.has(verified.name))){
+    skipped++;continue; // 전체 채우기에서 다른 날짜와 같은 장소를 반복하지 않는다. 이동 거점은 예외.
    }
-   if((verified.placeId&&existingIds.has(verified.placeId))||existingNames.has(verified.name)){
+   if(!transitHub&&((verified.placeId&&existingIds.has(verified.placeId))||existingNames.has(verified.name))){
     // 이미 일정에 있는 같은 장소면 표기가 달라도 반영으로 표시한다.
     const dup=day.places.find(pl=>(verified.placeId&&pl.placeId===verified.placeId)||pl.name===verified.name);
     const dupItem=mustItems.find(item=>mustItemRepresented(item,[verified],city));
     if(dup&&dupItem&&!dup.mustVisitFor)dup.mustVisitFor=dupItem;
     skipped++;continue;
    }
-   if(verifiedCandidates.some(v=>(verified.placeId&&v.place.placeId===verified.placeId)||v.place.name===verified.name)){skipped++;continue;}
+   if(!transitHub&&verifiedCandidates.some(v=>(verified.placeId&&v.place.placeId===verified.placeId)||v.place.name===verified.name)){skipped++;continue;}
    if(!verified.mustVisitFor){
     const matched=mustItems.find(item=>mustItemRepresented(item,[verified],city));
     if(matched)verified.mustVisitFor=matched;
