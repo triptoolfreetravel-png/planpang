@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-192';
+window.__RP_BUILD='2026-12-15-193';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -7139,7 +7139,7 @@ function renderAiOptions(){
  if(existingGrid){
   existingGrid.innerHTML=[['replace','전부 교체'],['keep-manual','직접 넣은 곳 유지'],['fill','빈자리만 채우기']].map(([v,label])=>`<button type="button" class="city ${aiExistingMode===v?'active':''}" aria-pressed="${aiExistingMode===v}" onclick="aiExistingMode='${v}';renderAiOptions()">${label}</button>`).join('');
   const eh=document.querySelector('#aiExistingHint');
-  if(eh)eh.textContent=aiExistingMode==='replace'?'기존 일정을 비우고 AI가 짠 새 일정으로 바꿔요. 실패하면 원래 일정으로 되돌려요.':(aiExistingMode==='keep-manual'?'직접 넣은 장소는 남기고 AI가 넣었던 장소만 새로 짜요.':'기존 장소는 그대로 두고 남은 자리만 채워요.');
+  if(eh)eh.textContent=aiExistingMode==='replace'?'기존 일정을 비우고 AI가 짠 새 일정으로 바꿔요. 📌 고정 핀 장소는 그대로 남아요. 실패하면 원래 일정으로 되돌려요.':(aiExistingMode==='keep-manual'?'직접 넣은 장소는 남기고 AI가 넣었던 장소만 새로 짜요.':'기존 장소는 그대로 두고 남은 자리만 채워요.');
  }
  document.querySelector('#aiStyleGrid').innerHTML=['맛집 중심','관광 중심','역사·문화','사진 스팟','쇼핑 중심','현지처럼'].map(g=>`<button type="button" class="city ${selectedStyles.includes(g)?'active':''}" aria-pressed="${selectedStyles.includes(g)}" onclick="toggleAiStyle('${g}')">${g}</button>`).join('');
  const hint=document.querySelector('#aiStyleHint');
@@ -7896,7 +7896,7 @@ async function verifyAiPlace(candidate,city,strictName=false){
  const key=[city&&city.name,strictName?'strict':'',normPlaceText(candidate&&(candidate.localName||candidate.name||candidate.searchName||''))].join('|');
  if(key&&verifyAiPlaceInflight.has(key)){
   const shared=await verifyAiPlaceInflight.get(key);
-  return shared?{...shared,tag:candidate.type||shared.tag||'관광',cls:candidate.type==='맛집'||candidate.type==='카페'?'food':'',aiReason:candidate.reason||shared.aiReason||'',mustVisitFor:candidate.mustVisitFor||shared.mustVisitFor||'',stayMinutes:candidate.stayMinutes||shared.stayMinutes||null}:shared;
+  return shared?{...shared,tag:candidate.type||shared.tag||'관광',cls:candidate.type==='맛집'||candidate.type==='카페'?'food':'',aiReason:(candidate.notice?'['+candidate.notice+'] ':'')+(candidate.reason||shared.aiReason||''),mustVisitFor:candidate.mustVisitFor||shared.mustVisitFor||'',stayMinutes:candidate.stayMinutes||shared.stayMinutes||null}:shared;
  }
  const promise=verifyAiPlaceInner(candidate,city,strictName);
  if(key)verifyAiPlaceInflight.set(key,promise);
@@ -7920,7 +7920,7 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
   if(cached!==undefined){
    if(!cached)return null;
    if(cached.farPlace)return {farPlace:true,distanceKm:cached.distanceKm};
-   return {...cached,tag:candidate.type||'관광',cls:candidate.type==='맛집'||candidate.type==='카페'?'food':'',cityName:city.name,aiReason:candidate.reason||'',mustVisitFor:candidate.mustVisitFor||'',aiGenerated:true,transitHub:!!candidate.transitHub,stayMinutes:candidate.stayMinutes||null};
+   return {...cached,tag:candidate.type||'관광',cls:candidate.type==='맛집'||candidate.type==='카페'?'food':'',cityName:city.name,aiReason:(candidate.notice?'['+candidate.notice+'] ':'')+(candidate.reason||''),mustVisitFor:candidate.mustVisitFor||'',aiGenerated:true,transitHub:!!candidate.transitHub,stayMinutes:candidate.stayMinutes||null};
   }
   const queries=aiPlaceQueries(candidate,city);
   let place=null,farDistanceKm=null;
@@ -7979,7 +7979,7 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
   return {...verified,
    tag:candidate.type||'관광',cls:candidate.type==='맛집'||candidate.type==='카페'?'food':'',
    cityName:city.name,
-   aiReason:candidate.reason||'',mustVisitFor:candidate.mustVisitFor||'',aiGenerated:true,transitHub:!!candidate.transitHub,
+   aiReason:(candidate.notice?'['+candidate.notice+'] ':'')+(candidate.reason||''),mustVisitFor:candidate.mustVisitFor||'',aiGenerated:true,transitHub:!!candidate.transitHub,
    stayMinutes:candidate.stayMinutes||null
   };
  }catch(e){
@@ -8040,8 +8040,9 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
  const day=daysData[dayIndex],city=dayCity(trip,dayIndex);
  // 다시 짜다 실패하면 원래 일정을 되돌릴 수 있게 먼저 복사해둔다.
  const rebuildSnapshot=rebuildMode?JSON.parse(JSON.stringify(day.places)):null;
- if(rebuildMode==='clear-all')day.places=[];
- else if(rebuildMode==='keep-manual')day.places=day.places.filter(place=>!isAiGeneratedPlace(place));
+ const pinnedSnapshot=day.places.map((place,index)=>({place,index})).filter(x=>x.place.routeFixed);
+ if(rebuildMode==='clear-all')day.places=day.places.filter(place=>place.routeFixed);
+ else if(rebuildMode==='keep-manual')day.places=day.places.filter(place=>!isAiGeneratedPlace(place)||place.routeFixed);
  const mustVisitText=inputs.mustVisitText;
  const mustItems=parseMustVisitItems(mustVisitText);
  try{
@@ -8073,7 +8074,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
     lodgings:tripLodgings(trip).map(lodgingWithoutAmount),
     flights:flightsWithoutAmount(tripFlights(trip)),
     cityCenter:(()=>{const c=cityCenterOf(city);return {name:city.name,lat:c.lat,lng:c.lng};})(),
-    existingPlaces:day.places.map(p=>p.name),
+    existingPlaces:day.places.map(p=>p.name),pinnedPlaces:day.places.filter(p=>p.routeFixed).map(p=>p.name),existingCount:day.places.length,
     fillScope:fillScope||'day',
     tripDayIndex:dayIndex+1,
     tripDayCount:trip.days.length,
@@ -8297,6 +8298,12 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   }
   const aiAnchor=(()=>{const endpoints=lodgingEndpointsForDay(trip,dayIndex);const center=cityCenterOf(city);return {start:lodgingHasCoords(endpoints.start)?endpoints.start:center,end:lodgingHasCoords(endpoints.end)?endpoints.end:center};})();
   added-=orderAiDayPlaces(day,addedThisRun.map(a=>a.place),city,hadExisting,aiAnchor).length;
+  // 고정 핀은 재생성·동선 정렬 뒤에도 원래 자리로 되돌린다.
+  pinnedSnapshot.forEach(({place,index})=>{
+   const cur=day.places.indexOf(place);if(cur<0)return;
+   const target=Math.min(index,day.places.length-1);
+   if(cur!==target){day.places.splice(cur,1);day.places.splice(target,0,place);}
+  });
   day.places.forEach(p=>{delete p.aiOrderIndex;});
   const mustReflected=mustItems.filter(item=>mustItemRepresented(item,day.places,city));
   const mustDone=mustReflected.length;
