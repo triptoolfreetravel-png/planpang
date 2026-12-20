@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-157';
+window.__RP_BUILD='2026-12-15-158';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -4079,7 +4079,7 @@ function attachCustomAutocomplete(opts){
    Object.values(autocompleteControllers).forEach(c=>{if(c!==ctrl)c.hideDropdown();});
    dropdown.hidden=false;rpHistPush('ac:'+opts.key);
   },
-  refresh(){if(mapsReady&&input.value.trim()&&!ctrl.composing&&!imeComposing)scheduleFetch();},
+  refresh(){if(mapsReady&&input.value.trim()&&(!ctrl.composing&&!imeComposing||opts.instantDuringComposition))scheduleFetch();},
   clear(){
    clearTimeout(ctrl.timer);ctrl.seq++;ctrl.predictions=[];ctrl.pendingRender=null;
    ctrl.sessionToken=null;ctrl.sessionStartedAt=0;
@@ -4090,7 +4090,7 @@ function attachCustomAutocomplete(opts){
 
  function renderDropdown(predictions,query){
   // 한글 조합 중에는 화면을 다시 그리지 않는다. 조합이 끝나면 그때 반영한다.
-  if(ctrl.composing||imeComposing){ctrl.pendingRender={predictions,query};return;}
+  if((ctrl.composing||imeComposing)&&!opts.instantDuringComposition){ctrl.pendingRender={predictions,query};return;}
   ctrl.predictions=predictions;
   if(!predictions.length){
    dropdown.innerHTML='<div class="ac-note">검색 결과가 없어요. 이름을 조금 바꿔보세요.</div>';
@@ -4140,7 +4140,7 @@ function attachCustomAutocomplete(opts){
   }catch(e){
    if(mySeq!==ctrl.seq)return;
    console.warn('[routepang] 자동완성 조회 실패',e);
-   if(!ctrl.composing&&!imeComposing){
+   if((!ctrl.composing&&!imeComposing)||opts.instantDuringComposition){
     dropdown.innerHTML='<div class="ac-note">자동완성을 불러오지 못했어요. 검색 버튼으로 찾을 수 있어요.</div>';
     ctrl.showDropdown();
    }
@@ -4148,7 +4148,8 @@ function attachCustomAutocomplete(opts){
  }
  function scheduleFetch(){
   clearTimeout(ctrl.timer);
-  if(ctrl.composing||imeComposing)return; // 조합 중에는 요청하지 않는다
+  // 도시 검색은 마지막 글자가 조합 중이어도(예: 베네치아) 클릭 없이 바로 결과를 보여준다.
+  if((ctrl.composing||imeComposing)&&!opts.instantDuringComposition)return;
   const query=input.value.trim();
   if(!query){
    ctrl.seq++;ctrl.predictions=[];ctrl.hideDropdown();
@@ -4156,10 +4157,10 @@ function attachCustomAutocomplete(opts){
    return;
   }
   ctrl.timer=setTimeout(()=>{
-   if(ctrl.composing||imeComposing)return;
-   if(opts.onInput)opts.onInput();
+   if((ctrl.composing||imeComposing)&&!opts.instantDuringComposition)return;
+   if(opts.onInput&&!ctrl.composing&&!imeComposing)opts.onInput();
    fetchSuggestions(input.value.trim());
-  },250);
+  },opts.instantDuringComposition?180:250);
  }
  async function selectPrediction(i){
   const pred=ctrl.predictions[i];
@@ -4176,7 +4177,7 @@ function attachCustomAutocomplete(opts){
  }
  input.addEventListener('compositionstart',()=>{
   ctrl.composing=true;
-  clearTimeout(ctrl.timer);
+  if(!opts.instantDuringComposition)clearTimeout(ctrl.timer);
  });
  input.addEventListener('compositionend',()=>{
   ctrl.composing=false;
@@ -4191,7 +4192,7 @@ function attachCustomAutocomplete(opts){
   if(opts.onInput)setTimeout(()=>{if(!ctrl.composing&&!imeComposing)opts.onInput();},0);
  });
  input.addEventListener('input',e=>{
-  if(e.isComposing||ctrl.composing||imeComposing)return; // 조합 중 입력은 건드리지 않는다
+  if((e.isComposing||ctrl.composing||imeComposing)&&!opts.instantDuringComposition)return;
   scheduleFetch();
  });
  input.addEventListener('keydown',e=>{
@@ -4255,6 +4256,7 @@ function attachAutocomplete(){
 function attachCityAutocomplete(){
  const ctrl=attachCustomAutocomplete({
   key:'city',
+  instantDuringComposition:true,
   inputSelector:'#citySearch',
   wrapSelector:'#citySearchWrap',
   includedPrimaryTypes:['locality','sublocality','administrative_area_level_1','administrative_area_level_2'],
@@ -4275,6 +4277,7 @@ function attachCityAutocomplete(){
 function attachPlannerCityAutocomplete(){
  const ctrl=attachCustomAutocomplete({
   key:'plannerCity',
+  instantDuringComposition:true,
   inputSelector:'#plannerCitySearch',
   wrapSelector:'#plannerCitySearchWrap',
   includedPrimaryTypes:['locality','sublocality','administrative_area_level_1','administrative_area_level_2'],
@@ -6361,6 +6364,34 @@ function reorderPlace(from,to){
 function movePlace(i,dir){reorderPlace(i,i+dir)}
 function removePlace(i){if(isSampleReadOnly())return;daysData[current].places.splice(i,1);render();renderTripList()}
 
+
+// ── Places 호출 캐시 (기기 저장) ─────────────────────
+// 같은 도시 맛집·카페 추천과 AI 장소 확인을 반복 호출하지 않게 7일 보관한다.
+const RP_PLACES_CACHE_KEY='rp-places-cache-v1',RP_PLACES_CACHE_TTL=7*24*60*60*1000,RP_PLACES_CACHE_MAX=400;
+let rpPlacesCacheMem=null;
+function rpPlacesCacheLoad(){
+ if(rpPlacesCacheMem)return rpPlacesCacheMem;
+ try{rpPlacesCacheMem=JSON.parse(localStorage.getItem(RP_PLACES_CACHE_KEY)||'{}')||{};}catch(e){rpPlacesCacheMem={};}
+ return rpPlacesCacheMem;
+}
+function rpPlacesCacheGet(key){
+ const box=rpPlacesCacheLoad(),hit=box[key];
+ if(!hit||Date.now()-hit.t>RP_PLACES_CACHE_TTL){if(hit){delete box[key];rpPlacesCacheSave();}return undefined;}
+ return hit.v;
+}
+function rpPlacesCacheSave(){
+ try{localStorage.setItem(RP_PLACES_CACHE_KEY,JSON.stringify(rpPlacesCacheMem||{}));}catch(e){}
+}
+function rpPlacesCacheSet(key,value){
+ const box=rpPlacesCacheLoad();box[key]={t:Date.now(),v:value};
+ const keys=Object.keys(box);
+ if(keys.length>RP_PLACES_CACHE_MAX){
+  keys.sort((a,b)=>(box[a].t||0)-(box[b].t||0)).slice(0,keys.length-RP_PLACES_CACHE_MAX).forEach(k=>delete box[k]);
+ }
+ rpPlacesCacheSave();
+}
+function rpCacheNorm(v){return String(v||'').toLowerCase().replace(/\s+/g,' ').trim();}
+
 // ── 맛집·카페 탭 / 다른 날짜로 이동 ─────────────────────
 let foodKind='restaurant',foodItems=[],foodLoading=false,foodLoadedKey='',foodStatus='',foodStatusError=false,foodTargetDay=null,foodQuery='';
 function foodHiddenKey(it){return it.placeId||(it.name+'|'+it.lat+'|'+it.lng);}
@@ -6422,8 +6453,11 @@ function renderFoodSection(loadIfNeeded){
 function setFoodKind(kind){if(foodKind===kind)return;foodKind=kind;foodItems=[];foodLoadedKey='';foodQuery='';renderFoodSection(true);if(mapsReady&&gmap)renderMap();}
 function setFoodTargetDay(v){const d=Number(v);foodTargetDay=d;if(d!==current&&daysData[d]){selectDay(d);}else renderFoodSection(false);}
 async function fetchFoodPlaces(query){
- if(!mapsReady||!window.google||!google.maps)throw new Error('maps-not-ready');
  const city=dayCity(activeTrip,current),center=cityCenterOf(city);
+ const cacheKey=['food',rpCacheNorm(city.name),center.lat.toFixed(1),center.lng.toFixed(1),foodKind,rpCacheNorm(query)].join('|');
+ const cached=rpPlacesCacheGet(cacheKey);
+ if(Array.isArray(cached))return cached.map(it=>({...it}));
+ if(!mapsReady||!window.google||!google.maps)throw new Error('maps-not-ready');
  const {Place}=await google.maps.importLibrary('places');
  const {places}=await Place.searchByText({
   textQuery:query.includes(city.name)?query:query+' '+city.name,
@@ -6438,7 +6472,9 @@ async function fetchFoodPlaces(query){
  if(verified.length>=5)items=verified;
  else items=items.filter(it=>(it.userRatingCount||0)>=30);
  items.sort((a,b)=>(((b.rating||0)*Math.log10((b.userRatingCount||0)+10))-((a.rating||0)*Math.log10((a.userRatingCount||0)+10))));
- return items.slice(0,12);
+ items=items.slice(0,12);
+ rpPlacesCacheSet(cacheKey,items);
+ return items;
 }
 async function loadFoodRecommendations(){
  const city=dayCity(activeTrip,current),key=foodCityKey();
@@ -7638,6 +7674,13 @@ async function verifyAiPlace(candidate,city,strictName=false){
   if(isNonItineraryPlaceName(candidate.name)||isNonItineraryPlaceName(candidate.localName))return null;
   // 다른 도시명 자체를 적은 항목은 현재 도시의 동명 상호로 대체할 수 없다.
   if(isOtherCityMustItem(candidate.mustVisitFor,city)||isOtherCityMustItem(candidate.name,city))return {farPlace:true,distanceKm:999};
+  const cacheKey=['ai-verify',rpCacheNorm(city.name),center.lat.toFixed(1),center.lng.toFixed(1),strictName?'strict':'normal',rpCacheNorm(candidate.searchName),rpCacheNorm(candidate.localName),rpCacheNorm(candidate.name)].join('|');
+  const cached=rpPlacesCacheGet(cacheKey);
+  if(cached!==undefined){
+   if(!cached)return null;
+   if(cached.farPlace)return {farPlace:true,distanceKm:cached.distanceKm};
+   return {...cached,tag:candidate.type||'관광',cls:candidate.type==='맛집'||candidate.type==='카페'?'food':'',cityName:city.name,aiReason:candidate.reason||'',mustVisitFor:candidate.mustVisitFor||'',aiGenerated:true,stayMinutes:candidate.stayMinutes||null};
+  }
   const queries=aiPlaceQueries(candidate,city);
   let place=null,farDistanceKm=null;
   for(const query of queries){
@@ -7673,16 +7716,23 @@ async function verifyAiPlace(candidate,city,strictName=false){
    }
    if(place)break;
   }
-  if(!place)return farDistanceKm!==null?{farPlace:true,distanceKm:farDistanceKm}:null;
-  return {
+  if(!place){
+   const miss=farDistanceKm!==null?{farPlace:true,distanceKm:farDistanceKm}:null;
+   rpPlacesCacheSet(cacheKey,miss);
+   return miss;
+  }
+  const verified={
    name:place.displayName||candidate.name,
    meta:place.formattedAddress||'AI가 추천한 장소',
-   tag:candidate.type||'관광',cls:candidate.type==='맛집'||candidate.type==='카페'?'food':'',
    lat:place.location.lat(),lng:place.location.lng(),
    placeId:place.id||'',address:place.formattedAddress||'',
    rating:place.rating||null,userRatingCount:place.userRatingCount||null,
+   utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null
+  };
+  rpPlacesCacheSet(cacheKey,verified);
+  return {...verified,
+   tag:candidate.type||'관광',cls:candidate.type==='맛집'||candidate.type==='카페'?'food':'',
    cityName:city.name,
-   utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null,
    aiReason:candidate.reason||'',mustVisitFor:candidate.mustVisitFor||'',aiGenerated:true,
    stayMinutes:candidate.stayMinutes||null
   };
