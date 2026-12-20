@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-144';
+window.__RP_BUILD='2026-12-15-145';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1195,8 +1195,8 @@ window.addEventListener('load',function(){
 </div><nav class="bottom-nav" aria-label="주요 메뉴"><button type="button" class="" onclick="showScreen('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>내 여행</button><button type="button" class="" onclick="showScreen('explore')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>탐색</button><button type="button" class="" onclick="showScreen('community')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.2 2.8-5 6-5s5.4 1.8 6 5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 15.2c2.6.2 4.4 1.8 5 4.8"/></svg>다른 이의 여행</button><button type="button" class="active" onclick="openAccount()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 3.8-6 8-6s7.2 2 8 6"/></svg>마이</button></nav></div></section>
 
 <section id="screen-create" class="screen"><div class="create">
-  <button class="back-btn" onclick="showScreen('home')">‹ 내 여행</button>
-  <h1>어디로 떠나세요?</h1><p class="sub">도시와 날짜만 정하면 지도에서 바로 동선을 짤 수 있어요. 나중에 언제든 바꿀 수 있습니다.</p>
+  <button class="back-btn" id="createBackBtn" onclick="createBack()">‹ 내 여행</button>
+  <h1 id="createHeading">어디로 떠나세요?</h1><p class="sub">도시와 날짜만 정하면 지도에서 바로 동선을 짤 수 있어요. 나중에 언제든 바꿀 수 있습니다.</p>
   <div class="field-label"><label for="createTripTitle">여행 이름</label> <span style="color:var(--muted);font-size:13px">선택 · 비워두면 자동 제목</span></div><input class="text-input" id="createTripTitle" maxlength="60" placeholder="예: 엄마와 파리 여행" autocomplete="off">
   <div class="field-label">도시 <span style="color:var(--muted);font-size:13px">여러 개 추가 가능</span></div><div class="create-hint">가고 싶은 도시를 검색해서 추가해보세요. 여러 도시도 순서대로 넣을 수 있어요.</div><div class="selected-cities" id="selectedCities"><div class="empty-state" style="padding:14px"><b>아직 도시가 없어요</b>검색하거나 아래 인기 도시를 눌러 추가해보세요.</div></div><div class="search" id="citySearchWrap" style="margin:0 0 12px"><input id="citySearch" placeholder="도시 검색해서 추가 (예: 리옹, 드레스덴)" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="city-grid" id="cityGrid"><button class="city">바르셀로나</button><button class="city ">파리</button><button class="city ">로마</button><button class="city ">프라하</button><button class="city ">런던</button><button class="city ">리스본</button><button class="city ">방콕</button><button class="city ">다낭</button><button class="city ">발리</button><button class="city ">싱가포르</button><button class="city ">호치민</button><button class="city ">치앙마이</button></div>
   <div class="field-label">여행 날짜</div><div class="date-grid"><div class="date-box"><label>출발</label><button class="date-button" id="startDateBtn" onclick="openCalendar('start')">12월 14일</button><input type="hidden" id="startDate" value="2026-12-14"></div><div class="date-box"><label>도착</label><button class="date-button" id="endDateBtn" onclick="openCalendar('end')">12월 16일</button><input type="hidden" id="endDate" value="2026-12-16"></div></div>
@@ -6779,6 +6779,7 @@ function createTrip(){
  trip._createdAt=trip._updatedAt=new Date().toISOString();
  myTrips.unshift(trip);syncDisplayedTrips();
  renderTripList();
+ if(pendingImportApply){const pending=pendingImportApply;pendingImportApply=null;updateCreateImportMode();applyPendingImport(trip,pending);return;}
  openTrip(trip.id);
 }
 setDefaultTripDates();syncDates();
@@ -9326,7 +9327,7 @@ function renderTodayGuide(){
  el.innerHTML=`<div class="today-guide"><b>오늘은 ${esc(day.label)} · ${esc(city.name)} 여행 중이에요</b><span>${next?'첫 일정은 '+esc(next.name)+'예요. ':'오늘 일정이 비어 있어요. '}날씨 칩을 누르면 비 예보와 실내 대안을 확인할 수 있어요.</span><div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" type="button" onclick="selectDay(${idx})">오늘 일정 보기</button><button class="ghost" type="button" onclick="openTravelToolsModal(dayCity(activeTrip,current),'weather')">날씨·비 예보 보기</button></div></div>`;
 }
 
-let importTab='link',importResult=null;
+let importTab='link',importResult=null,pendingImportApply=null;
 function openImportModal(tab='link'){
  const select=document.querySelector('#importTripSelect');
  const trips=(myTrips||[]).filter(t=>!t.sample);
@@ -9397,12 +9398,59 @@ function renderImportPreview(){
   (d.lodgings||[]).forEach((l,i)=>lines.push(`<label><input type="checkbox" data-import-lodging="${i}" checked><span>⌂ ${esc([l.name,l.checkInDate&&l.checkOutDate?l.checkInDate+' ~ '+l.checkOutDate:'',l.address].filter(Boolean).join(' · ')||'숙소')}</span></label>`));
   (d.items||[]).forEach((item,i)=>lines.push(`<label><input type="checkbox" data-import-item="${i}" checked><span>🎫 ${esc([item.title,item.date,item.time,item.place].filter(Boolean).join(' · '))}</span></label>`));
   status.textContent=lines.length?'읽은 내용을 확인하고 일정에 넣어주세요.':'예약 내용을 찾지 못했어요. 날짜와 장소가 보이는 캡처인지 확인해주세요.';
-  box.innerHTML=lines.length?`<div class="import-preview">${lines.join('')}<button class="primary create-submit" type="button" onclick="applyScreenshotImport()">선택한 내용 일정에 넣기</button></div>`:'';
+  box.innerHTML=lines.length?`<div class="import-preview">${lines.join('')}<button class="primary create-submit" type="button" onclick="applyScreenshotImport()">${document.querySelector('#importTripSelect').value==='__new__'?'새 여행 만들고 넣기':'선택한 내용 일정에 넣기'}</button></div>`:'';
  }else{
   const places=d.places||[];
   status.textContent=places.length?(d.city?d.city+' 장소 ':'')+places.length+'곳을 찾았어요. 넣을 장소를 골라주세요.':'장소를 찾지 못했어요. 영상 설명을 같이 붙여넣어보세요.';
-  box.innerHTML=places.length?`<div class="import-preview">${places.map((pl,i)=>`<label><input type="checkbox" data-import-place="${i}" checked><span><b>${esc(pl.name)}</b>${pl.city?' · '+esc(pl.city):''}${pl.reason?'<br><small>'+esc(pl.reason)+'</small>':''}</span></label>`).join('')}<button class="primary create-submit" type="button" onclick="applyLinkImport()">선택한 장소 일정에 넣기</button></div>`:'';
+  box.innerHTML=places.length?`<div class="import-preview">${places.map((pl,i)=>`<label><input type="checkbox" data-import-place="${i}" checked><span><b>${esc(pl.name)}</b>${pl.city?' · '+esc(pl.city):''}${pl.reason?'<br><small>'+esc(pl.reason)+'</small>':''}</span></label>`).join('')}<button class="primary create-submit" type="button" onclick="applyLinkImport()">${document.querySelector('#importTripSelect').value==='__new__'?'새 여행 만들고 넣기':'선택한 장소 일정에 넣기'}</button></div>`:'';
  }
+}
+
+function importFoundDates(data){
+ return [data&&data.startDate,data&&data.endDate,...((data&&data.flights)||[]).flatMap(f=>[f.departureDate,f.arrivalDate]),...((data&&data.lodgings)||[]).flatMap(l=>[l.checkInDate,l.checkOutDate]),...((data&&data.items)||[]).map(i=>i.date)].filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')).sort();
+}
+function importCityNames(data){
+ const names=[];
+ const add=n=>{n=String(n||'').trim();if(n&&n!=='새 여행'&&!names.includes(n))names.push(n);};
+ add(data&&data.city);
+ ((data&&data.places)||[]).forEach(pl=>add(pl.city));
+ ((data&&data.lodgings)||[]).forEach(l=>add(l.cityName||l.city));
+ return names.slice(0,4);
+}
+function updateCreateImportMode(){
+ const btn=document.querySelector('#createTripBtn');
+ const heading=document.querySelector('#createHeading');
+ const back=document.querySelector('#createBackBtn');
+ if(btn)btn.textContent=pendingImportApply?'새 여행 만들고 가져온 내용 넣기':'지도에서 동선 짜기';
+ if(heading)heading.textContent=pendingImportApply?'새 여행을 만들어주세요':'어디로 떠나세요?';
+ if(back)back.textContent=pendingImportApply?'‹ 가져오기로 돌아가기':'‹ 내 여행';
+}
+function createBack(){
+ if(pendingImportApply){pendingImportApply=null;updateCreateImportMode();showScreen('home');document.querySelector('#importModal').classList.add('active');rpHistPush('modal:importModal');return;}
+ showScreen('home');
+}
+function openCreateForImport(pending){
+ pendingImportApply=pending;
+ const data=(importResult&&importResult.data)||{};
+ const cities=importCityNames(data);
+ selectedCities=cities.map(name=>cityEntry(name,{}));
+ createDayAllocation={};syncSelectedCityCompat();
+ const titleInput=document.querySelector('#createTripTitle');
+ if(titleInput)titleInput.value=String(data.title||(cities[0]?cities[0]+' 여행':'')).slice(0,60);
+ const dates=importFoundDates(data);
+ if(dates.length){
+  document.querySelector('#startDate').value=data.startDate||dates[0];
+  document.querySelector('#endDate').value=data.endDate||dates[dates.length-1];
+  if(document.querySelector('#endDate').value<document.querySelector('#startDate').value)document.querySelector('#endDate').value=document.querySelector('#startDate').value;
+ }else setDefaultTripDates();
+ closeImportModal();
+ showScreen('create');
+ syncDates();updateCreateImportMode();
+ showAppToast(cities.length||dates.length?'읽은 도시·날짜를 미리 채웠어요. 여행 이름과 기간을 확인해주세요.':'여행 이름·도시·기간을 정하면 가져온 내용을 넣어드려요.');
+}
+async function applyPendingImport(trip,pending){
+ if(pending.kind==='shot')applyScreenshotImport(trip,pending.selection);
+ else await applyLinkImport(trip,pending.selection);
 }
 function ensureImportTrip(data){
  let trip=importTargetTrip();
@@ -9420,38 +9468,46 @@ function ensureImportTrip(data){
  ensureTripCities(trip);myTrips.unshift(trip);syncDisplayedTrips();renderTripList();
  return trip;
 }
-function applyScreenshotImport(){
+function applyScreenshotImport(existingTrip=null,selection=null){
  if(!importResult)return;
- const d=importResult.data||{};const trip=ensureImportTrip(d);
+ const d=importResult.data||{};
+ if(!existingTrip&&!importTargetTrip()){openCreateForImport({kind:'shot',selection:{flights:[...document.querySelectorAll('[data-import-flight]:checked')].map(cb=>Number(cb.dataset.importFlight)),lodgings:[...document.querySelectorAll('[data-import-lodging]:checked')].map(cb=>Number(cb.dataset.importLodging)),items:[...document.querySelectorAll('[data-import-item]:checked')].map(cb=>Number(cb.dataset.importItem))}});return;}
+ const trip=existingTrip||ensureImportTrip(d);
+ const flightIdx=selection?selection.flights:[...document.querySelectorAll('[data-import-flight]:checked')].map(cb=>Number(cb.dataset.importFlight));
+ const lodgingIdx=selection?selection.lodgings:[...document.querySelectorAll('[data-import-lodging]:checked')].map(cb=>Number(cb.dataset.importLodging));
+ const itemIdx=selection?selection.items:[...document.querySelectorAll('[data-import-item]:checked')].map(cb=>Number(cb.dataset.importItem));
  const flights=tripFlights(trip);
- document.querySelectorAll('[data-import-flight]:checked').forEach(cb=>{
-  const f=d.flights[Number(cb.dataset.importFlight)];
+ flightIdx.forEach(idx=>{
+  const f=d.flights[idx];if(!f)return;
   flights.push(normalizeFlightEntry({id:newFlightId(),type:'oneway',amount:f.amount||null,legs:[f]},newFlightId()));
  });
  trip.flights=normalizeFlights(flights);
  const lodgings=tripLodgings(trip);
- document.querySelectorAll('[data-import-lodging]:checked').forEach(cb=>{
-  const l=d.lodgings[Number(cb.dataset.importLodging)];
-  const lodging=normalizeLodging({...l,id:'lodging-'+Date.now()+'-'+cb.dataset.importLodging,cityName:l.cityName||d.city||trip.city});
+ lodgingIdx.forEach(idx=>{
+  const l=d.lodgings[idx];if(!l)return;
+  const lodging=normalizeLodging({...l,id:'lodging-'+Date.now()+'-'+idx,cityName:l.cityName||d.city||trip.city});
   if(lodging)lodgings.push(lodging);
  });
  setTripLodgings(trip,lodgings);
- document.querySelectorAll('[data-import-item]:checked').forEach(cb=>{
-  const item=d.items[Number(cb.dataset.importItem)];
+ itemIdx.forEach(idx=>{
+  const item=d.items[idx];if(!item)return;
   let day=trip.days.find((day,i)=>tripDayDateISO(trip,i)===item.date)||trip.days[0];
   if(day&&!day.places.some(p=>p.name===item.title))day.places.push({name:item.title,meta:[item.time,item.place].filter(Boolean).join(' · '),tag:'예약',type:'custom',custom:true,memo:item.memo||'',stayMinutes:60});
  });
  closeImportModal();openTrip(trip.id);schedulePersistActiveTrip();
  showAppToast('예약 내용을 일정에 넣었어요. 정보 탭에서 항공·숙소를 확인할 수 있어요.');
 }
-async function applyLinkImport(){
+async function applyLinkImport(existingTrip=null,selection=null){
  if(!importResult)return;
- const d=importResult.data||{};const trip=ensureImportTrip(d);
+ const d=importResult.data||{};
+ if(!existingTrip&&!importTargetTrip()){openCreateForImport({kind:'link',selection:[...document.querySelectorAll('[data-import-place]:checked')].map(cb=>Number(cb.dataset.importPlace))});return;}
+ const trip=existingTrip||ensureImportTrip(d);
+ const placeIdx=selection||[...document.querySelectorAll('[data-import-place]:checked')].map(cb=>Number(cb.dataset.importPlace));
  openTrip(trip.id);
  const city=dayCity(trip,current);
  let added=0;
- for(const cb of document.querySelectorAll('[data-import-place]:checked')){
-  const cand=d.places[Number(cb.dataset.importPlace)];
+ for(const idx of placeIdx){
+  const cand=d.places[idx];if(!cand)continue;
   if(daysData[current].places.some(p=>p.name===cand.name))continue;
   let place=null;
   try{place=await verifyAiPlace({name:cand.name,localName:cand.localName||'',type:cand.type||'관광',reason:cand.reason||'링크에서 가져온 장소예요',stayMinutes:90},city);}catch(e){}
@@ -9477,7 +9533,7 @@ initAuthAndTrips();
 
 <div class="modal-backdrop" id="importModal" onclick="if(event.target===this)closeImportModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>예약·링크에서 가져오기</h2><p>캡처나 여행 링크를 넣으면 일정에 넣을 내용을 먼저 보여드려요.</p></div><button class="icon" type="button" onclick="closeImportModal()">×</button></div>
 <div class="city-grid" style="grid-template-columns:repeat(2,1fr)"><button type="button" class="city" id="importTabShot" onclick="setImportTab('shot')">예약 스크린샷</button><button type="button" class="city" id="importTabLink" onclick="setImportTab('link')">인스타·유튜브 링크</button></div>
-<div class="field-label">넣을 여행</div><select class="text-input" id="importTripSelect"></select><p style="color:var(--muted);font-size:12px;line-height:1.55;margin:6px 2px 0">여행이 아직 없어도 괜찮아요. ‘새 여행으로 만들기’를 고르면 링크·캡처 내용으로 새 여행을 만들어 넣어드려요.</p>
+<div class="field-label">넣을 여행</div><select class="text-input" id="importTripSelect" onchange="renderImportPreview()"></select><p style="color:var(--muted);font-size:12px;line-height:1.55;margin:6px 2px 0">‘새 여행으로 만들기’를 고르면 내용을 읽은 뒤 여행 이름·도시·기간을 정하는 창이 떠요. 읽은 도시와 날짜는 미리 채워드려요.</p>
 <div id="importShotPane"><div class="field-label">항공권·호텔·투어 예약 캡처</div><input class="text-input" id="importShotFile" type="file" accept="image/*"><p style="color:var(--muted);font-size:12px;line-height:1.55">날짜·시간·장소를 읽어 항공·숙소 정보와 날짜별 일정에 등록해요. 등록 전에 내용을 확인합니다.</p><button class="primary create-submit" type="button" id="importShotBtn" onclick="runScreenshotImport()">캡처 읽어오기</button></div>
 <div id="importLinkPane" hidden><div class="field-label">여행 릴스·영상 링크</div><input class="text-input" id="importLinkUrl" placeholder="인스타그램 또는 유튜브 링크 붙여넣기"><div class="field-label">설명·캡션을 같이 붙이면 더 정확해요 (선택)</div><textarea class="text-input" id="importLinkText" rows="4" maxlength="4000" placeholder="영상 설명에 장소 이름이 있으면 붙여넣어주세요"></textarea><button class="primary create-submit" type="button" id="importLinkBtn" onclick="runLinkImport()">링크에서 장소 뽑기</button></div>
 <div id="importStatus" aria-live="polite" style="margin-top:12px;line-height:1.6"></div><div id="importPreview"></div>
