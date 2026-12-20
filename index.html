@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-178';
+window.__RP_BUILD='2026-12-15-179';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -56,7 +56,7 @@ window.addEventListener('load',function(){
   .search{display:flex;gap:8px;margin:16px 0}.search input{flex:1;border:1px solid var(--line);border-radius:14px;padding:13px 14px;outline:none;background:#fbfcfe}.search input:focus{border-color:var(--blue);background:#fff}
   .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 11px;font-weight:700;color:#465364}.chip.active{background:var(--ink);color:#fff;border-color:var(--ink)}
   .days{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:8px;margin:14px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}.day{border:1px solid var(--line);background:#fff;border-radius:14px;padding:11px;text-align:left}.day b{display:block}.day span{font-size:11.5px;color:var(--muted)}.day.active{border-color:var(--blue);background:var(--blue-soft);color:var(--blue)}
-  .section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:20px 0 10px}.route-head-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}.route-opt-btn{border:1px solid #bfdbfe;background:#eff6ff;color:var(--blue);border-radius:999px;padding:7px 11px;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap}.route-opt-btn:active{transform:scale(.98)}.section-head h2{font-size:16px;margin:0}.section-head span{font-size:12px;color:var(--muted)}
+  .section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:20px 0 10px}.route-head-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}.route-opt-btn{border:1px solid #bfdbfe;background:#eff6ff;color:var(--blue);border-radius:999px;padding:7px 11px;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap}.route-opt-btn:active{transform:scale(.98)}.route-opt-btn:disabled{opacity:.42;cursor:default;transform:none}.section-head h2{font-size:16px;margin:0}.section-head span{font-size:12px;color:var(--muted)}
   .timeline{position:relative;display:grid;gap:10px}.timeline:before{content:"";position:absolute;left:17px;top:18px;bottom:18px;width:2px;background:#dbe7ff}
   .place{position:relative;display:grid;grid-template-columns:36px 1fr auto;gap:11px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:13px}
   .num{width:34px;height:34px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:900;z-index:1;border:3px solid #fff;box-shadow:0 4px 14px rgba(37,99,235,.28)}
@@ -1263,7 +1263,7 @@ window.addEventListener('load',function(){
       <div class="cat-bar" id="categoryBar"><button class="cat-btn" type="button" onclick="searchCategory('맛집')">맛집</button><button class="cat-btn" type="button" onclick="searchCategory('카페')">카페</button><button class="cat-btn" type="button" onclick="searchCategory('약국')">약국</button><button class="cat-btn" type="button" onclick="searchCategory('병원')">병원</button><button class="cat-btn" type="button" onclick="searchCategory('편의점')">편의점</button><button class="cat-btn" type="button" onclick="searchCategory('마트')">마트</button></div>
       <button class="custom-place-add" id="customPlaceAddBtn" type="button" onclick="openAddCustomPlaceModal()">＋ 자유 일정 추가 <span style="font-weight:700;opacity:.75">투어·예약 일정 등</span></button>
       <div class="planner-tools"><span class="save-status" aria-live="polite"></span><button class="lodging-chip empty" id="lodgingChip" type="button" onclick="openLodgingModal()">⌂ 숙소 설정</button><button class="planner-menu-btn" type="button" aria-label="더보기" aria-haspopup="menu" onclick="togglePlannerMenu(event)">···</button><div class="planner-menu" id="plannerMenu" role="menu" hidden><button type="button" role="menuitem" id="tripTitleMenuBtn" onclick="closePlannerMenu();openTripTitleModal()">여행 제목 수정</button><button type="button" role="menuitem" id="tripDatesMenuBtn" onclick="closePlannerMenu();openTripDatesModal()">여행 기간 수정</button><button type="button" role="menuitem" onclick="closePlannerMenu();openAddCityModal()">+ 도시 추가</button><button type="button" role="menuitemcheckbox" aria-checked="false" class="menu-toggle" id="travelHideToggleBtn" onclick="toggleDayTravelHidden()"><span data-menu-label>이동칸 숨기기</span><span class="menu-switch" aria-hidden="true"></span></button><button type="button" role="menuitemcheckbox" aria-checked="false" class="menu-toggle" id="timeToggleBtn" onclick="toggleTimeDisplay()"><span data-menu-label>시간 표시</span><span class="menu-switch" aria-hidden="true"></span></button></div></div><div class="city-bar" id="cityBar"></div><div class="days" id="days"></div>
-      <div class="section-head"><h2 id="dayTitle">1일차 동선</h2><div class="route-head-actions"><span id="routeMeta">4곳 · 약 5.2km</span><button class="route-opt-btn" id="routeOptimizeBtn" type="button" onclick="optimizeCurrentDayRoute()" title="숙소 출발·복귀 기준으로 오늘 장소 순서를 동선대로 바꿔요">동선 최적화</button></div></div>
+      <div class="section-head"><h2 id="dayTitle">1일차 동선</h2><div class="route-head-actions"><span id="routeMeta">4곳 · 약 5.2km</span><button class="route-opt-btn" id="undoItineraryBtn" type="button" onclick="undoItineraryChange()" title="장소 삭제·순서 변경·동선 최적화·날짜 이동을 되돌려요" disabled>↩ 되돌리기</button><button class="route-opt-btn" id="routeOptimizeBtn" type="button" onclick="optimizeCurrentDayRoute()" title="숙소 출발·복귀 기준으로 오늘 장소 순서를 동선대로 바꿔요">동선 최적화</button></div></div>
       <div class="travel-tools" id="travelTools" hidden><span id="travelBasis">현지 오전 8시 출발 기준 예상</span></div>
       <div class="time-tools" id="timeTools" hidden><label>시작 시간 <input id="dayStartTime" type="time" value="09:00" onchange="setDayStartTime(this.value)"></label><span>체류시간과 이동시간으로 도착~종료가 자동 계산돼요.</span></div>
       <div id="todayGuide"></div><div class="timeline" id="timeline"></div>
@@ -2020,7 +2020,7 @@ let userOpenedTrip=false;
 function openTrip(id){
  userOpenedTrip=true;
  const t=trips.find(x=>x.id===id)||trips[0];
- ensureTripCities(t);activeTrip=t;daysData=t.days;current=0;plannerTab='itinerary';infoFormDirty=false;mapFitPending=true;mapOverview=false;closePoiCard();closeSearchResults();
+ ensureTripCities(t);activeTrip=t;daysData=t.days;current=0;clearItineraryUndo();plannerTab='itinerary';infoFormDirty=false;mapFitPending=true;mapOverview=false;closePoiCard();closeSearchResults();
  updatePlannerHeader();applyLocationBias();render();showScreen('planner');loadTripPhotos(t);loadTripBudget(t);
 }
 function applyLocationBias(){
@@ -5998,7 +5998,7 @@ function render(options={}){
  updatePlannerHeader();
  document.querySelector('#dayTitle').textContent=d.label+' · '+city.name+' 동선';
  document.querySelector('#routeMeta').textContent=d.places.length?d.places.length+'곳 · 지도에서 확인 중':'아직 장소가 없어요';
- const routeOptBtn=document.querySelector('#routeOptimizeBtn');if(routeOptBtn)routeOptBtn.hidden=isSampleReadOnly()||d.places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)).length<3;
+ const routeOptBtn=document.querySelector('#routeOptimizeBtn');if(routeOptBtn)routeOptBtn.hidden=isSampleReadOnly()||d.places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)).length<3;updateUndoButton();
  const placeCardHtml=(p,i)=>{
   const custom=isCustomPlace(p);
   const memo=String(p.memo||'').trim();
@@ -6395,17 +6395,57 @@ function saveTransfer(){
  };
  closeTransferModal();render();
 }
+let itineraryUndoStack=[];
+function clonePlacesForUndo(places){try{return structuredClone(places||[]);}catch(e){return JSON.parse(JSON.stringify(places||[]));}}
+function pushItineraryUndo(label){
+ if(isSampleReadOnly()||!activeTrip||!Array.isArray(daysData))return;
+ itineraryUndoStack.push({tripId:activeTrip.id,current,label:label||'일정 변경',days:daysData.map(d=>clonePlacesForUndo(d.places))});
+ if(itineraryUndoStack.length>30)itineraryUndoStack.shift();
+ updateUndoButton();
+}
+function clearItineraryUndo(){itineraryUndoStack=[];updateUndoButton();}
+function updateUndoButton(){
+ const btn=document.querySelector('#undoItineraryBtn');if(!btn)return;
+ const last=itineraryUndoStack[itineraryUndoStack.length-1];
+ btn.disabled=!last||isSampleReadOnly();
+ btn.title=last?last.label+' 되돌리기':'장소 삭제·순서 변경·동선 최적화·날짜 이동을 되돌려요';
+}
+function undoItineraryChange(){
+ if(isSampleReadOnly())return;
+ const snap=itineraryUndoStack.pop();
+ if(!snap){updateUndoButton();showAppToast('되돌릴 일정 변경이 없어요.');return;}
+ if(!activeTrip||snap.tripId!==activeTrip.id||snap.days.length!==daysData.length){updateUndoButton();showAppToast('여행이 바뀌어 되돌릴 수 없어요.');return;}
+ snap.days.forEach((places,i)=>{daysData[i].places=clonePlacesForUndo(places);});
+ current=Math.min(snap.current,daysData.length-1);selectedPlaceIndex=-1;mapOverview=false;mapFitPending=true;
+ render();renderTripList();schedulePersistActiveTrip();
+ showAppToast(snap.label+' 전으로 되돌렸어요.');
+}
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&String(e.key).toLowerCase()==='z'){
+  const tag=document.activeElement&&document.activeElement.tagName;
+  if(tag==='INPUT'||tag==='TEXTAREA'||document.activeElement&&document.activeElement.isContentEditable)return;
+  if(itineraryUndoStack.length){e.preventDefault();undoItineraryChange();}
+ }
+});
 function reorderPlace(from,to){
  if(isSampleReadOnly())return;
  const a=daysData[current].places;
  if(from===to||from<0||to<0||from>=a.length||to>=a.length)return;
+ pushItineraryUndo('순서 변경');
  const [moved]=a.splice(from,1);
  a.splice(to,0,moved);
  // render()가 핀 번호·동선·구간 이동 시간(캐시 재사용)을 다시 그린다. 지도 확대 상태는 유지된다.
  render();renderTripList();
+ showAppToast(moved.name+' 순서를 바꿨어요.','되돌리기','undoItineraryChange()');
 }
 function movePlace(i,dir){reorderPlace(i,i+dir)}
-function removePlace(i){if(isSampleReadOnly())return;daysData[current].places.splice(i,1);render();renderTripList()}
+function removePlace(i){
+ if(isSampleReadOnly())return;
+ const place=daysData[current].places[i];if(!place)return;
+ pushItineraryUndo('장소 삭제');
+ daysData[current].places.splice(i,1);selectedPlaceIndex=-1;render();renderTripList();
+ showAppToast(place.name+'을(를) 삭제했어요.','되돌리기','undoItineraryChange()');
+}
 
 
 // ── Places 호출 캐시 (기기 저장) ─────────────────────
@@ -6679,12 +6719,14 @@ function openMoveDayModal(i){
 function closeMoveDayModal(){const m=document.querySelector('#moveDayModal');if(m)m.classList.remove('active');rpHistClose('modal:moveDayModal');}
 function movePlaceToDay(targetDay){
  if(isSampleReadOnly()||targetDay===current||movingPlaceIndex<0)return;
- const [place]=daysData[current].places.splice(movingPlaceIndex,1);
+ const place=daysData[current].places[movingPlaceIndex];
  if(!place)return;
+ pushItineraryUndo('날짜 이동');
+ daysData[current].places.splice(movingPlaceIndex,1);
  daysData[targetDay].places.push(place);
  closeMoveDayModal();
- showAppToast(place.name+'을(를) '+daysData[targetDay].label+'로 옮겼어요.');
  selectedPlaceIndex=-1;render();renderTripList();
+ showAppToast(place.name+'을(를) '+daysData[targetDay].label+'로 옮겼어요.','되돌리기','undoItineraryChange()');
 }
 let floatingMenuState=null;
 function restoreFloatingMenu(menu){
@@ -7548,17 +7590,13 @@ function optimizeCurrentDayRoute(){
  if(!changed){showAppToast('이미 동선이 잘 정리돼 있어요 😊');return;}
  const routeKm=order=>aiRouteMetrics(order).distanceKm+(order.length?aiDistanceKm(anchorStart,order[0])+aiDistanceKm(order[order.length-1],anchorEnd):0);
  const beforeKm=routeKm(original),afterKm=routeKm(best);
+ pushItineraryUndo('동선 최적화');
  lastRouteOptimization={dayIndex:current,places:original};
  day.places=best;mapOverview=false;mapFitPending=true;render();schedulePersistActiveTrip();
  const saved=Math.max(0,beforeKm-afterKm);
- showAppToast('동선대로 착 바꿨어요 😊'+(saved>=0.1?' 숙소 기준 약 '+saved.toFixed(1)+'km 줄었어요.':''),'되돌리기','undoRouteOptimization()');
+ showAppToast('동선대로 착 바꿨어요 😊'+(saved>=0.1?' 숙소 기준 약 '+saved.toFixed(1)+'km 줄었어요.':''),'되돌리기','undoItineraryChange()');
 }
-function undoRouteOptimization(){
- if(!lastRouteOptimization||isSampleReadOnly())return;
- const day=daysData[lastRouteOptimization.dayIndex];
- if(day)day.places=lastRouteOptimization.places;
- lastRouteOptimization=null;mapFitPending=true;render();schedulePersistActiveTrip();showAppToast('최적화 전 순서로 되돌렸어요.');
-}
+function undoRouteOptimization(){lastRouteOptimization=null;undoItineraryChange();}
 
 function orderAiDayPlaces(day,addedPlaces,city,hadExisting,anchor=null){
  const addedSet=new Set(addedPlaces);
