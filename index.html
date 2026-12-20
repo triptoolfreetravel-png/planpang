@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-191';
+window.__RP_BUILD='2026-12-15-192';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -4066,6 +4066,7 @@ function addPoiToItinerary(force=false,poiOverride=null,dayIndexOverride=null){
  if(dayIndex===current)render({focusPlace:newPlace,firstPlace:wasEmpty});
  else render();
  if(currentPoi&&((poi.placeId&&currentPoi.placeId===poi.placeId)||currentPoi.name===poi.name))renderPoiCard(poi);
+ showAppToast('장소가 추가되었어요');
 }
 function addPoiToFood(kind){
  if(isSampleReadOnly()||!currentPoi||!activeTrip)return;
@@ -6642,7 +6643,7 @@ function addSavedFoodPlace(si){
  const it=(activeTrip.savedFoodPlaces||[])[si];if(!it||foodAlreadyInDay(it,foodTargetDay))return;
  const label=it.kind==='cafe'?'카페':'맛집';
  daysData[foodTargetDay].places.push({name:it.name,meta:it.address||label,tag:label,cls:'food',lat:it.lat,lng:it.lng,placeId:it.placeId||'',address:it.address||'',rating:it.rating||null,userRatingCount:it.userRatingCount||null,types:it.types||[],primaryType:it.primaryType||'',cityName:dayCity(activeTrip,foodTargetDay).name,utcOffsetMinutes:Number.isFinite(it.utcOffsetMinutes)?it.utcOffsetMinutes:null,stayMinutes:it.kind==='cafe'?60:75});
- showAppToast(it.name+'을(를) '+daysData[foodTargetDay].label+' 일정에 추가했어요.');
+ showAppToast('장소가 추가되었어요');
  if(foodTargetDay===current)render();else{schedulePersistActiveTrip();renderTripList();}
  renderFoodSection(false);if(mapsReady&&gmap)renderMap();
 }
@@ -9952,7 +9953,9 @@ async function runScreenshotImport(){
 }
 async function runLinkImport(){
  if(!await requireImportLogin())return;
- const url=document.querySelector('#importLinkUrl').value.trim();
+ const rawUrl=document.querySelector('#importLinkUrl').value.trim();
+ const urlMatch=rawUrl.match(/https?:\/\/[^\s]+|(?:www\.|m\.)?(?:youtube\.com|youtu\.be|instagram\.com)\/[^\s]+/i);
+ const url=(urlMatch?urlMatch[0]:rawUrl).replace(/[),.!?]+$/,'');
  const text=document.querySelector('#importLinkText').value.trim();
  const status=document.querySelector('#importStatus');
  if(!url&&!text){status.textContent='링크나 영상 설명을 넣어주세요.';return;}
@@ -10121,7 +10124,7 @@ initAuthAndTrips();
 <div class="city-grid" style="grid-template-columns:repeat(2,1fr)"><button type="button" class="city" id="importTabShot" onclick="setImportTab('shot')">예약 스크린샷</button><button type="button" class="city" id="importTabLink" onclick="setImportTab('link')">인스타·유튜브 링크</button></div>
 <div class="field-label">넣을 여행</div><select class="text-input" id="importTripSelect" onchange="renderImportPreview()"></select><p style="color:var(--muted);font-size:12px;line-height:1.55;margin:6px 2px 0">‘새 여행으로 만들기’를 고르면 내용을 읽은 뒤 여행 이름·도시·기간을 정하는 창이 떠요. 읽은 도시와 날짜는 미리 채워드려요.</p>
 <div id="importShotPane"><div class="field-label">항공권·호텔·투어 예약 캡처·PDF</div><input class="text-input" id="importShotFile" type="file" accept=".pdf,application/pdf,image/*"><p style="color:var(--muted);font-size:12px;line-height:1.55">날짜·시간·장소를 읽어 항공·숙소 정보와 날짜별 일정에 등록해요. 등록 전에 내용을 확인합니다.</p><button class="primary create-submit" type="button" id="importShotBtn" onclick="runScreenshotImport()">캡처 읽어오기</button></div>
-<div id="importLinkPane" hidden><div class="field-label">여행 릴스·영상 링크</div><input class="text-input" id="importLinkUrl" placeholder="인스타그램 또는 유튜브 링크 붙여넣기"><div class="field-label">뽑을 조건이나 설명·캡션 (선택)</div><textarea class="text-input" id="importLinkText" rows="4" maxlength="12000" placeholder="예: 맛집이랑 카페만 뽑아줘 / 또는 영상 설명·캡션 붙여넣기"></textarea><button class="primary create-submit" type="button" id="importLinkBtn" onclick="runLinkImport()">링크에서 장소 뽑기</button></div>
+<div id="importLinkPane" hidden><div class="field-label">여행 릴스·영상 링크</div><input class="text-input" id="importLinkUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="인스타그램 또는 유튜브 링크 붙여넣기"><div class="field-label">뽑을 조건이나 설명·캡션 (선택)</div><textarea class="text-input" id="importLinkText" rows="4" maxlength="12000" placeholder="예: 맛집이랑 카페만 뽑아줘 / 또는 영상 설명·캡션 붙여넣기"></textarea><button class="primary create-submit" type="button" id="importLinkBtn" onclick="runLinkImport()">링크에서 장소 뽑기</button></div>
 <div id="importStatus" aria-live="polite" style="margin-top:12px;line-height:1.6"></div><div id="importPreview"></div>
 </div></div>
 <div class="modal-backdrop" id="voucherModal" onclick="if(event.target===this)closeVoucherModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start;gap:12px"><h2 id="voucherModalTitle" style="word-break:break-all">바우처</h2><button class="icon" type="button" onclick="closeVoucherModal()">×</button></div><div id="voucherModalBody"></div><a id="voucherDownload" class="primary create-submit" style="display:block;text-align:center;text-decoration:none;margin-top:12px" href="#">파일로 저장·열기</a></div></div>
