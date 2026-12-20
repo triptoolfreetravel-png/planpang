@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-151';
+window.__RP_BUILD='2026-12-15-152';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -9216,7 +9216,7 @@ function renderChecklistSection(){
  const done=items.filter(x=>x.done).length;
  el.innerHTML=`<div class="checklist-wrap"><h2 style="margin:4px 0">여행 체크리스트</h2><p style="color:var(--muted);line-height:1.55">준비물과 예약 확인할 것을 적어두세요. ${items.length?done+'/'+items.length+' 완료':''}</p>
  ${isSampleReadOnly()?'':`<form class="checklist-add" onsubmit="addChecklistItem(event)"><input class="text-input" id="checklistInput" maxlength="120" placeholder="예: 여권, 충전기, 입장권 예약 확인"><button class="primary" type="submit">추가</button></form>
- <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" type="button" onclick="addDefaultChecklist()">기본 준비물 넣기</button></div>`}
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" type="button" onclick="addDefaultChecklist()">기본 준비물 전체 넣기</button>${DEFAULT_CHECKLIST_GROUPS.map(g=>`<button class="ghost" type="button" onclick="addDefaultChecklist('${g.id}')">${g.label}</button>`).join('')}</div>`}
  ${items.length?items.map((item,i)=>`<div class="check-item ${item.done?'done':''}"><input type="checkbox" ${item.done?'checked':''} ${isSampleReadOnly()?'disabled':''} onchange="toggleChecklistItem(${i},this.checked)" aria-label="${esc(item.text)} 완료"><span>${esc(item.text)}</span>${isSampleReadOnly()?'':`<button class="ghost" type="button" onclick="deleteChecklistItem(${i})">삭제</button>`}</div>`).join(''):'<div class="empty-state"><b>아직 체크리스트가 비어 있어요</b>위 칸에 준비물을 적거나 기본 준비물을 넣어보세요.</div>'}
  </div>`;
 }
@@ -9226,11 +9226,24 @@ function addChecklistItem(event){
  tripChecklist().push({id:'check-'+Date.now(),text,done:false});
  renderChecklistSection();schedulePersistActiveTrip();
 }
-function addDefaultChecklist(){
- const defaults=['여권·신분증','항공권·숙소 예약 확인','입장권·투어 바우처','충전기·보조배터리','상비약','환전·카드 해외결제 확인'];
+const DEFAULT_CHECKLIST_GROUPS=[
+ {id:'docs',label:'서류·예약',items:[['여권','[서류] 여권 (유효기간 6개월 이상 확인)'],['신분증','[서류] 신분증·운전면허증'],['항공권','[예약] 항공권 예약 확인·모바일 체크인'],['숙소','[예약] 숙소 예약 확인·주소 저장'],['바우처','[예약] 입장권·투어 바우처 저장'],['보험','[서류] 여행자보험 가입·증권 저장'],['비자','[서류] 비자·입국 서류 확인'],['여권사본','[서류] 여권 사본·사진 백업']]},
+ {id:'money',label:'돈·통신',items:[['환전','[돈] 환전·현지 현금 준비'],['해외결제','[돈] 카드 해외결제·한도 확인'],['유심','[통신] 유심·eSIM·로밍 준비'],['비상금','[돈] 비상금·예비 카드 분리 보관']]},
+ {id:'device',label:'전자기기',items:[['충전기','[전자] 휴대폰 충전기·케이블'],['보조배터리','[전자] 보조배터리 (기내 반입 확인)'],['어댑터','[전자] 멀티 어댑터·돼지코'],['이어폰','[전자] 이어폰·헤드폰'],['카메라','[전자] 카메라·메모리 카드']]},
+ {id:'health',label:'약·세면',items:[['상비약','[약] 상비약 (소화제·진통제·지사제)'],['처방약','[약] 처방약·처방전'],['세면','[세면] 칫솔·치약·세면도구'],['선크림','[세면] 선크림·립밤'],['물티슈','[세면] 물티슈·휴지·손소독제']]},
+ {id:'clothes',label:'옷·수영',items:[['옷','[옷] 속옷·양말·잠옷'],['겉옷','[옷] 날씨 맞는 겉옷·우산'],['신발','[옷] 편한 신발·샌들'],['수영복','[수영] 수영복·수경'],['방수팩','[수영] 방수팩·비치타월'],['모자','[옷] 모자·선글라스']]}
+];
+function addDefaultChecklist(groupId){
+ const groups=groupId?DEFAULT_CHECKLIST_GROUPS.filter(g=>g.id===groupId):DEFAULT_CHECKLIST_GROUPS;
  const items=tripChecklist();
- defaults.forEach(text=>{if(!items.some(x=>x.text===text))items.push({id:'check-'+Date.now()+'-'+text,text,done:false});});
+ const norm=s=>String(s||'').replace(/[\s·\[\]()]/g,'').toLowerCase();
+ let added=0;
+ groups.forEach(g=>g.items.forEach(([key,text])=>{
+  const exists=items.some(x=>norm(x.text)===norm(text)||norm(x.text).includes(norm(key)));
+  if(!exists){items.push({id:'check-'+Date.now()+'-'+key+'-'+Math.random().toString(36).slice(2,7),text,done:false});added++;}
+ }));
  renderChecklistSection();schedulePersistActiveTrip();
+ if(typeof showAppToast==='function')showAppToast(added?added+'개 준비물을 넣었어요':'이미 다 들어 있어요');
 }
 function toggleChecklistItem(i,done){const item=tripChecklist()[i];if(!item)return;item.done=!!done;renderChecklistSection();schedulePersistActiveTrip();}
 function deleteChecklistItem(i){tripChecklist().splice(i,1);renderChecklistSection();schedulePersistActiveTrip();}
