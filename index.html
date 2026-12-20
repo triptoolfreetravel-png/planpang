@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-183';
+window.__RP_BUILD='2026-12-15-184';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -6540,10 +6540,21 @@ async function rpSharedPlaceCacheGet(item){
  }catch(e){}
  return undefined;
 }
-function rpSharedPlaceCacheSet(item,result){
- rpSharedPlaceCacheMem.set(item.key,result);
- rpPlacesCacheSet(item.key,result);
- fetch(API_BASE+'/api/places/cache/store',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({items:[{...item,result}]})}).catch(()=>{});
+function rpSharedPlaceCacheSet(item,result,aliases=[]){
+ const items=[item,...aliases].filter((entry,index,all)=>entry&&entry.key&&all.findIndex(other=>other.key===entry.key)===index);
+ items.forEach(entry=>{
+  rpSharedPlaceCacheMem.set(entry.key,result);
+  rpPlacesCacheSet(entry.key,result);
+ });
+ fetch(API_BASE+'/api/places/cache/store',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({items:items.map(entry=>({...entry,result}))})}).catch(()=>{});
+}
+function rpPlaceCacheNorm(v){
+ return rpCacheNorm(v).replace(/[^\p{L}\p{N}]+/gu,'');
+}
+function rpAiVerifyCacheItem(city,placeName,strictName=false){
+ const name=rpPlaceCacheNorm(placeName);
+ if(!name)return null;
+ return {namespace:'ai-verify',key:['ai-verify',rpPlaceCacheNorm(city.name),strictName?'strict':'normal',name].join('|'),cityName:city.name,placeName:String(placeName||'')};
 }
 
 // ── 맛집·카페 탭 / 다른 날짜로 이동 ─────────────────────
@@ -6649,7 +6660,7 @@ async function fetchFoodPlaces(query){
  const textQuery=ctx.routeBased?cleanQuery:(cleanQuery.includes(city.name)?cleanQuery:cleanQuery+' '+city.name);
  const batches=await Promise.all(centers.map(async center=>{
   const cacheKey=ctx.routeBased
-   ? ['food-list',rpCacheNorm(city.name),center.lat.toFixed(3),center.lng.toFixed(3),foodKind,rpCacheNorm(cleanQuery)].join('|')
+   ? ['food-list',rpCacheNorm(city.name),center.lat.toFixed(2),center.lng.toFixed(2),foodKind,rpCacheNorm(cleanQuery)].join('|')
    : ['food-list',rpCacheNorm(city.name),center.lat.toFixed(1),center.lng.toFixed(1),foodKind,rpCacheNorm(cleanQuery.includes(city.name)?cleanQuery:city.name+' '+cleanQuery)].join('|');
   const cacheItem={namespace:'food-list',key:cacheKey,cityName:city.name,placeName:cleanQuery};
   let cached=rpPlacesCacheGet(cacheKey);
@@ -8028,10 +8039,10 @@ async function verifyAiPlace(candidate,city,strictName=false){
   if(isNonItineraryPlaceName(candidate.name)||isNonItineraryPlaceName(candidate.localName))return null;
   // 다른 도시명 자체를 적은 항목은 현재 도시의 동명 상호로 대체할 수 없다.
   if(isOtherCityMustItem(candidate.mustVisitFor,city)||isOtherCityMustItem(candidate.name,city))return {farPlace:true,distanceKm:999};
-  const cacheKey=['ai-verify',rpCacheNorm(city.name),center.lat.toFixed(1),center.lng.toFixed(1),strictName?'strict':'normal',rpCacheNorm(candidate.searchName),rpCacheNorm(candidate.localName),rpCacheNorm(candidate.name)].join('|');
-  const cacheItem={namespace:'ai-verify',key:cacheKey,cityName:city.name,placeName:candidate.localName||candidate.name||candidate.searchName||''};
-  let cached=rpPlacesCacheGet(cacheKey);
-  if(cached===undefined)cached=await rpSharedPlaceCacheGet(cacheItem);
+  const cacheItem=rpAiVerifyCacheItem(city,candidate.localName||candidate.name||candidate.searchName||'',strictName);
+  const cacheKey=cacheItem?cacheItem.key:'';
+  let cached=cacheKey?rpPlacesCacheGet(cacheKey):undefined;
+  if(cached===undefined&&cacheItem)cached=await rpSharedPlaceCacheGet(cacheItem);
   if(cached!==undefined){
    if(!cached)return null;
    if(cached.farPlace)return {farPlace:true,distanceKm:cached.distanceKm};
@@ -8074,7 +8085,7 @@ async function verifyAiPlace(candidate,city,strictName=false){
   }
   if(!place){
    const miss=farDistanceKm!==null?{farPlace:true,distanceKm:farDistanceKm}:null;
-   rpSharedPlaceCacheSet(cacheItem,miss);
+   if(cacheItem)rpSharedPlaceCacheSet(cacheItem,miss);
    return miss;
   }
   const verified={
@@ -8086,7 +8097,11 @@ async function verifyAiPlace(candidate,city,strictName=false){
    types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',
    utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null
   };
-  rpSharedPlaceCacheSet(cacheItem,verified);
+  if(cacheItem){
+   const aliases=[candidate.name,candidate.localName,candidate.searchName,verified.name]
+    .map(name=>rpAiVerifyCacheItem(city,name,strictName)).filter(Boolean);
+   rpSharedPlaceCacheSet(cacheItem,verified,aliases);
+  }
   return {...verified,
    tag:candidate.type||'관광',cls:candidate.type==='맛집'||candidate.type==='카페'?'food':'',
    cityName:city.name,
