@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-174';
+window.__RP_BUILD='2026-12-15-175';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -9985,8 +9985,8 @@ async function applyLinkImport(existingTrip=null,selection=null){
   if(cand.confidence!=='low'){
    try{place=await verifyAiPlace({name:cand.name,localName:cand.localName||'',type:cand.type||'관광',reason:cand.reason||'링크에서 가져온 장소예요',stayMinutes:90},city,true);}catch(e){}
   }
-  if(place&&!place.farPlace){place.memo='출처: '+(importResult.url||'여행 링크');daysData[current].places.push(place);}
-  else daysData[current].places.push({name:cand.name,meta:cand.city||'',tag:'후보',type:'custom',custom:true,memo:'확인 필요 후보 · 출처: '+(importResult.url||'여행 링크')+(cand.evidence?' · 근거: '+cand.evidence:''),stayMinutes:90});
+  if(place&&!place.farPlace){delete place.memo;daysData[current].places.push(place);}
+  else daysData[current].places.push({name:cand.name,meta:cand.city||'',tag:'후보',type:'custom',custom:true,memo:'',stayMinutes:90});
   added++;
  }
  closeImportModal();render();renderTripList();schedulePersistActiveTrip();
