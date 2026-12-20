@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-162';
+window.__RP_BUILD='2026-12-15-163';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1037,10 +1037,18 @@ window.addEventListener('load',function(){
   .budget-bar i{transition:width .5s ease}
   .ai-progress{height:7px;border-radius:999px;background:#e8eef7;overflow:hidden;margin:16px 4px 4px}
   .ai-progress i{display:block;height:100%;width:38%;border-radius:999px;background:linear-gradient(90deg,var(--blue),var(--green));animation:aiProgressSlide 1.5s ease-in-out infinite}
+
+  .import-loading{border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:#f8fbff}
+  .import-loading-row{display:flex;align-items:center;gap:10px;font-weight:700}
+  .import-spinner{width:20px;height:20px;flex:0 0 auto;border-radius:50%;border:3px solid #dbeafe;border-top-color:var(--blue);animation:importSpin .8s linear infinite}
+  @keyframes importSpin{to{transform:rotate(360deg)}}
+  .import-progress{height:7px;border-radius:999px;background:#e8eef7;overflow:hidden;margin-top:12px}
+  .import-progress i{display:block;height:100%;width:8%;border-radius:999px;background:linear-gradient(90deg,var(--blue),var(--green));transition:width .7s ease}
+  .import-loading-sub{color:var(--muted);font-size:12px;margin-top:8px}
   @keyframes aiProgressSlide{0%{transform:translateX(-110%)}55%{transform:translateX(90%)}100%{transform:translateX(280%)}}
   @media(prefers-reduced-motion:reduce){
     .chip,.city,.explore-filter,.day,.option,.planner-tab,.travel-tools-tabs button,.country-info button,.segment-hide-row input,.segment-hide-row input::after,.budget-bar i{transition:none}
-    .app-toast,.skeleton-line,.ai-progress i{animation:none}
+    .app-toast,.skeleton-line,.ai-progress i,.import-spinner{animation:none}
   }
   /* 예산 모달 잘림 방지: 모달은 화면 기준으로 띄우고 좌우 여백을 보장한다 */
   .modal-backdrop{position:fixed;inset:0;width:100vw;height:100dvh;padding:16px;align-items:center;justify-content:center;overflow:hidden}
@@ -9650,7 +9658,7 @@ function openImportModal(tab='link'){
  document.querySelector('#importModal').classList.add('active');rpHistPush('modal:importModal');
  if(!currentUser&&sessionToken)ensureCurrentUser();
 }
-function closeImportModal(){document.querySelector('#importModal').classList.remove('active');rpHistClose('modal:importModal');}
+function closeImportModal(){stopImportLoading();document.querySelector('#importModal').classList.remove('active');rpHistClose('modal:importModal');}
 function setImportTab(tab){
  importTab=tab;
  document.querySelector('#importShotPane').hidden=tab!=='shot';
@@ -9667,12 +9675,26 @@ async function requireImportLogin(){
  if(!currentUser){closeImportModal();showScreen('login');showAppToast('가져오기는 로그인 후 무료로 쓸 수 있어요.');return false;}
  return true;
 }
+
+let importLoadingTimer=null;
+function startImportLoading(status,stages){
+ stopImportLoading();
+ const started=Date.now();
+ const render=()=>{
+  const elapsed=(Date.now()-started)/1000;
+  let idx=0; stages.forEach((st,i)=>{if(elapsed>=st.at)idx=i;});
+  const pct=Math.min(92,Math.round(8+elapsed*3.2));
+  status.innerHTML='<div class="import-loading" role="status"><div class="import-loading-row"><span class="import-spinner" aria-hidden="true"></span><span>'+esc(stages[idx].text)+'</span></div><div class="import-progress" role="progressbar" aria-label="가져오기 진행 상황" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><i style="width:'+pct+'%"></i></div><div class="import-loading-sub">조금만 기다려주세요. 화면을 닫지 않으면 찾은 장소를 바로 보여드릴게요.</div></div>';
+ };
+ render(); importLoadingTimer=setInterval(render,700);
+}
+function stopImportLoading(){if(importLoadingTimer){clearInterval(importLoadingTimer);importLoadingTimer=null;}}
 async function runScreenshotImport(){
  if(!await requireImportLogin())return;
  const file=document.querySelector('#importShotFile').files[0];
  const status=document.querySelector('#importStatus');
  if(!file){status.textContent='예약 캡처 이미지나 PDF를 먼저 골라주세요.';return;}
- const btn=document.querySelector('#importShotBtn');btn.disabled=true;btn.textContent='캡처 읽는 중…';
+ const btn=document.querySelector('#importShotBtn');btn.disabled=true;btn.textContent='캡처 읽는 중…';startImportLoading(status,[{at:0,text:'예약 내용을 읽고 있어요'},{at:4,text:'날짜와 장소를 확인하고 있어요'},{at:10,text:'거의 다 됐어요'}]);
  try{
   const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name||'');
   if(isPdf&&file.size>8000000)throw new Error('PDF는 8MB 이하만 읽을 수 있어요.');
@@ -9683,7 +9705,7 @@ async function runScreenshotImport(){
   importResult={kind:'shot',data:payload};
   renderImportPreview();
  }catch(e){status.textContent=e.message||'캡처를 읽지 못했어요. 선명한 캡처로 다시 시도해주세요.';}
- finally{btn.disabled=false;btn.textContent='캡처 읽어오기';}
+ finally{stopImportLoading();btn.disabled=false;btn.textContent='캡처 읽어오기';}
 }
 async function runLinkImport(){
  if(!await requireImportLogin())return;
@@ -9691,7 +9713,7 @@ async function runLinkImport(){
  const text=document.querySelector('#importLinkText').value.trim();
  const status=document.querySelector('#importStatus');
  if(!url&&!text){status.textContent='링크나 영상 설명을 넣어주세요.';return;}
- const btn=document.querySelector('#importLinkBtn');btn.disabled=true;btn.textContent='장소 뽑는 중…';
+ const btn=document.querySelector('#importLinkBtn');btn.disabled=true;btn.textContent='장소 뽑는 중…';startImportLoading(status,[{at:0,text:'영상을 분석하고 있어요'},{at:5,text:'장면을 살펴보고 있어요'},{at:11,text:'장소를 추출하고 있어요'},{at:20,text:'찾은 장소를 확인하고 있어요'},{at:32,text:'거의 다 됐어요'}]);
  try{
   const res=await fetch(API_BASE+'/api/import/link',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({url,text})});
   const payload=await res.json().catch(()=>({}));
@@ -9699,7 +9721,7 @@ async function runLinkImport(){
   importResult={kind:'link',data:payload,url};
   renderImportPreview();
  }catch(e){status.textContent=e.message||'링크에서 장소를 뽑지 못했어요. 설명을 같이 붙여보세요.';}
- finally{btn.disabled=false;btn.textContent='링크에서 장소 뽑기';}
+ finally{stopImportLoading();btn.disabled=false;btn.textContent='링크에서 장소 뽑기';}
 }
 function renderImportPreview(){
  const box=document.querySelector('#importPreview'),status=document.querySelector('#importStatus');
