@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-190';
+window.__RP_BUILD='2026-12-15-191';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -6106,10 +6106,10 @@ function setPlannerTab(tab){
  if(tab==='budget')renderBudgetSection();
  if(tab==='info')renderInfoSection();
  if(tab==='checklist')renderChecklistSection();
- if(tab==='food'){foodTargetDay=current;renderFoodSection(true);if(mapsReady&&gmap)renderMap();}
+ if(tab==='food'){foodTargetDay=current;renderFoodSection(false);if(mapsReady&&gmap)renderMap();}
  if(tab==='itinerary'&&typeof mapsReady!=='undefined'&&mapsReady&&gmap)renderMap();
 }
-function selectDay(i){current=i;mapOverview=false;mapFitPending=true;closePoiCard();closeSearchResults();applyLocationBias();render();if(plannerTab==='food'){foodTargetDay=current;renderFoodSection(true);}}
+function selectDay(i){current=i;mapOverview=false;mapFitPending=true;closePoiCard();closeSearchResults();applyLocationBias();render();if(plannerTab==='food'){foodTargetDay=current;renderFoodSection(false);}}
 
 // ── 날짜 도시 변경 / 도시 추가 / 이동 입력 ───────────────
 let editingDayIndex=0;
@@ -6563,11 +6563,7 @@ function rpAiVerifyCacheItem(city,placeName,strictName=false){
 }
 
 // ── 맛집·카페 탭 / 다른 날짜로 이동 ─────────────────────
-let foodKind='restaurant',foodItems=[],foodLoading=false,foodLoadedKey='',foodStatus='',foodStatusError=false,foodTargetDay=null,foodQuery='',foodRequestSeq=0;
-function foodHiddenKey(it){return it.placeId||(it.name+'|'+it.lat+'|'+it.lng);}
-function foodHiddenSet(){try{return new Set(JSON.parse(localStorage.getItem('rp-food-hidden')||'[]'));}catch(e){return new Set();}}
-function isFoodHidden(it){return foodHiddenSet().has(foodHiddenKey(it));}
-function hideFoodPlace(i){const it=foodItems[i];if(!it)return;const set=foodHiddenSet();set.add(foodHiddenKey(it));try{localStorage.setItem('rp-food-hidden',JSON.stringify([...set]));}catch(e){}foodStatus=it.name+'을(를) 추천에서 숨겼어요.';renderFoodSection(false);if(mapsReady&&gmap)renderMap();}
+let foodKind='restaurant',foodStatus='',foodStatusError=false,foodTargetDay=null;
 function foodKindLabel(){return foodKind==='cafe'?'카페':'맛집';}
 function foodKindIcon(){return foodKind==='cafe'?'☕':'🥄';}
 function foodRouteAnchors(dayIndex=current){
@@ -6612,19 +6608,8 @@ function foodAlreadyInDay(it,dayIndex){
 function renderFoodMarkers(){
  gfoodMarkers.forEach(m=>m.setMap(null));gfoodMarkers=[];
  if(plannerTab!=='food'||!mapsReady||!gmap)return;
- foodItems.forEach((it,i)=>{
-  if(isFoodHidden(it)||!Number.isFinite(it.lat)||!Number.isFinite(it.lng))return;
-  const marker=new google.maps.Marker({
-   position:{lat:it.lat,lng:it.lng},map:gmap,title:it.name,zIndex:850+i,
-   label:{text:foodKindIcon(),fontSize:'15px'},
-   icon:{path:google.maps.SymbolPath.CIRCLE,scale:18,fillColor:foodKind==='cafe'?'#92400e':'#f97316',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}
-  });
-  marker.addListener('click',()=>previewFoodPlace(i));
-  gfoodMarkers.push(marker);
- });
  (Array.isArray(activeTrip&&activeTrip.savedFoodPlaces)?activeTrip.savedFoodPlaces:[]).forEach((it,si)=>{
   if(it.kind!==foodKind||!Number.isFinite(it.lat)||!Number.isFinite(it.lng))return;
-  if(foodItems.some(x=>!isFoodHidden(x)&&((it.placeId&&x.placeId===it.placeId)||(x.name===it.name&&Math.abs(x.lat-it.lat)<1e-6&&Math.abs(x.lng-it.lng)<1e-6))))return;
   const marker=new google.maps.Marker({position:{lat:it.lat,lng:it.lng},map:gmap,title:it.name,zIndex:900+si,label:{text:foodKindIcon(),fontSize:'15px'},icon:{path:google.maps.SymbolPath.CIRCLE,scale:18,fillColor:foodKind==='cafe'?'#92400e':'#f97316',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});
   marker.addListener('click',()=>previewSavedFoodPlace(si));
   gfoodMarkers.push(marker);
@@ -6635,141 +6620,19 @@ function renderFoodSection(loadIfNeeded){
  const city=dayCity(activeTrip,current),routeCtx=foodRouteContext(current),dayLabel=(daysData[current]&&daysData[current].label)||'선택한 날짜';
  if(foodTargetDay==null||foodTargetDay>=daysData.length)foodTargetDay=current;
  const dayOptions=daysData.map((d,i)=>`<option value="${i}" ${i===foodTargetDay?'selected':''}>${esc(d.label)} · ${esc(dayCity(activeTrip,i).name)}</option>`).join('');
- const cards=foodItems.map((it,i)=>{
-  if(isFoodHidden(it))return '';
-  const added=foodAlreadyInDay(it,foodTargetDay);
-  const stars=it.rating?`★ ${Number(it.rating).toFixed(1)}${it.userRatingCount?` · 리뷰 ${Number(it.userRatingCount).toLocaleString()}개`:''}`:'평점 정보 없음';
-  return `<article class="food-card"><button class="food-card-main" type="button" onclick="previewFoodPlace(${i})"><h3>${foodKindIcon()} ${esc(it.name)}</h3><div class="food-meta">${esc(stars)}${it.dist!=null?' · '+esc(it.nearName?it.nearName+'에서 ':'도시 중심에서 ')+esc(formatDistance(it.dist)):''}</div>${it.address?`<div class="food-addr">${esc(it.address)}</div>`:''}</button><div class="food-actions"><button class="food-map" type="button" onclick="previewFoodPlace(${i})">지도에서 보기</button><button class="food-hide" type="button" aria-label="추천에서 삭제" onclick="hideFoodPlace(${i})">삭제</button><button class="food-add" type="button" ${added||isSampleReadOnly()?'disabled':''} onclick="addFoodPlace(${i})">${added?'이미 일정에 있어요 ✓':(isSampleReadOnly()?'보기 전용':daysData[foodTargetDay].label+' 일정에 추가')}</button></div></article>`;
- }).join('');
  const savedCards=(Array.isArray(activeTrip.savedFoodPlaces)?activeTrip.savedFoodPlaces:[]).map((it,si)=>({it,si})).filter(x=>x.it.kind===foodKind).map(({it,si})=>{
   const added=foodAlreadyInDay(it,foodTargetDay);
   const stars=it.rating?`★ ${Number(it.rating).toFixed(1)}${it.userRatingCount?` · 리뷰 ${Number(it.userRatingCount).toLocaleString()}개`:''}`:'평점 정보 없음';
   return `<article class="food-card"><button class="food-card-main" type="button" onclick="previewSavedFoodPlace(${si})"><h3>${foodKindIcon()} ${esc(it.name)}</h3><div class="food-meta">${esc(stars)}</div>${it.address?`<div class="food-addr">${esc(it.address)}</div>`:''}</button><div class="food-actions"><button class="food-map" type="button" onclick="previewSavedFoodPlace(${si})">지도에서 보기</button><button class="food-hide" type="button" onclick="deleteSavedFoodPlace(${si})">삭제</button><button class="food-add" type="button" ${added||isSampleReadOnly()?'disabled':''} onclick="addSavedFoodPlace(${si})">${added?'이미 일정에 있어요 ✓':daysData[foodTargetDay].label+' 일정에 추가'}</button></div></article>`;
  }).join('');
- section.innerHTML=`<div class="food-head"><div><h2>${esc(city.name)} 맛집·카페</h2><p>${routeCtx.routeBased?esc(dayLabel)+' 동선 장소 주변에서 평점과 리뷰 수가 좋은 곳을 먼저 보여줘요.':esc(dayLabel)+' 일정이 없어 도시 중심 기준으로 보여줘요.'} 지도 핀은 맛집 🥄, 카페 ☕예요.</p></div></div>
+ section.innerHTML=`<div class="food-head"><div><h2>저장한 맛집·카페</h2><p>추천 목록은 없어요. 지도에서 장소를 눌러 카드의 맛집·카페 추가 버튼으로 직접 저장한 곳만 보여줘요.</p></div></div>
  <div class="food-kind" role="tablist" aria-label="맛집 카페 선택"><button type="button" class="${foodKind==='restaurant'?'active':''}" onclick="setFoodKind('restaurant')">🥄 맛집</button><button type="button" class="${foodKind==='cafe'?'active':''}" onclick="setFoodKind('cafe')">☕ 카페</button></div>
- <div class="food-search"><input class="text-input" id="foodSearchInput" placeholder="${routeCtx.routeBased?esc(dayLabel)+' 동선 주변':esc(city.name)} ${foodKindLabel()} 검색 (예: 라멘, 베이커리)" value="${esc(foodQuery)}" autocomplete="off" onkeydown="if(event.key==='Enter')searchFoodPlaces()"><button class="primary" type="button" onclick="searchFoodPlaces()">검색</button></div>
  <label class="food-target">넣을 날짜 <select class="text-input" onchange="setFoodTargetDay(this.value)">${dayOptions}</select></label>
- ${savedCards?`<h3 class="saved-food-title">내가 저장한 ${foodKindLabel()}</h3><div class="saved-food-list">${savedCards}</div>`:''}
- <div class="food-status ${foodStatusError?'error':''}" aria-live="polite">${esc(foodLoading?(routeCtx.routeBased?dayLabel+' 동선 주변 ':city.name+' ')+foodKindLabel()+' 찾는 중…':foodStatus)}</div>
- <div class="food-list">${cards||(foodLoading?'':'<div class="empty-state"><b>아직 보여줄 곳이 없어요</b>검색어를 넣거나 잠시 뒤 다시 열어보세요.</div>')}</div>`;
- if(loadIfNeeded&&plannerTab==='food'&&!foodLoading&&foodLoadedKey!==foodCityKey())loadFoodRecommendations();
+ <div class="food-status ${foodStatusError?'error':''}" aria-live="polite">${esc(foodStatus)}</div>
+ ${savedCards?`<div class="saved-food-list">${savedCards}</div>`:`<div class="empty-state"><b>아직 저장한 ${foodKindLabel()}이 없어요</b>일정 탭 지도에서 장소를 검색해 누른 뒤, 장소 카드에서 ${foodKind==='cafe'?'☕ 카페에 추가':'🥄 맛집에 추가'}를 눌러 저장해보세요.</div>`}`;
 }
-function setFoodKind(kind){if(foodKind===kind)return;foodKind=kind;foodItems=[];foodLoadedKey='';foodQuery='';renderFoodSection(true);if(mapsReady&&gmap)renderMap();}
+function setFoodKind(kind){if(foodKind===kind)return;foodKind=kind;foodStatus='';renderFoodSection(false);if(mapsReady&&gmap)renderMap();}
 function setFoodTargetDay(v){const d=Number(v);foodTargetDay=d;if(d!==current&&daysData[d]){selectDay(d);}else renderFoodSection(false);}
-async function fetchFoodPlaces(query){
- const ctx=foodRouteContext(current),city=ctx.city;
- const cleanQuery=String(query||'').trim()||(foodKind==='cafe'?'카페':'맛집');
- const textQuery=ctx.routeBased?cleanQuery:(cleanQuery.includes(city.name)?cleanQuery:cleanQuery+' '+city.name);
- if(!mapsReady||!window.google||!google.maps)throw new Error('maps-not-ready');
- const {Place}=await google.maps.importLibrary('places');
- const searchCenter=async(center,radius)=>{
-  const {places}=await Place.searchByText({
-   textQuery,fields:SEARCH_RATED_FIELDS,includedType:foodKind,
-   locationBias:{center:{lat:center.lat,lng:center.lng},radius},
-   language:'ko',maxResultCount:20
-  });
-  const items=(places||[]).map(pl=>normalizeSearchPlace(pl,{lat:center.lat,lng:center.lng})).filter(Boolean);
-  rpSharedPlaceCacheSet(null,items); // place_id+좌표만 보관
-  return items;
- };
- const verifiedCount=items=>items.filter(it=>(it.rating||0)>=4.3&&(it.userRatingCount||0)>=100).length;
- // 기본 1회: 동선 중심에서 넓게 한 번만 검색한다. 검증 결과가 부족할 때만 앵커를 추가한다.
- const spread=ctx.routeBased?Math.max(0,...ctx.anchors.map(a=>haversineMeters(ctx.center,a))):0;
- const firstRadius=ctx.routeBased?Math.min(15000,Math.max(3000,spread+3000)):30000;
- let batches=[await searchCenter(ctx.center,firstRadius)];
- if(ctx.routeBased&&verifiedCount(batches.flat())<5){
-  for(const anchor of ctx.anchors.slice(0,3)){
-   if(verifiedCount(batches.flat())>=5)break;
-   batches.push(await searchCenter(anchor,3000));
-  }
- }
- const merged=new Map();
- batches.flat().forEach(it=>{
-  const key=it.placeId||(rpCacheNorm(it.name)+'|'+it.lat.toFixed(5)+'|'+it.lng.toFixed(5));
-  if(!merged.has(key))merged.set(key,{...it});
- });
- let items=[...merged.values()].map(it=>{
-  if(!ctx.routeBased)return {...it,nearName:''};
-  let nearest=null,nearestDist=Infinity;
-  ctx.anchors.forEach(a=>{const d=haversineMeters(a,it);if(d<nearestDist){nearest=a;nearestDist=d;}});
-  return {...it,dist:nearestDist,nearName:nearest?nearest.name:''};
- });
- const verified=items.filter(it=>(it.rating||0)>=4.3&&(it.userRatingCount||0)>=100);
- if(verified.length>=5)items=verified;
- else items=items.filter(it=>(it.userRatingCount||0)>=30);
- const quality=it=>(it.rating||0)*Math.log10((it.userRatingCount||0)+10);
- items.sort((a,b)=>{
-  if(ctx.routeBased){
-   const nearA=(a.dist||Infinity)<=2500,nearB=(b.dist||Infinity)<=2500;
-   if(nearA!==nearB)return nearA?-1:1;
-   return (quality(b)-Math.min(b.dist||0,10000)/2500)-(quality(a)-Math.min(a.dist||0,10000)/2500);
-  }
-  return quality(b)-quality(a);
- });
- return items.slice(0,12);
-}
-async function loadFoodRecommendations(){
- const city=dayCity(activeTrip,current),key=foodCityKey(),seq=++foodRequestSeq;
- foodLoading=true;foodStatus='';foodStatusError=false;renderFoodSection(false);
- try{
-  const items=await fetchFoodPlaces(foodKind==='cafe'?'카페':'맛집');
-  if(seq!==foodRequestSeq||key!==foodCityKey()){foodLoading=false;if(plannerTab==='food')renderFoodSection(true);return;}
-  foodItems=items;
-  foodLoadedKey=key;
-  const ctx=foodRouteContext(current);
-  foodStatus=foodItems.length?((ctx.routeBased?(daysData[current].label+' 동선 주변 '):(city.name+' '))+foodKindLabel()+' '+foodItems.length+'곳을 찾았어요. 핀을 누르면 카드가 열려요.'):'주변에서 검증된 곳을 찾지 못했어요.';
- }catch(e){
-  if(seq!==foodRequestSeq)return;
-  console.warn('[routepang] 맛집·카페 추천 실패',e);
-  foodItems=[];foodStatus='지도를 불러온 뒤 다시 열어주세요.';foodStatusError=true;
- }
- foodLoading=false;renderFoodSection(false);if(mapsReady&&gmap){renderMap();fitFoodMarkers();}
-}
-function fitFoodMarkers(){
- if(!mapsReady||!gmap||!foodItems.length)return;
- const bounds=new google.maps.LatLngBounds();foodItems.filter(it=>!isFoodHidden(it)).forEach(it=>bounds.extend({lat:it.lat,lng:it.lng}));foodRouteAnchors(current).forEach(a=>bounds.extend({lat:a.lat,lng:a.lng}));
- const mapEl=document.querySelector('#map'),sheet=document.querySelector('#screen-planner aside');
- const bottomPad=mapEl?Math.min((sheet?sheet.offsetHeight:0)+28,Math.round(mapEl.clientHeight*0.72)):220;
- gmap.fitBounds(bounds,{top:76,right:48,bottom:bottomPad,left:48});
-}
-async function searchFoodPlaces(){
- const input=document.querySelector('#foodSearchInput');
- foodQuery=input?input.value.trim():'';
- if(!foodQuery){loadFoodRecommendations();return;}
- const key=foodCityKey(),seq=++foodRequestSeq;
- foodLoading=true;foodStatus='';foodStatusError=false;renderFoodSection(false);
- try{
-  const items=await fetchFoodPlaces(foodQuery);
-  if(seq!==foodRequestSeq||key!==foodCityKey()){foodLoading=false;if(plannerTab==='food')renderFoodSection(true);return;}
-  foodItems=items;
-  foodLoadedKey=foodCityKey();
-  foodStatus=foodItems.length?'\''+foodQuery+'\' 검색 결과 '+foodItems.length+'곳이에요.':'찾지 못했어요. 검색어를 바꿔보세요.';
- }catch(e){
-  if(seq!==foodRequestSeq)return;
-  console.warn('[routepang] 맛집·카페 검색 실패',e);
-  foodStatus='검색에 실패했어요. 잠시 뒤 다시 눌러주세요.';foodStatusError=true;
- }
- foodLoading=false;renderFoodSection(false);if(mapsReady&&gmap){renderMap();fitFoodMarkers();}
-}
-function previewFoodPlace(i){
- const it=foodItems[i];if(!it)return;
- previewPlace(it.placeId,it.lat,it.lng,{
-  name:it.name,address:it.address,rating:it.rating,userRatingCount:it.userRatingCount,
-  photoUrl:'',reviews:[],todayHours:'',placeId:it.placeId,lat:it.lat,lng:it.lng,
-  types:it.types||[],primaryType:it.primaryType||'',utcOffsetMinutes:it.utcOffsetMinutes
- },{keepSearchResults:true});
-}
-function addFoodPlace(i){
- if(isSampleReadOnly())return;
- const it=foodItems[i];if(!it||foodAlreadyInDay(it,foodTargetDay))return;
- const label=foodKindLabel();
- const place={name:it.name,meta:it.address||label,tag:label,cls:'food',lat:it.lat,lng:it.lng,placeId:it.placeId||'',address:it.address||'',rating:it.rating||null,userRatingCount:it.userRatingCount||null,types:it.types||[],primaryType:it.primaryType||'',cityName:dayCity(activeTrip,foodTargetDay).name,utcOffsetMinutes:Number.isFinite(it.utcOffsetMinutes)?it.utcOffsetMinutes:null,stayMinutes:foodKind==='cafe'?60:75};
- daysData[foodTargetDay].places.push(place);
- showAppToast(it.name+'을(를) '+daysData[foodTargetDay].label+' 일정에 추가했어요.');
- if(foodTargetDay===current)render();else{schedulePersistActiveTrip();renderTripList();}
- renderFoodSection(false);if(mapsReady&&gmap)renderMap();
-}
 function previewSavedFoodPlace(si){
  const it=(activeTrip.savedFoodPlaces||[])[si];if(!it)return;
  previewPlace(it.placeId,it.lat,it.lng,{name:it.name,address:it.address,rating:it.rating,userRatingCount:it.userRatingCount,photoUrl:'',reviews:[],todayHours:'',placeId:it.placeId,lat:it.lat,lng:it.lng,types:it.types||[],primaryType:it.primaryType||'',utcOffsetMinutes:it.utcOffsetMinutes},{keepSearchResults:true});
