@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-208';
+window.__RP_BUILD='2026-12-15-209';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -1253,9 +1253,11 @@ window.addEventListener('load',function(){
       <div class="sheet-handle" id="sheetHandle" role="slider" tabindex="0" aria-label="일정 창 높이 조절" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="85" aria-valuenow="52" title="끌어서 지도와 일정 창 비율 조절"></div>
       <nav class="planner-tabs" role="tablist" aria-label="일정 화면 보기">
         <button class="planner-tab active" type="button" role="tab" aria-selected="true" data-planner-tab="itinerary" onclick="setPlannerTab('itinerary')">일정</button>
-        <button class="planner-tab" type="button" role="tab" aria-selected="false" data-planner-tab="photo" onclick="setPlannerTab('photo')">사진</button>
         <button class="planner-tab" type="button" role="tab" aria-selected="false" data-planner-tab="budget" onclick="setPlannerTab('budget')">예산</button>
-        <button class="planner-tab" type="button" role="tab" aria-selected="false" data-planner-tab="checklist" onclick="setPlannerTab('checklist')">체크</button><button class="planner-tab" type="button" role="tab" aria-selected="false" data-planner-tab="info" onclick="setPlannerTab('info')">정보</button><button class="planner-tab" type="button" role="tab" aria-selected="false" data-planner-tab="food" onclick="setPlannerTab('food')">맛집·카페</button>
+        <button class="planner-tab" type="button" role="tab" aria-selected="false" data-planner-tab="info" onclick="setPlannerTab('info')">정보</button>
+        <button class="planner-tab" type="button" role="tab" aria-selected="false" data-planner-tab="food" onclick="setPlannerTab('food')">맛집·카페</button>
+        <button class="planner-tab" type="button" role="tab" aria-selected="false" data-planner-tab="photo" onclick="setPlannerTab('photo')">사진</button>
+        <button class="planner-tab" type="button" role="tab" aria-selected="false" data-planner-tab="checklist" onclick="setPlannerTab('checklist')">준비물</button>
       </nav>
       <div class="sheet-scroll" id="sheetScroll">
       <div class="planner-pane" id="paneItinerary">
@@ -1274,9 +1276,11 @@ window.addEventListener('load',function(){
       <div class="time-tools" id="timeTools" hidden><label>시작 시간 <input id="dayStartTime" type="time" value="09:00" onchange="setDayStartTime(this.value)"></label><span>체류시간과 이동시간으로 도착~종료가 자동 계산돼요.</span></div>
       <div id="todayGuide"></div><div class="timeline" id="timeline"></div>
       </div>
-      <section class="photo-section planner-pane" id="photoSection" aria-label="사진첩" hidden></section>
       <section class="budget-section planner-pane" id="budgetSection" aria-label="여행 예산" hidden></section>
-      <section class="checklist-section planner-pane" id="checklistSection" aria-label="여행 체크리스트" hidden></section><section class="info-section planner-pane" id="infoSection" aria-label="항공편과 숙소 정보" hidden></section><section class="food-section planner-pane" id="foodSection" aria-label="맛집과 카페" hidden></section>
+      <section class="info-section planner-pane" id="infoSection" aria-label="항공편과 숙소 정보" hidden></section>
+      <section class="food-section planner-pane" id="foodSection" aria-label="맛집과 카페" hidden></section>
+      <section class="photo-section planner-pane" id="photoSection" aria-label="사진첩" hidden></section>
+      <section class="checklist-section planner-pane" id="checklistSection" aria-label="여행 준비물" hidden></section>
       </div>
     </aside>
     <section class="map-wrap">
@@ -9517,10 +9521,10 @@ function renderChecklistSection(){
  const el=document.querySelector('#checklistSection');if(!el||!activeTrip)return;
  const items=tripChecklist();
  const done=items.filter(x=>x.done).length;
- el.innerHTML=`<div class="checklist-wrap"><h2 style="margin:4px 0">여행 체크리스트</h2><p style="color:var(--muted);line-height:1.55">준비물과 예약 확인할 것을 적어두세요. ${items.length?done+'/'+items.length+' 완료':''}</p>
+ el.innerHTML=`<div class="checklist-wrap"><h2 style="margin:4px 0">여행 준비물</h2><p style="color:var(--muted);line-height:1.55">준비물과 예약 확인할 것을 적어두세요. ${items.length?done+'/'+items.length+' 완료':''}</p>
  ${isSampleReadOnly()?'':`<form class="checklist-add" onsubmit="addChecklistItem(event)"><input class="text-input" id="checklistInput" maxlength="120" placeholder="예: 여권, 충전기, 입장권 예약 확인"><button class="primary" type="submit">추가</button></form>
  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" type="button" onclick="addDefaultChecklist()">기본 준비물 전체 넣기</button>${DEFAULT_CHECKLIST_GROUPS.map(g=>`<button class="ghost" type="button" onclick="addDefaultChecklist('${g.id}')">${g.label}</button>`).join('')}</div>`}
- ${items.length?items.map((item,i)=>`<div class="check-item ${item.done?'done':''}"><input type="checkbox" ${item.done?'checked':''} ${isSampleReadOnly()?'disabled':''} onchange="toggleChecklistItem(${i},this.checked)" aria-label="${esc(item.text)} 완료"><span>${esc(item.text)}</span>${isSampleReadOnly()?'':`<button class="ghost" type="button" onclick="deleteChecklistItem(${i})">삭제</button>`}</div>`).join(''):'<div class="empty-state"><b>아직 체크리스트가 비어 있어요</b>위 칸에 준비물을 적거나 기본 준비물을 넣어보세요.</div>'}
+ ${items.length?items.map((item,i)=>`<div class="check-item ${item.done?'done':''}"><input type="checkbox" ${item.done?'checked':''} ${isSampleReadOnly()?'disabled':''} onchange="toggleChecklistItem(${i},this.checked)" aria-label="${esc(item.text)} 완료"><span>${esc(item.text)}</span>${isSampleReadOnly()?'':`<button class="ghost" type="button" onclick="deleteChecklistItem(${i})">삭제</button>`}</div>`).join(''):'<div class="empty-state"><b>아직 준비물이 비어 있어요</b>위 칸에 준비물을 적거나 기본 준비물을 넣어보세요.</div>'}
  </div>`;
 }
 function addChecklistItem(event){
