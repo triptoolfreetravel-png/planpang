@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-197';
+window.__RP_BUILD='2026-12-15-198';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -7586,12 +7586,25 @@ function sanitizeAiReasonOrder(day){
  day.places.forEach((p,i)=>{
   if(!p.aiReason)return;
   let reason=p.aiReason;
-  if(i===0)reason=reason.replace(/^[^.]*다음으로\s*/,'');
+  reason=reason.replace(/^[^.]*다음으로\s*/,'');
   if(i>0)reason=reason.replace(/첫\s*코스로?\s*/g,'')
-   .replace(/가볍게\s*시작(하기)?\s*(좋아요|좋은)?\s*/g,'');
-  if(i<day.places.length-1)reason=reason.replace(/마지막\s*코스로?\s*/g,'');
-  if(lunchIndex>=0&&i>lunchIndex)reason=reason.replace(/오전(에|에는)?\s*/g,'');
+   .replace(/가볍게\s*시작(하기)?\s*(좋아요|좋은)?\s*/g,'')
+   .replace(/먼저\s*/g,'');
+  if(i<day.places.length-1)reason=reason.replace(/마지막\s*(코스|일정)?(으로|로)?\s*/g,'');
+  if(lunchIndex>=0&&i>lunchIndex)reason=reason.replace(/오전(에|에는)?\s*/g,'')
+   .replace(/이른\s*아침(에|에는)?\s*/g,'');
   if(lunchIndex>=0&&i<lunchIndex)reason=reason.replace(/오후(에|에는)?\s*/g,'');
+  if(isAiRestaurantPlace(p)){
+   const rests=day.places.filter(isAiRestaurantPlace),ri=rests.indexOf(p);
+   if(rests.length>1&&ri===0)reason=reason.replace(/저녁\s*/g,'');
+   if(rests.length>1&&ri===rests.length-1)reason=reason.replace(/점심\s*/g,'');
+  }
+  reason=reason.replace(/(\d{1,2})시(\s*\d{1,2}분)?(에|에는|쯤)?\s*/g,(m,h)=>{
+   const hour=Number(h);
+   if(lunchIndex>=0&&i<lunchIndex&&hour>=15)return '';
+   if(lunchIndex>=0&&i>lunchIndex&&hour<=10)return '';
+   return m;
+  });
   const after=day.places.slice(i+1);
   if(/석양|일몰|노을/.test(reason)
    &&after.some(q=>!isAiRestaurantPlace(q)&&!/야경|야시장/.test(placeSearchText(q)))){
@@ -7600,6 +7613,42 @@ function sanitizeAiReasonOrder(day){
   reason=reason.replace(/\s{2,}/g,' ').trim();
   if(reason)p.aiReason=reason;
  });
+}
+
+// 권역 밖 장소 차단(모든 도시 공통): 검증된 좌표·주소 기준으로, 그날
+// 다른 장소들과 멀리 떨어진 AI 추가 장소를 뺀다. 식당·카페는 모든
+// 관광지·숙소에서 5km 넘게 떨어지면 권역 밖으로 보고, 관광지는 다른
+// 장소·숙소에서 15km 넘게 떨어진 단독 반대 권역이면 뺀다. 꼭 가고
+// 싶은 곳·고정 핀·원거리 중심지(그날 중심)는 예외다.
+function pruneOutOfRegionAiPlaces(day,addedPlaces,anchor,city){
+ const addedSet=new Set(addedPlaces);
+ const removed=[];
+ const hasCoords=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng);
+ const anchors=[anchor&&anchor.start,anchor&&anchor.end].filter(hasCoords);
+ const othersOf=p=>day.places.filter(q=>q!==p&&hasCoords(q)&&!isLodgingMovePlace(q));
+ for(const p of day.places.slice()){
+  if(!addedSet.has(p)||!hasCoords(p)||p.mustVisitFor||p.routeFixed||isLodgingMovePlace(p))continue;
+  const others=othersOf(p);
+  if(others.length<2)continue;
+  const nearest=Math.min(...others.map(q=>aiDistanceKm(p,q)));
+  const nearestAnchor=anchors.length?Math.min(...anchors.map(a=>aiDistanceKm(p,a))):Infinity;
+  const isMeal=isAiRestaurantPlace(p)||isAiCafePlace(p);
+  let out=false;
+  if(isMeal){
+   // 점심·저녁은 직전 장소와 같은 동네여야 한다. 모든 관광지와
+   // 숙소에서 5km 넘게 떨어진 식당은 권역 밖이다.
+   const nearestSight=Math.min(...others.filter(q=>!isAiRestaurantPlace(q)&&!isAiCafePlace(q))
+    .map(q=>aiDistanceKm(p,q)),Infinity);
+   out=nearestSight>5&&nearestAnchor>5;
+  }else if(!isRemoteAnchorPlace(p,city)){
+   out=nearest>15&&nearestAnchor>15;
+  }
+  if(out){
+   day.places=day.places.filter(q=>q!==p);
+   removed.push(p);
+  }
+ }
+ return removed;
 }
 function orderAiDayPlaces(day,addedPlaces,city,hadExisting,anchor=null){
  const addedSet=new Set(addedPlaces);
@@ -8213,6 +8262,15 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   const existingNames=new Set(day.places.map(p=>p.name));
   const otherIds=new Set((otherDaysPlaces||[]).map(p=>p.placeId).filter(Boolean));
   const otherNames=new Set((otherDaysPlaces||[]).map(p=>p.name).filter(Boolean));
+  // 발리 별칭(몽키포레스트=원숭이숲 등)은 다른 날짜와도 같은 곳으로 본다.
+  const baliAliasKey=v=>normPlaceText(v)
+   .replace(/몽키포레스트|monkeyforest|원숭이숲/g,'원숭이숲')
+   .replace(/^(우붓)?아트마켓$/,'우붓아트마켓')
+   .replace(/^(우붓)?왕궁$/,'우붓왕궁')
+   .replace(/뜨갈랄랑|떼갈랄랑|테갈랄랑|tegalalang/g,'뜨갈랄랑')
+   .replace(/파당파당|빠당빠당/g,'빠당빠당')
+   .replace(/솔루반|술루반/g,'솔루반');
+  const otherAliasKeys=new Set((otherDaysPlaces||[]).map(p=>baliAliasKey(p.name)).filter(k=>k.length>=3));
   const hadExisting=day.places.length>0;
   let added=0,skipped=0;const mustExcluded=[];const mustRemoved=[];const addedThisRun=[];
   const mustCount=()=>mustItems.filter(item=>mustItemRepresented(item,day.places,city)).length;
@@ -8263,7 +8321,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
      +verifiedCandidates.filter(v=>isTransitHubPlace(v.place,v.candidate)&&((verified.placeId&&v.place.placeId===verified.placeId)||v.place.name===verified.name)).length
     :0;
    if(transitHub&&sameHubCount>=2){skipped++;continue;} // 같은 거점은 출발·복귀 두 번까지만
-   if(!transitHub&&((verified.placeId&&otherIds.has(verified.placeId))||otherNames.has(verified.name))){
+   if(!transitHub&&((verified.placeId&&otherIds.has(verified.placeId))||otherNames.has(verified.name)||otherAliasKeys.has(baliAliasKey(verified.name)))){
     skipped++;continue; // 전체 채우기에서 다른 날짜와 같은 장소를 반복하지 않는다. 이동 거점은 예외.
    }
    if(!transitHub&&((verified.placeId&&existingIds.has(verified.placeId))||existingNames.has(verified.name))){
@@ -8385,6 +8443,15 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    }
   }
   const aiAnchor=(()=>{const endpoints=lodgingEndpointsForDay(trip,dayIndex);const center=cityCenterOf(city);return {start:lodgingHasCoords(endpoints.start)?endpoints.start:center,end:lodgingHasCoords(endpoints.end)?endpoints.end:center};})();
+  // 권역 밖 장소는 정렬 전에 좌표 거리로 거른다(모든 도시 공통).
+  {
+   const outRemoved=pruneOutOfRegionAiPlaces(day,addedThisRun.map(a=>a.place),aiAnchor,city);
+   if(outRemoved.length){
+    const outSet=new Set(outRemoved);
+    for(let i=addedThisRun.length-1;i>=0;i--)if(outSet.has(addedThisRun[i].place))addedThisRun.splice(i,1);
+    added-=outRemoved.length;
+   }
+  }
   added-=orderAiDayPlaces(day,addedThisRun.map(a=>a.place),city,hadExisting,aiAnchor).length;
   // 고정 핀은 재생성·동선 정렬 뒤에도 원래 자리로 되돌린다.
   pinnedSnapshot.forEach(({place,index})=>{
