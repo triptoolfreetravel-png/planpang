@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-214';
+window.__RP_BUILD='2026-12-15-215';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -4741,19 +4741,26 @@ function googleDirectionsUrl(a,b,mode){
  // place ID는 origin_place_id/destination_place_id로 분리한다.
  // ('place_id:ChIJ...'를 origin에 넣으면 출발 칸에 원문이 그대로 뜬다)
  const params=new URLSearchParams({api:'1',travelmode:mode||'transit'});
- params.set('origin',a.name||(Number(a.lat)+','+Number(a.lng)));
+ const endpoint=p=>{
+  const hasCoords=Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng));
+  // place ID가 없으면 동명 장소로 새지 않게 이름보다 좌표를 우선한다.
+  return !p.placeId&&hasCoords?(Number(p.lat)+','+Number(p.lng)):(p.name||(hasCoords?Number(p.lat)+','+Number(p.lng):''));
+ };
+ params.set('origin',endpoint(a));
  if(a.placeId)params.set('origin_place_id',a.placeId);
- params.set('destination',b.name||(Number(b.lat)+','+Number(b.lng)));
+ params.set('destination',endpoint(b));
  if(b.placeId)params.set('destination_place_id',b.placeId);
  return 'https://www.google.com/maps/dir/?'+params.toString();
 }
 function googlePlaceUrl(p){
  // 일정 카드 본문 클릭 시 구글지도 장소 페이지를 새 탭으로 연다.
- // place_id가 있으면 정확히 그 장소를, 없으면 이름+도시(없으면 주소/좌표)로 검색한다.
+ // place_id가 있으면 정확히 그 장소를 연다. 없으면 이름만으로 동명 장소를
+ // 찾지 않도록 도시와 좌표를 함께 넣어 저장된 위치 기준으로 검색한다.
  const hasPlaceCoords=Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng));
+ const coords=hasPlaceCoords?Number(p.lat)+','+Number(p.lng):'';
  const query=p.placeId
-  ?(p.name||(hasPlaceCoords?Number(p.lat)+','+Number(p.lng):p.meta||''))
-  :([p.name,p.cityName].filter(Boolean).join(' ')||p.address||p.meta||(hasPlaceCoords?Number(p.lat)+','+Number(p.lng):''));
+  ?(p.name||coords||p.meta||'')
+  :([p.name,p.cityName,coords].filter(Boolean).join(' ')||p.address||p.meta||'');
  const params=new URLSearchParams({api:'1',query});
  if(p.placeId)params.set('query_place_id',p.placeId);
  return 'https://www.google.com/maps/search/?'+params.toString();
@@ -6063,7 +6070,7 @@ function render(options={}){
   const mainInner=`<h3>${esc(p.name)}</h3>${timeDisplayOn()?(isSampleReadOnly()?`<div class="place-time" data-place-time="${i}">${esc(placeTimeText(timeRanges[i]))}</div>`:`<button type="button" class="place-time" data-place-time="${i}" title="체류시간 수정" aria-label="${esc(p.name)} 체류시간 수정" onclick="event.preventDefault();event.stopPropagation();openStayModal(${i})">${esc(placeTimeText(timeRanges[i]))} ✎</button>`):''}<div class="meta">${esc(p.meta||'')}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}${memo?`<div class="place-memo"><b>메모</b>${esc(memo)}</div>`:''}<span class="tag ${esc(p.cls||'')}">${esc(p.tag||'')}</span>${p.routeFixed?'<span class="route-fixed-badge">📌 고정</span>':''}`;
   const main=custom
    ?`<div class="place-main">${mainInner}</div>`
-   :`<a class="place-main" href="${esc(googlePlaceUrl(p))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기">${mainInner}</a>`;
+   :`<a class="place-main" href="${esc(googlePlaceUrl({...p,cityName:p.cityName||city.name}))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기">${mainInner}</a>`;
   const actions=isSampleReadOnly()?'':`<div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="place-pin-btn${p.routeFixed?' active':''}" type="button" aria-pressed="${p.routeFixed?'true':'false'}" title="${p.routeFixed?'고정 해제':'이 자리 고정'}" aria-label="${esc(p.name)} ${p.routeFixed?'고정 해제':'이 자리 고정'}" onclick="event.preventDefault();event.stopPropagation();toggleRoutePin(${i})">📌</button><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button></div><div class="place-menu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},-1)">위로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},1)">아래로 이동</button>${daysData.length>1?`<button type="button" role="menuitem" onclick="closePlaceMenus();openMoveDayModal(${i})">다른 날짜로 이동</button>`:``}<button type="button" role="menuitem" onclick="closePlaceMenus();openPlaceMemoModal(${i})">${custom?'제목·메모 수정':(memo?'메모 수정':'메모 추가')}</button>${memo?`<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();deletePlaceMemo(${i})">메모 삭제</button>`:''}${canViewBudget(activeTrip)?`<button type="button" role="menuitem" onclick="closePlaceMenus();openPlaceExpense(${i})">지출 추가</button>`:''}${timeDisplayOn()?`<button type="button" role="menuitem" onclick="closePlaceMenus();openStayModal(${i})">체류시간 수정</button>`:''}<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();attachVoucher(${i})">바우처·입장권 첨부</button><button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();removePlace(${i})">삭제</button></div>`;
   return `<article class="place${custom?' custom-place':''}${i===selectedPlaceIndex?' selected':''}" style="--day-color:${dayPinColor(current)}"><button type="button" class="num" title="지도에서 보기" aria-label="지도에서 ${esc(p.name)} 보기" onclick="focusPlaceOnMap(${i})">${i+1}</button>${main}${actions}${voucherHtml(p,i)}${placeBookingHtml(p)}</article>`;
  };
