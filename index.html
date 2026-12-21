@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-204';
+window.__RP_BUILD='2026-12-15-205';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -7880,7 +7880,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   }
   if(!res.ok||!Array.isArray(payload.places)){
    const err=new Error(payload.message||payload.error||('ai '+res.status));
-   err.status=res.status;err.code=payload.error||'';err.retryable=payload.retryable!==false;
+   err.status=res.status;err.code=payload.error||'';err.retryable=payload.retryable!==false;err.requestId=payload.requestId||'';
    throw err;
   }
   if(onVerify)onVerify();
@@ -8157,7 +8157,7 @@ async function runAiFillDay(options={}){
     :(e&&e.message&&!/^ai \d+$/.test(e.message)?e.message:'AI 동선 만들기에 실패했어요. 잠시 후 다시 시도해주세요.');
    const retryCall=rebuildMode?("runAiFillDay({rebuildMode:'"+rebuildMode+"'})"):'runAiFillDay()';
    const retryButton=(e&&(e.code==='ai_daily_limit'||e.code==='ai_login_required'||e.code==='ai_credit_low'||e.code==='ai_auth_failed'))?'':'<br><button type="button" class="ai-retry-btn" onclick="'+retryCall+'">다시 시도</button>';
-   setAiStatus(message+(rebuildMode?'<br>원래 일정은 그대로 되돌려놨어요.':'')+retryButton);
+   setAiStatus(message+(rebuildMode?'<br>원래 일정은 그대로 되돌려놨어요.':'')+(e&&e.requestId?'<br><span style="opacity:.65;font-size:12px">문의 코드 '+esc(e.requestId)+'</span>':'')+retryButton);
   }
  }finally{
   hideAiLoading();
