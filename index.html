@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-215';
+window.__RP_BUILD='2026-12-15-216';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -2766,10 +2766,24 @@ async function saveNickname(event){
  }finally{if(btn)btn.disabled=false;}
 }
 function openAccount(){renderAccountBar();renderProfile();showScreen('my');}
+let serverConfigPromise=null;
+function loadServerConfig(){
+ // 로그인 설정과 지도 초기화가 같은 /api/config를 각각 부르지 않게 한 번만 조회한다.
+ // 연결이 멈추면 10초 뒤 실패로 빠져 시작 화면·지도 폴백이 무기한 기다리지 않는다.
+ if(!serverConfigPromise){
+  serverConfigPromise=apiFetchJsonTimeout(API_BASE+'/api/config',{},10000)
+   .then(({res,payload})=>{
+    if(!res.ok)throw new Error('config '+res.status);
+    return payload||{};
+   })
+   .catch(e=>{serverConfigPromise=null;throw e;});
+ }
+ return serverConfigPromise;
+}
 async function loadAuthProviders(){
  try{
-  const res=await fetch(API_BASE+'/api/config');
-  if(res.ok){const cfg=await res.json();if(cfg&&cfg.authProviders)authProviders=cfg.authProviders;}
+  const cfg=await loadServerConfig();
+  if(cfg&&cfg.authProviders)authProviders=cfg.authProviders;
  }catch(e){console.warn('[routepang] 로그인 설정 조회 실패',e);}
 }
 function startLogin(provider){
@@ -2790,14 +2804,13 @@ async function ensureCurrentUser(){
 async function fetchCurrentUser(){
  if(!sessionToken){currentUser=null;renderAccountBar();return null;}
  try{
-  const res=await fetch(API_BASE+'/api/auth/me',{headers:authHeaders()});
+  const {res,payload}=await apiFetchJsonTimeout(API_BASE+'/api/auth/me',{headers:authHeaders()},10000);
   if(res.status===401||res.status===403){
    // 세션이 실제로 만료/무효일 때만 지운다. 일시적인 네트워크/서버 오류로
    // 토큰을 지우면 같은 계정인데 이 기기만 익명 목록을 보게 된다.
    const err=new Error('me '+res.status);err.authInvalid=true;throw err;
   }
   if(!res.ok)throw new Error('me '+res.status);
-  const payload=await res.json();
   currentUser=payload.user||null;
   if(currentUser&&typeof payload.isAdmin==='boolean')currentUser.isAdmin=payload.isAdmin;
  }catch(e){
@@ -2814,10 +2827,10 @@ async function fetchCurrentUser(){
 async function claimAnonymousTrips(){
  if(!sessionToken)return false;
  try{
-  const res=await fetch(API_BASE+'/api/auth/claim',{
+  const {res}=await apiFetchJsonTimeout(API_BASE+'/api/auth/claim',{
    method:'POST',headers:authHeaders({'Content-Type':'application/json'}),
    body:JSON.stringify({owner:getOwnerToken()})
-  });
+  },10000);
   if(!res.ok)throw new Error('claim '+res.status);
   return true;
  }catch(e){console.warn('[routepang] 익명 여행 계정 연결 실패',e);return false;}
@@ -3545,9 +3558,7 @@ loadLocalTrips();
 
 async function initGoogleMaps(){
  try{
-  const res=await fetch(API_BASE+'/api/config');
-  if(!res.ok)throw new Error('config '+res.status);
-  const cfg=await res.json();
+  const cfg=await loadServerConfig();
   const key=(cfg&&cfg.googleMapsApiKey)||'';
   if(!key){travelServiceUnavailable=true;console.info('[routepang] Google Maps 키 없음 — 폴백 지도 사용');render();return;}
   await new Promise((resolve,reject)=>{
