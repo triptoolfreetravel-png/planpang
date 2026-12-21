@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-216';
+window.__RP_BUILD='2026-12-15-217';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -2753,8 +2753,7 @@ async function saveNickname(event){
  if(btn)btn.disabled=true;
  if(status){status.textContent='저장 중이에요…';status.classList.remove('error');}
  try{
-  const res=await fetch(API_BASE+'/api/auth/profile',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({nickname})});
-  const payload=await res.json().catch(()=>({}));
+  const {res,payload}=await apiFetchJsonTimeout(API_BASE+'/api/auth/profile',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({nickname})},10000);
   if(!res.ok)throw new Error(payload.error||'nickname '+res.status);
   currentUser={...currentUser,...(payload.user||{}),nickname:(payload.user&&payload.user.nickname)||nickname};
   renderAccountBar();renderProfile();
@@ -2873,7 +2872,7 @@ async function initAuthAndTrips(){
  }
 }
 async function logout(){
- try{await fetch(API_BASE+'/api/auth/logout',{method:'POST',headers:authHeaders()});}catch(e){}
+ try{await apiFetchJsonTimeout(API_BASE+'/api/auth/logout',{method:'POST',headers:authHeaders()},5000);}catch(e){}
  sessionToken='';currentUser=null;
  try{localStorage.removeItem(SESSION_TOKEN_KEY);}catch(e){}
  // 계정 여행이 로그아웃 뒤 이 브라우저 목록에 남지 않게 로컬 표시를 비운다.
@@ -3562,10 +3561,13 @@ async function initGoogleMaps(){
   const key=(cfg&&cfg.googleMapsApiKey)||'';
   if(!key){travelServiceUnavailable=true;console.info('[routepang] Google Maps 키 없음 — 폴백 지도 사용');render();return;}
   await new Promise((resolve,reject)=>{
-   window.__routepangMapsReady=resolve;
+   let settled=false;
+   const finish=fn=>value=>{if(settled)return;settled=true;clearTimeout(timer);fn(value);};
+   const timer=setTimeout(()=>finish(reject)(new Error('Maps JS 로드 시간 초과')),15000);
+   window.__routepangMapsReady=finish(resolve);
    const sc=document.createElement('script');
    sc.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(key)+'&libraries=places,marker&language=ko&region=KR&loading=async&callback=__routepangMapsReady';
-   sc.async=true;sc.onerror=()=>reject(new Error('Maps JS 로드 실패'));
+   sc.async=true;sc.onerror=()=>finish(reject)(new Error('Maps JS 로드 실패'));
    document.head.appendChild(sc);
   });
   mapsReady=true;
