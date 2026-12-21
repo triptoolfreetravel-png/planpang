@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-194';
+window.__RP_BUILD='2026-12-15-195';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -7189,13 +7189,14 @@ function refreshAiModalState(){
   const lodging=lodgingEndpoints.end||lodgingEndpoints.start;
   const flights=tripFlights(activeTrip);
   const date=daysData[current].dateISO||'';
+  const noteDates=aiFillScope==='all'?[...new Set([daysData[0]&&daysData[0].dateISO,daysData[daysData.length-1]&&daysData[daysData.length-1].dateISO].filter(Boolean))]:[date];
   const flightNotes=[];
   flights.forEach(entry=>entry.legs.forEach(leg=>{
-   if(date&&leg.arrivalDate===date){
+   if(noteDates.includes(leg.arrivalDate)){
     const note='도착 항공편 '+[leg.flightNo,leg.arrivalTime].filter(Boolean).join(' ')+' 기준으로 가볍게 짜요';
     if(!flightNotes.includes(note))flightNotes.push(note);
    }
-   if(date&&leg.departureDate===date){
+   if(noteDates.includes(leg.departureDate)){
     const note='출발 항공편 '+[leg.flightNo,leg.departureTime].filter(Boolean).join(' ')+' 전에 끝나게 짜요';
     if(!flightNotes.includes(note))flightNotes.push(note);
    }
