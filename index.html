@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-195';
+window.__RP_BUILD='2026-12-15-196';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -7181,6 +7181,51 @@ async function mapWithConcurrency(items,limit,fn){
 }
 // 로그인한 사용자는 AI 일정을 무료로 쓸 수 있다. 악용 방지용 하루 상한은 서버에서 계정별로 적용한다.
 function setAiStatus(html){const el=document.querySelector('#aiStatus');if(el)el.innerHTML=html||'';}
+// 항공 버퍼 안내: 왕복은 가는 편 도착과 오는 편 출발만 기준이다.
+// 가는 편 출발(집에서 나가는 시간)과 오는 편 도착(집에 닿는 시간)은
+// 여행지 일정 버퍼가 아니므로 안내에 넣지 않는다. 편도는 첫날이면
+// 도착, 마지막 날이면 출발, 중간 날짜면 도시 이동으로 둘 다 본다.
+function aiFlightNotes(flights,scope,currentIndex,dates,cityName){
+ const notes=[];
+ const addMinutes=(time,minutes)=>{
+  if(!/^\d{2}:\d{2}$/.test(time||''))return '';
+  const total=((Number(time.slice(0,2))*60+Number(time.slice(3,5))+minutes)%1440+1440)%1440;
+  return String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');
+ };
+ const targets=scope==='all'
+  ?[{index:0,label:'첫날'}]
+    .concat(dates.length>1?[{index:dates.length-1,label:'마지막 날'}]:[])
+  :[{index:currentIndex,label:''}];
+ targets.forEach(({index,label})=>{
+  const date=dates[index]||'';
+  if(!date)return;
+  const isFirst=index===0,isLast=index===dates.length-1;
+  (flights||[]).forEach(entry=>{
+   (entry.legs||[]).forEach((leg,legIndex)=>{
+    const round=entry.type==='roundtrip';
+    let arrivalApplies=leg.arrivalDate===date&&(round?legIndex===0:(!isLast||isFirst));
+    let departureApplies=leg.departureDate===date&&(round?legIndex===1:(!isFirst||isLast));
+    if(!round&&isFirst&&isLast&&arrivalApplies&&departureApplies&&cityName){
+     const toCity=!!(leg.to&&leg.to.includes(cityName));
+     const fromCity=!!(leg.from&&leg.from.includes(cityName));
+     if(toCity&&!fromCity)departureApplies=false;
+     else if(fromCity&&!toCity)arrivalApplies=false;
+    }
+    if(arrivalApplies){
+     const note=(label?label+' ':'')+'도착 항공편 '+[leg.flightNo,leg.arrivalTime].filter(Boolean).join(' ')
+      +' 기준'+(leg.arrivalTime?' '+addMinutes(leg.arrivalTime,120)+' 이후부터':' 도착 2시간 이후부터')+' 가볍게 짜요';
+     if(!notes.includes(note))notes.push(note);
+    }
+    if(departureApplies){
+     const note=(label?label+' ':'')+'출발 항공편 '+[leg.flightNo,leg.departureTime].filter(Boolean).join(' ')
+      +(leg.departureTime?' '+addMinutes(leg.departureTime,-180)+'까지':' 3시간 전까지')+' 끝나게 짜요';
+     if(!notes.includes(note))notes.push(note);
+    }
+   });
+  });
+ });
+ return notes;
+}
 function refreshAiModalState(){
  const baseNote=document.querySelector('#aiBaseNote');
  if(baseNote&&activeTrip&&daysData[current]){
@@ -7188,19 +7233,7 @@ function refreshAiModalState(){
   const lodgingEndpoints=lodgingEndpointsForDay(activeTrip,current);
   const lodging=lodgingEndpoints.end||lodgingEndpoints.start;
   const flights=tripFlights(activeTrip);
-  const date=daysData[current].dateISO||'';
-  const noteDates=aiFillScope==='all'?[...new Set([daysData[0]&&daysData[0].dateISO,daysData[daysData.length-1]&&daysData[daysData.length-1].dateISO].filter(Boolean))]:[date];
-  const flightNotes=[];
-  flights.forEach(entry=>entry.legs.forEach(leg=>{
-   if(noteDates.includes(leg.arrivalDate)){
-    const note='도착 항공편 '+[leg.flightNo,leg.arrivalTime].filter(Boolean).join(' ')+' 기준으로 가볍게 짜요';
-    if(!flightNotes.includes(note))flightNotes.push(note);
-   }
-   if(noteDates.includes(leg.departureDate)){
-    const note='출발 항공편 '+[leg.flightNo,leg.departureTime].filter(Boolean).join(' ')+' 전에 끝나게 짜요';
-    if(!flightNotes.includes(note))flightNotes.push(note);
-   }
-  }));
+  const flightNotes=aiFlightNotes(flights,aiFillScope,current,daysData.map(day=>day.dateISO||''),city.name);
   baseNote.textContent=(lodgingEndpoints.start&&lodgingEndpoints.end&&lodgingEndpoints.start.id!==lodgingEndpoints.end.id
    ?'⌂ 숙소 이동일이에요. '+(lodgingEndpoints.start.name||'이전 숙소')+'에서 출발해 '+(lodgingEndpoints.end.name||'새 숙소')+'로 복귀하는 기준으로 짜요.'
    :(lodgingHasCoords(lodging)
@@ -7438,7 +7471,7 @@ function aiRouteMetrics(places){
 let lastRouteOptimization=null;
 function routePlaceRole(p){
  const text=placeSearchText(p);
- if(/석양|일몰|노을|sunset/.test(text))return 'sunset';
+ if(/석양|일몰|노을|케착|sunset|kecak/.test(text))return 'sunset';
  if(/야경|night\s*view/.test(text))return 'night';
  if(isAiCafePlace(p)||/카페|cafe|coffee/.test(String(p.tag||'')))return 'cafe';
  if(isAiRestaurantPlace(p)||/맛집|식당|레스토랑/.test(String(p.tag||''))){
@@ -7546,6 +7579,28 @@ function optimizeCurrentDayRoute(){
 }
 function undoRouteOptimization(){lastRouteOptimization=null;undoItineraryChange();}
 
+// 최종 순서와 어긋나는 설명 표현(첫 코스·마지막·오전·오후·석양)을 정리한다.
+function sanitizeAiReasonOrder(day){
+ const lunchIndex=day.places.findIndex(p=>isAiRestaurantPlace(p)
+  &&/점심|브런치|lunch|brunch/.test(placeSearchText(p)));
+ day.places.forEach((p,i)=>{
+  if(!p.aiReason)return;
+  let reason=p.aiReason;
+  if(i===0)reason=reason.replace(/^[^.]*다음으로\s*/,'');
+  if(i>0)reason=reason.replace(/첫\s*코스로?\s*/g,'')
+   .replace(/가볍게\s*시작(하기)?\s*(좋아요|좋은)?\s*/g,'');
+  if(i<day.places.length-1)reason=reason.replace(/마지막\s*코스로?\s*/g,'');
+  if(lunchIndex>=0&&i>lunchIndex)reason=reason.replace(/오전(에|에는)?\s*/g,'');
+  if(lunchIndex>=0&&i<lunchIndex)reason=reason.replace(/오후(에|에는)?\s*/g,'');
+  const after=day.places.slice(i+1);
+  if(/석양|일몰|노을/.test(reason)
+   &&after.some(q=>!isAiRestaurantPlace(q)&&!/야경|야시장/.test(placeSearchText(q)))){
+   reason=reason.replace(/석양|일몰|노을/g,'풍경');
+  }
+  reason=reason.replace(/\s{2,}/g,' ').trim();
+  if(reason)p.aiReason=reason;
+ });
+}
 function orderAiDayPlaces(day,addedPlaces,city,hadExisting,anchor=null){
  const addedSet=new Set(addedPlaces);
  if(!addedSet.size)return [];
@@ -7562,7 +7617,7 @@ function orderAiDayPlaces(day,addedPlaces,city,hadExisting,anchor=null){
  };
  pruneExtras(isAiRestaurantPlace,2);
  pruneExtras(isAiCafePlace,1);
- if(day.places.length<2)return removed;
+ if(day.places.length<2){sanitizeAiReasonOrder(day);return removed;}
 
  const originalOrder=new Map(day.places.map((p,i)=>[p,i]));
  const transferPlaces=day.places.filter(isLodgingMovePlace);
@@ -7584,8 +7639,10 @@ function orderAiDayPlaces(day,addedPlaces,city,hadExisting,anchor=null){
    else if(originalOrder.get(p)>originalOrder.get(transferCheckin))afterTransfer.add(p);
   });
  }
- const restaurants=day.places.filter(isAiRestaurantPlace);
- const cafes=day.places.filter(isAiCafePlace);
+ const byAiOrderEarly=(a,b)=>(Number.isFinite(a.aiOrderIndex)?1000+a.aiOrderIndex:originalOrder.get(a))
+  -(Number.isFinite(b.aiOrderIndex)?1000+b.aiOrderIndex:originalOrder.get(b));
+ const restaurants=day.places.filter(isAiRestaurantPlace).sort(byAiOrderEarly);
+ const cafes=day.places.filter(isAiCafePlace).sort(byAiOrderEarly);
  const explicitRole=p=>{
   const text=placeSearchText(p);
   if(/저녁|dinner/.test(text))return 'dinner';
@@ -7600,11 +7657,21 @@ function orderAiDayPlaces(day,addedPlaces,city,hadExisting,anchor=null){
  const cafe=cafes[0]||null;
  const extraCafes=cafes.slice(1);
  const mealSet=new Set([lunch,dinner,...cafes,...generic].filter(Boolean));
- const sights=day.places.filter(p=>!mealSet.has(p)&&!transferSet.has(p));
- const remoteSights=sights.filter(p=>isRemoteAnchorPlace(p,city));
- const bigSights=sights.filter(p=>!remoteSights.includes(p)&&(p.stayMinutes||0)>=150);
- const eveningSights=sights.filter(p=>!remoteSights.includes(p)&&!bigSights.includes(p)
-  &&/야경|일몰|노을|sunset|night\s*view/.test(placeSearchText(p)));
+ // AI가 준 원래 순서(aiOrderIndex)를 기준으로 삼는다. 검증·우선순위
+ // 삽입 순서로 재면 설명의 순서와 실제 순서가 어긋난다.
+ const orderKey=p=>Number.isFinite(p&&p.aiOrderIndex)?1000+p.aiOrderIndex:originalOrder.get(p);
+ const byAiOrder=(a,b)=>orderKey(a)-orderKey(b)||originalOrder.get(a)-originalOrder.get(b);
+ const sights=day.places.filter(p=>!mealSet.has(p)&&!transferSet.has(p)).sort(byAiOrder);
+ // 석양·야경 코스는 멀리 있어도 오전 원거리 코스로 끌어오지 않는다.
+ const eveningSights=sights.filter(p=>
+  /석양|일몰|노을|야경|야시장|케착|sunset|kecak|night\s*view/.test(placeSearchText(p)));
+ const remoteSights=sights.filter(p=>!eveningSights.includes(p)&&isRemoteAnchorPlace(p,city));
+ const bigSights=sights.filter(p=>!remoteSights.includes(p)&&!eveningSights.includes(p)&&(p.stayMinutes||0)>=150);
+ const sunsetSights=eveningSights.filter(p=>/석양|일몰|노을|케착|sunset|kecak/.test(placeSearchText(p)));
+ const morningSights=sights.filter(p=>!eveningSights.includes(p)
+  &&/새벽|오전|아침|첫코스|먼저/.test(placeSearchText(p)));
+ const afternoonSights=sights.filter(p=>!eveningSights.includes(p)&&!morningSights.includes(p)
+  &&/오후|15시|16시|17시/.test(placeSearchText(p)));
  const morningRequired=new Set([...remoteSights,...bigSights]);
  const existingOrder=hadExisting?day.places.filter(p=>!addedSet.has(p)):[];
  const existingIndex=new Map(existingOrder.map((p,i)=>[p,i]));
@@ -7656,6 +7723,14 @@ function orderAiDayPlaces(day,addedPlaces,city,hadExisting,anchor=null){
    if(generic.some((p,i)=>at(p)!==at(lunch)+1+i))return false;
   }
   if(eveningSights.some(p=>(lunch&&at(p)<at(lunch))||(cafe&&at(p)<at(cafe))))return false;
+  // 설명의 시간대와 실제 순서를 맞춘다: 오전 코스는 점심 전,
+  // 오후 코스는 점심 뒤, 석양 코스는 저녁 식사 직전(뒤에는 저녁·야경만).
+  if(lunch&&morningSights.some(p=>at(p)>at(lunch)))return false;
+  if(lunch&&afternoonSights.some(p=>at(p)<at(lunch)))return false;
+  if(morningSights.length&&afternoonSights.length
+   &&Math.max(...morningSights.map(at))>Math.min(...afternoonSights.map(at)))return false;
+  if(sunsetSights.some(p=>order.slice(at(p)+1).some(q=>q!==dinner
+   &&!/야경|야시장|night\s*view/.test(placeSearchText(q)))))return false;
   // 이동 거점의 출발·복귀는 AI가 준 순서 자리를 지킨다. 거리만으로
   // 정렬하면 같은 거점 두 개가 붙어 버려 왕복 동선이 깨진다.
   for(const p of order){
@@ -7687,13 +7762,13 @@ function orderAiDayPlaces(day,addedPlaces,city,hadExisting,anchor=null){
   // 동률일 때만 작용하도록 아주 작게 둔다.
   let inversions=0;
   for(let i=0;i<order.length;i++)for(let j=i+1;j<order.length;j++){
-   if(originalOrder.get(order[i])>originalOrder.get(order[j]))inversions++;
+   if(orderKey(order[i])>orderKey(order[j]))inversions++;
   }
   const anchorStart=anchor&&(anchor.start||anchor),anchorEnd=anchor&&(anchor.end||anchor);
   const anchorKm=order.length
    ?(anchorStart?aiDistanceKm(anchorStart,order[0])*0.45:0)+(anchorEnd?aiDistanceKm(order[order.length-1],anchorEnd)*0.85:0)
    :0;
-  return metrics.distanceKm+metrics.crossings*12+anchorKm+inversions*0.01;
+  return metrics.distanceKm+metrics.crossings*12+anchorKm+inversions*0.3;
  };
 
  // 기존 방식의 순서를 첫 후보로 삼아, 최적화가 오히려 나빠지는 일이 없게 한다.
@@ -7712,7 +7787,10 @@ function orderAiDayPlaces(day,addedPlaces,city,hadExisting,anchor=null){
  };
  const baselineSights=[
   ...remoteSights,...bigSights,
-  ...sights.filter(p=>!morningRequired.has(p)&&!eveningSights.includes(p)),
+  ...sights.filter(p=>!morningRequired.has(p)&&!eveningSights.includes(p)&&morningSights.includes(p)),
+  ...sights.filter(p=>!morningRequired.has(p)&&!eveningSights.includes(p)
+   &&!morningSights.includes(p)&&!afternoonSights.includes(p)),
+  ...sights.filter(p=>!morningRequired.has(p)&&afternoonSights.includes(p)),
   ...eveningSights
  ];
  const baseline=[];
@@ -7807,6 +7885,14 @@ function orderAiDayPlaces(day,addedPlaces,city,hadExisting,anchor=null){
     if(lunch&&!placed.has(lunch))return false;
     if(cafe&&!placed.has(cafe))return false;
    }
+   if(morningSights.includes(place)&&lunch&&placed.has(lunch))return false;
+   if(afternoonSights.includes(place)&&morningSights.some(p=>!placed.has(p)))return false;
+   if(morningSights.includes(place)&&afternoonSights.some(p=>placed.has(p)))return false;
+   if(role==='lunch'&&morningSights.some(p=>!placed.has(p)))return false;
+   if(afternoonSights.includes(place)&&lunch&&!placed.has(lunch))return false;
+   // 석양 코스를 놓은 뒤에는 저녁 식사와 야경만 이어질 수 있다.
+   if(partial.some(p=>sunsetSights.includes(p))&&place!==dinner
+    &&!/야경|야시장|night\s*view/.test(placeSearchText(place)))return false;
    if(!lunch&&bigSights.includes(place)){
     const sightIndex=partial.filter(p=>sights.includes(p)).length;
     if(cafe&&placed.has(cafe))return false;
@@ -7825,10 +7911,10 @@ function orderAiDayPlaces(day,addedPlaces,city,hadExisting,anchor=null){
    const metrics=aiRouteMetrics(partial);
    let inversions=0;
    for(let i=0;i<partial.length;i++)for(let j=i+1;j<partial.length;j++){
-    if(originalOrder.get(partial[i])>originalOrder.get(partial[j]))inversions++;
+    if(orderKey(partial[i])>orderKey(partial[j]))inversions++;
    }
    const anchorStart=anchor&&(anchor.start||anchor);const anchorKm=anchorStart&&partial.length?aiDistanceKm(anchorStart,partial[0])*0.45:0;
-   return metrics.distanceKm+metrics.crossings*12+anchorKm+inversions*0.01;
+   return metrics.distanceKm+metrics.crossings*12+anchorKm+inversions*0.3;
   };
   const search=()=>{
    if(chosen.length===places.length){
@@ -7874,6 +7960,7 @@ function orderAiDayPlaces(day,addedPlaces,city,hadExisting,anchor=null){
   }
  }
  if(bestOrder)day.places=bestOrder;
+ sanitizeAiReasonOrder(day);
  return removed;
 }
 function insertPlaceByDetour(day,place){
