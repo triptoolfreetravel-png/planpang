@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-207';
+window.__RP_BUILD='2026-12-15-208';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -7611,12 +7611,16 @@ async function finalizeAiDayOnServer(day,addedPlaces,anchor,city){
   }))
  };
  let decision=null;
+ const finalizeController=new AbortController();
+ const finalizeTimer=setTimeout(()=>finalizeController.abort(),8000);
  try{
   const response=await fetch(API_BASE+'/api/ai/finalize-day',{
-   method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify(payload)
+   method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify(payload),
+   signal:finalizeController.signal
   });
   if(response.ok)decision=await response.json().catch(()=>null);
  }catch(e){console.warn('[routepang] AI 동선 서버 판정 실패',e);}
+ finally{clearTimeout(finalizeTimer);}
  if(!decision||decision.authority!=='server'||!Array.isArray(decision.orderedKeys)){
   // 판정 서버에 닿지 못하면 프론트 규칙으로 다시 짜지 않고 AI 후보 순서를
   // 그대로 둔다. 중복 규칙이 되살아나는 것보다 실패 범위가 작다.
