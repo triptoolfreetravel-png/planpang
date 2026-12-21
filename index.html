@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-199';
+window.__RP_BUILD='2026-12-15-200';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -8278,7 +8278,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
     signal:aiController?aiController.signal:undefined
     });
    }catch(fetchError){
-    if(attempt<2&&(fetchError&&(fetchError.name==='AbortError'||fetchError instanceof TypeError))){
+    if(attempt<1&&(fetchError&&(fetchError.name==='AbortError'||fetchError instanceof TypeError))){
      if(onRetry)onRetry(attempt+1,0);
      await new Promise(resolve=>setTimeout(resolve,3000*(attempt+1)));
      continue;
@@ -10181,7 +10181,12 @@ async function runLinkImport(){
  if(!url&&!text){status.textContent='링크나 영상 설명을 넣어주세요.';return;}
  const btn=document.querySelector('#importLinkBtn');btn.disabled=true;btn.textContent='장소 뽑는 중…';startImportLoading(status,[{at:0,text:'영상을 분석하고 있어요'},{at:5,text:'장면을 살펴보고 있어요'},{at:9,text:'댓글도 확인하고 있어요'},{at:12,text:'음성도 듣고 있어요'},{at:15,text:'장소를 추출하고 있어요'},{at:24,text:'찾은 장소를 확인하고 있어요'},{at:36,text:'거의 다 됐어요'}]);
  try{
-  const res=await fetch(API_BASE+'/api/import/link',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({url,text})});
+  const importController=('AbortController' in window)?new AbortController():null;
+  const importTimeout=importController?setTimeout(()=>importController.abort(),145000):null;
+  let res;
+  try{res=await fetch(API_BASE+'/api/import/link',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({url,text}),signal:importController?importController.signal:undefined});}
+  catch(fetchError){throw new Error(fetchError&&fetchError.name==='AbortError'?'영상 분석이 오래 걸려 멈췄어요. 화면을 켠 채로 다시 시도해주세요.':'연결이 끊겼어요. 네트워크를 확인하고 다시 시도해주세요.');}
+  finally{if(importTimeout)clearTimeout(importTimeout);}
   const payload=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(payload.message||'링크에서 장소를 뽑지 못했어요.');
   importResult={kind:'link',data:payload,url};
