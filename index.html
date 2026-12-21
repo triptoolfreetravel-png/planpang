@@ -15,7 +15,15 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-217';
+window.__RP_BUILD='2026-12-15-218';
+// 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
+window.__rpFetchWithTimeout=function(url,options,ms){
+ options=options||{};
+ if(options.keepalive||options.signal||!window.AbortController)return fetch(url,options);
+ var ctrl=new AbortController();
+ var timer=setTimeout(function(){ctrl.abort();},ms||15000);
+ return fetch(url,Object.assign({},options,{signal:ctrl.signal})).finally(function(){clearTimeout(timer);});
+};
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -29,7 +37,7 @@ window.addEventListener('load',function(){
 (function(){
  try{
   if(location.protocol==='file:')return;
-  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(html=>{
+  window.__rpFetchWithTimeout(location.pathname+'?check='+Date.now(),{cache:'no-store'},5000).then(r=>r.text()).then(html=>{
    const m=html.match(/__RP_BUILD='([^']+)'/);
    if(m&&m[1]!==window.__RP_BUILD&&sessionStorage.getItem('rp-reloaded')!==m[1]){
     sessionStorage.setItem('rp-reloaded',m[1]);
@@ -2040,14 +2048,11 @@ function applyLocationBias(){
 // ── Google Maps (실제 지도) ──────────────────────────────
 // 키는 서버 /api/config에서 받아온다. 키가 없거나 로드 실패 시 가짜 핀 화면으로 폴백.
 const API_BASE='https://planpang-server-production-9341132d.up.railway.app';
+const fetchWithTimeout=window.__rpFetchWithTimeout;
 async function apiFetchJsonTimeout(url,options={},ms=15000){
- const ctrl=(!options.keepalive&&!options.signal&&window.AbortController)?new AbortController():null;
- const timer=ctrl?setTimeout(()=>ctrl.abort(),ms):null;
- try{
-  const res=await fetch(url,ctrl?{...options,signal:ctrl.signal}:options);
-  const payload=await res.json().catch(()=>({}));
-  return {res,payload};
- }finally{if(timer)clearTimeout(timer);}
+ const res=await fetchWithTimeout(url,options,ms);
+ const payload=await res.json().catch(()=>({}));
+ return {res,payload};
 }
 let gmap=null,gmarkers=[],gsearchMarkers=[],gfoodMarkers=[],gpolyline=null,gpolylines=[],ginfo=null,mapsReady=false;
 const autocompleteControllers={};
@@ -2200,13 +2205,9 @@ function countryInfoHtml(city){
  return '<div class="country-info" data-country-info="'+esc(countryInfoKey(city))+'"></div>';
 }
 async function fetchJsonTimeout(url,ms=4500){
- const ctrl=window.AbortController?new AbortController():null;
- const timer=ctrl?setTimeout(()=>ctrl.abort(),ms):null;
- try{
-  const res=await fetch(url,ctrl?{signal:ctrl.signal}:{});
-  if(!res.ok)throw new Error('http '+res.status);
-  return await res.json();
- }finally{if(timer)clearTimeout(timer);}
+ const res=await fetchWithTimeout(url,{},ms);
+ if(!res.ok)throw new Error('http '+res.status);
+ return await res.json();
 }
 async function fetchFrankfurterRate(code){
  try{
@@ -3379,7 +3380,7 @@ async function retryPendingDeletes(){
   // 다른 계정에서 지우려던 여행은 그 계정으로 다시 로그인할 때까지 남겨둔다.
   if(entry.scope&&entry.scope!==scope){remaining.push(entry);continue;}
   try{
-   const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(entry.id)+'?owner='+encodeURIComponent(getOwnerToken()),{method:'DELETE',headers:authHeaders()});
+   const res=await fetchWithTimeout(API_BASE+'/api/trips/'+encodeURIComponent(entry.id)+'?owner='+encodeURIComponent(getOwnerToken()),{method:'DELETE',headers:authHeaders()},15000);
    if(!res.ok&&res.status!==404)remaining.push(entry);
   }catch(e){remaining.push(entry);}
  }
@@ -3526,7 +3527,7 @@ async function performDeleteTrip(id){
  renderTripList();
  setSaveStatus('저장 중…');
  try{
-  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(id)+'?owner='+encodeURIComponent(getOwnerToken()),{method:'DELETE',headers:authHeaders()});
+  const res=await fetchWithTimeout(API_BASE+'/api/trips/'+encodeURIComponent(id)+'?owner='+encodeURIComponent(getOwnerToken()),{method:'DELETE',headers:authHeaders()},15000);
   if(!res.ok&&res.status!==404)throw new Error('delete '+res.status);
   setPendingDeletes(pendingDeletes().filter(x=>x.id!==id));
   setSaveStatus(myTrips.length?'저장됨':'');
@@ -6275,9 +6276,9 @@ async function ensureTripPhotosLoaded(trip){
  }
  tripPhotosLoading.add(trip.id);
  try{
-  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/photos?owner='+encodeURIComponent(getOwnerToken()),{
+  const res=await fetchWithTimeout(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/photos?owner='+encodeURIComponent(getOwnerToken()),{
    headers:tripAccessHeaders(trip)
-  });
+  },15000);
   if(res.status===404){tripPhotosByTripId.set(trip.id,[]);return true;}
   const payload=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(payload.error||'photos '+res.status);
@@ -6402,9 +6403,9 @@ async function saveTripDates(){
   updatePlannerHeader();renderTripList();render();
   if(removed.photos.length){
    const results=await Promise.allSettled(removed.photos.map(async photo=>{
-    const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/photos/'+encodeURIComponent(photo.id)+'?owner='+encodeURIComponent(getOwnerToken()),{
+    const res=await fetchWithTimeout(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/photos/'+encodeURIComponent(photo.id)+'?owner='+encodeURIComponent(getOwnerToken()),{
      method:'DELETE',headers:tripAccessHeaders(trip)
-    });
+    },15000);
     const payload=await res.json().catch(()=>({}));
     if(!res.ok)throw new Error(payload.error||'사진 삭제 실패');
     return photo.id;
@@ -6583,7 +6584,7 @@ function rpSharedPlaceCacheSet(item,result,aliases=[]){
  const items=values.map(rpSanitizePlaceRef).filter(Boolean)
   .map(ref=>({namespace:'place-id',key:'place-id|'+ref.placeId,placeId:ref.placeId,result:ref}));
  if(!items.length)return;
- fetch(API_BASE+'/api/places/cache/store',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({items})}).catch(()=>{});
+ fetchWithTimeout(API_BASE+'/api/places/cache/store',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({items})},10000).catch(()=>{});
 }
 function rpPlaceCacheNorm(v){
  return rpCacheNorm(v).replace(/[^\p{L}\p{N}]+/gu,'');
@@ -7641,16 +7642,12 @@ async function finalizeAiDayOnServer(day,addedPlaces,anchor,city){
   }))
  };
  let decision=null;
- const finalizeController=new AbortController();
- const finalizeTimer=setTimeout(()=>finalizeController.abort(),8000);
  try{
-  const response=await fetch(API_BASE+'/api/ai/finalize-day',{
-   method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify(payload),
-   signal:finalizeController.signal
-  });
+  const response=await fetchWithTimeout(API_BASE+'/api/ai/finalize-day',{
+   method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify(payload)
+  },8000);
   if(response.ok)decision=await response.json().catch(()=>null);
  }catch(e){console.warn('[routepang] AI 동선 서버 판정 실패',e);}
- finally{clearTimeout(finalizeTimer);}
  if(!decision||decision.authority!=='server'||!Array.isArray(decision.orderedKeys)){
   // 판정 서버에 닿지 못하면 프론트 규칙으로 다시 짜지 않고 AI 후보 순서를
   // 그대로 둔다. 중복 규칙이 되살아나는 것보다 실패 범위가 작다.
@@ -7852,10 +7849,8 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   // 날짜를 실패로 확정하지 않고 잠시 기다렸다가 같은 날짜를 다시 요청한다.
   // 앞 요청이 서버에서 아직 돌고 있으면 409가 오므로, 기다리면 풀린다.
   for(let attempt=0;;attempt++){
-   const aiController=('AbortController' in window)?new AbortController():null;
-   const aiTimeout=aiController?setTimeout(()=>aiController.abort(),130000):null;
    try{
-    res=await fetch(API_BASE+'/api/ai/fill-day',{
+    res=await fetchWithTimeout(API_BASE+'/api/ai/fill-day',{
    method:'POST',
    headers:authHeaders({'Content-Type':'application/json'}),
    body:JSON.stringify({
@@ -7880,14 +7875,13 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
     tripDayIndex:dayIndex+1,
     tripDayCount:trip.days.length,
     otherDaysPlaces:(otherDaysPlaces||[]).map(p=>p.name).filter(Boolean).slice(0,80)
-   }),
-    signal:aiController?aiController.signal:undefined
-    });
+   })
+    },130000);
    }catch(fetchError){
     // 시간 초과·연결 끊김을 자동 재시도하면 서버에서 아직 도는 생성과
     // 겹쳐 실패가 증폭된다. 날짜당 요청은 한 번만 보낸다.
     throw fetchError;
-   }finally{if(aiTimeout)clearTimeout(aiTimeout);}
+   }
    payload=await res.json().catch(()=>({}));
    // 자동 재시도는 앞 생성이 끝나길 기다리는 ai_busy 한 번만 허용한다.
    // 잔액·인증·시간 초과·생성 실패는 retryable=false라 반복하지 않는다.
@@ -8486,7 +8480,7 @@ async function openShareModal(){
  try{
   // 아직 서버에 없는 여행이면 먼저 저장해야 코드를 발급할 수 있다.
   if(!lastSavedSnapshots.has(activeTrip.id)||dirtyTripIds.has(activeTrip.id))await saveTripToServer(activeTrip.id);
-  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(activeTrip.id)+'/share?owner='+encodeURIComponent(getOwnerToken()),{headers:tripAccessHeaders(activeTrip)});
+  const res=await fetchWithTimeout(API_BASE+'/api/trips/'+encodeURIComponent(activeTrip.id)+'/share?owner='+encodeURIComponent(getOwnerToken()),{headers:tripAccessHeaders(activeTrip)},15000);
   const payload=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(payload.error||'share '+res.status);
   currentShareSettings=payload.share||null;
@@ -8506,10 +8500,10 @@ async function saveShareSettings(){
  if(!currentShareSettings||shareModalBusy)return true;
  shareModalBusy=true;
  try{
-  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(activeTrip.id)+'/share',{
+  const res=await fetchWithTimeout(API_BASE+'/api/trips/'+encodeURIComponent(activeTrip.id)+'/share',{
    method:'PUT',headers:tripAccessHeaders(activeTrip,{'Content-Type':'application/json'}),
    body:JSON.stringify({owner:getOwnerToken(),permission:currentShareSettings.permission,isPublic:currentShareSettings.isPublic})
-  });
+  },15000);
   const payload=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(payload.error||'share '+res.status);
   currentShareSettings=payload.share;
@@ -8549,10 +8543,10 @@ async function issueShareCode(){
  try{
   if(!lastSavedSnapshots.has(activeTrip.id)||dirtyTripIds.has(activeTrip.id))await saveTripToServer(activeTrip.id);
   const settings=currentShareSettings||{permission:'read',isPublic:false};
-  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(activeTrip.id)+'/share',{
+  const res=await fetchWithTimeout(API_BASE+'/api/trips/'+encodeURIComponent(activeTrip.id)+'/share',{
    method:'POST',headers:tripAccessHeaders(activeTrip,{'Content-Type':'application/json'}),
    body:JSON.stringify({owner:getOwnerToken(),permission:settings.permission,isPublic:settings.isPublic})
-  });
+  },15000);
   const payload=await res.json().catch(()=>({}));
   if(!res.ok||!payload.code)throw new Error(payload.error||'share '+res.status);
   currentShareSettings=payload.share;
@@ -8567,9 +8561,9 @@ async function stopSharing(){
  if(shareModalBusy||!activeTrip)return;
  shareModalBusy=true;
  try{
-  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(activeTrip.id)+'/share?owner='+encodeURIComponent(getOwnerToken()),{
+  const res=await fetchWithTimeout(API_BASE+'/api/trips/'+encodeURIComponent(activeTrip.id)+'/share?owner='+encodeURIComponent(getOwnerToken()),{
    method:'DELETE',headers:tripAccessHeaders(activeTrip)
-  });
+  },15000);
   const payload=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(payload.error||'share '+res.status);
   currentShareSettings=null;
@@ -8612,10 +8606,10 @@ async function joinSharedTrip(codeInput,options={}){
  }
  if(status&&!options.silent){status.textContent='공유된 여행을 여는 중이에요…';status.classList.remove('error');}
  try{
-  const res=await fetch(API_BASE+'/api/share/join',{
+  const res=await fetchWithTimeout(API_BASE+'/api/share/join',{
    method:'POST',headers:authHeaders({'Content-Type':'application/json'}),
    body:JSON.stringify({code,owner:getOwnerToken()})
-  });
+  },15000);
   const payload=await res.json().catch(()=>({}));
   if(!res.ok||!payload.trip)throw new Error(payload.error||'공유 코드를 찾을 수 없습니다.');
   cacheShareCode(payload.trip.id,code);
@@ -8645,7 +8639,7 @@ async function loadCommunityTrips(){
  if(!grid)return;
  grid.setAttribute('aria-busy','true');grid.innerHTML='<span class="sr-only" role="status">공개 일정을 불러오는 중이에요</span>'+'<div class="skeleton-card" aria-hidden="true"><div class="skeleton-line title"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line chips"></div></div><div class="skeleton-card" aria-hidden="true"><div class="skeleton-line title"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line chips"></div></div>';
  try{
-  const res=await fetch(API_BASE+'/api/community/trips?owner='+encodeURIComponent(getOwnerToken()),{headers:authHeaders()});
+  const res=await fetchWithTimeout(API_BASE+'/api/community/trips?owner='+encodeURIComponent(getOwnerToken()),{headers:authHeaders()},15000);
   const payload=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(payload.error||'community '+res.status);
   communityTripsCache=Array.isArray(payload.trips)?payload.trips:[];grid.removeAttribute('aria-busy');
@@ -8725,7 +8719,7 @@ async function loadTripComments(){
  if(!commentTripId)return;
  setCommentStatus('댓글을 불러오는 중이에요…');
  try{
-  const res=await fetch(API_BASE+'/api/community/trips/'+encodeURIComponent(commentTripId)+'/comments?owner='+encodeURIComponent(getOwnerToken()),{headers:authHeaders()});
+  const res=await fetchWithTimeout(API_BASE+'/api/community/trips/'+encodeURIComponent(commentTripId)+'/comments?owner='+encodeURIComponent(getOwnerToken()),{headers:authHeaders()},15000);
   const payload=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(payload.error||'댓글을 불러오지 못했어요.');
   commentCurrentUserId=payload.currentUserId||null;
@@ -8768,10 +8762,10 @@ async function submitTripComment(event){
  if(!body){setCommentStatus('댓글을 입력해주세요.',true);return;}
  btn.disabled=true;setCommentStatus('댓글을 저장하는 중이에요…');
  try{
-  const res=await fetch(API_BASE+'/api/community/trips/'+encodeURIComponent(commentTripId)+'/comments',{
+  const res=await fetchWithTimeout(API_BASE+'/api/community/trips/'+encodeURIComponent(commentTripId)+'/comments',{
    method:'POST',headers:authHeaders({'Content-Type':'application/json'}),
    body:JSON.stringify({owner:getOwnerToken(),body})
-  });
+  },15000);
   const payload=await res.json().catch(()=>({}));
   if(!res.ok||!payload.comment)throw new Error(payload.error||'댓글을 저장하지 못했어요.');
   input.value='';
@@ -8788,9 +8782,9 @@ async function deleteTripComment(commentId){
  if(!commentTripId)return;
  setCommentStatus('댓글을 삭제하는 중이에요…');
  try{
-  const res=await fetch(API_BASE+'/api/community/trips/'+encodeURIComponent(commentTripId)+'/comments/'+encodeURIComponent(commentId)+'?owner='+encodeURIComponent(getOwnerToken()),{
+  const res=await fetchWithTimeout(API_BASE+'/api/community/trips/'+encodeURIComponent(commentTripId)+'/comments/'+encodeURIComponent(commentId)+'?owner='+encodeURIComponent(getOwnerToken()),{
    method:'DELETE',headers:authHeaders()
-  });
+  },15000);
   const payload=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(payload.error||'댓글을 삭제하지 못했어요.');
   const row=communityTripsCache.find(t=>t.id===commentTripId);
@@ -8841,9 +8835,9 @@ async function loadTripPhotos(trip){
  tripPhotosLoading.add(trip.id);
  renderPhotoSection();
  try{
-  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/photos?owner='+encodeURIComponent(getOwnerToken()),{
+  const res=await fetchWithTimeout(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/photos?owner='+encodeURIComponent(getOwnerToken()),{
    headers:tripAccessHeaders(trip)
-  });
+  },15000);
   const payload=await res.json().catch(()=>({}));
   if(res.status===404){
    // 아직 서버에 저장되지 않은 새 여행은 사진도 아직 없다.
@@ -8917,10 +8911,10 @@ async function addTripPhotos(fileList){
   let added=0;
   for(const file of selected){
    const dataUrl=await compressPhoto(file);
-   const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/photos',{
+   const res=await fetchWithTimeout(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/photos',{
     method:'POST',headers:tripAccessHeaders(trip,{'Content-Type':'application/json'}),
     body:JSON.stringify({owner:getOwnerToken(),shareCode:trip._shareCode||'',dayIndex:current,dataUrl})
-   });
+   },60000);
    const payload=await res.json().catch(()=>({}));
    if(!res.ok||!payload.photo)throw new Error(payload.error||'사진을 저장하지 못했어요.');
    const all=tripPhotosByTripId.get(trip.id)||[];
@@ -9028,9 +9022,9 @@ async function deleteCurrentPhoto(){
  if(!trip||!viewingPhotoId||!canEditTrip(trip))return;
  const photoId=viewingPhotoId;
  try{
-  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/photos/'+encodeURIComponent(photoId)+'?owner='+encodeURIComponent(getOwnerToken()),{
+  const res=await fetchWithTimeout(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/photos/'+encodeURIComponent(photoId)+'?owner='+encodeURIComponent(getOwnerToken()),{
    method:'DELETE',headers:tripAccessHeaders(trip)
-  });
+  },15000);
   const payload=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(payload.error||'사진을 삭제하지 못했어요.');
   const before=photoViewerList();
@@ -9178,9 +9172,9 @@ async function loadTripBudget(trip){
  tripBudgetLoading.add(trip.id);
  renderBudgetSection();
  try{
-  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/budget?owner='+encodeURIComponent(getOwnerToken()),{
+  const res=await fetchWithTimeout(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/budget?owner='+encodeURIComponent(getOwnerToken()),{
    headers:tripAccessHeaders(trip)
-  });
+  },15000);
   const payload=await res.json().catch(()=>({}));
   if(res.status===404){
    // 아직 서버에 저장되지 않은 새 여행은 예산도 아직 없다.
@@ -9241,10 +9235,10 @@ async function saveBudgetSettings(){
  btn.disabled=true;status.classList.remove('error');status.textContent='저장하는 중이에요…';
  try{
   await ensureTripSavedForBudget(trip);
-  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/budget',{
+  const res=await fetchWithTimeout(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/budget',{
    method:'PUT',headers:tripAccessHeaders(trip,{'Content-Type':'application/json'}),
    body:JSON.stringify({owner:getOwnerToken(),shareCode:trip._shareCode||'',currency,totalAmount})
-  });
+  },15000);
   const payload=await res.json().catch(()=>({}));
   if(!res.ok||!payload.budget)throw new Error(payload.error||'예산을 저장하지 못했어요.');
   const data=budgetDataFor(trip);
@@ -9309,10 +9303,10 @@ async function saveBudgetExpense(){
  try{
   await ensureTripSavedForBudget(trip);
   const editingId=editingExpenseId;
-  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/budget/expenses'+(editingId?'/'+encodeURIComponent(editingId):''),{
+  const res=await fetchWithTimeout(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/budget/expenses'+(editingId?'/'+encodeURIComponent(editingId):''),{
    method:editingId?'PUT':'POST',headers:tripAccessHeaders(trip,{'Content-Type':'application/json'}),
    body:JSON.stringify({owner:getOwnerToken(),shareCode:trip._shareCode||'',...input})
-  });
+  },15000);
   const payload=await res.json().catch(()=>({}));
   if(!res.ok||!payload.expense)throw new Error(payload.error||'지출을 저장하지 못했어요.');
   const data=budgetDataFor(trip);
@@ -9336,9 +9330,9 @@ async function deleteBudgetExpense(){
  const btn=document.querySelector('#budgetExpenseDeleteBtn');
  btn.disabled=true;status.classList.remove('error');status.textContent='삭제하는 중이에요…';
  try{
-  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/budget/expenses/'+encodeURIComponent(expenseId)+'?owner='+encodeURIComponent(getOwnerToken()),{
+  const res=await fetchWithTimeout(API_BASE+'/api/trips/'+encodeURIComponent(trip.id)+'/budget/expenses/'+encodeURIComponent(expenseId)+'?owner='+encodeURIComponent(getOwnerToken()),{
    method:'DELETE',headers:tripAccessHeaders(trip)
-  });
+  },15000);
   const payload=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(payload.error||'지출을 삭제하지 못했어요.');
   const data=budgetDataFor(trip);
@@ -9765,12 +9759,9 @@ async function runScreenshotImport(){
   const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name||'');
   if(isPdf&&file.size>8000000)throw new Error('PDF는 8MB 이하만 읽을 수 있어요.');
   const dataUrl=isPdf?String(await readFileDataUrl(file)).replace(/^data:[^;,]*/,'data:application/pdf'):await compressImageFile(file,1500,0.85);
-  const importController=('AbortController' in window)?new AbortController():null;
-  const importTimeout=importController?setTimeout(()=>importController.abort(),75000):null;
   let res;
-  try{res=await fetch(API_BASE+'/api/import/screenshot',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({image:dataUrl,fileName:file.name,fileType:isPdf?'application/pdf':file.type}),signal:importController?importController.signal:undefined});}
+  try{res=await fetchWithTimeout(API_BASE+'/api/import/screenshot',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({image:dataUrl,fileName:file.name,fileType:isPdf?'application/pdf':file.type})},75000);}
   catch(fetchError){throw new Error(fetchError&&fetchError.name==='AbortError'?'캡처 분석이 오래 걸려 멈췄어요. 자동으로 반복하지 않았으니 화면을 켠 채로 직접 다시 시도해주세요.':'연결이 끊겼어요. 네트워크를 확인하고 직접 다시 시도해주세요.');}
-  finally{if(importTimeout)clearTimeout(importTimeout);}
   const payload=await res.json().catch(()=>({}));
   if(!res.ok){const err=new Error(payload.message||'캡처를 읽지 못했어요.');err.code=payload.error||'';err.requestId=payload.requestId||'';throw err;}
   importResult={kind:'shot',data:payload};
@@ -9788,12 +9779,9 @@ async function runLinkImport(){
  if(!url&&!text){status.textContent='링크나 영상 설명을 넣어주세요.';return;}
  const btn=document.querySelector('#importLinkBtn');btn.disabled=true;btn.textContent='장소 뽑는 중…';startImportLoading(status,[{at:0,text:'영상을 분석하고 있어요'},{at:5,text:'장면을 살펴보고 있어요'},{at:9,text:'댓글도 확인하고 있어요'},{at:12,text:'음성도 듣고 있어요'},{at:15,text:'장소를 추출하고 있어요'},{at:24,text:'찾은 장소를 확인하고 있어요'},{at:36,text:'거의 다 됐어요'}]);
  try{
-  const importController=('AbortController' in window)?new AbortController():null;
-  const importTimeout=importController?setTimeout(()=>importController.abort(),145000):null;
   let res;
-  try{res=await fetch(API_BASE+'/api/import/link',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({url,text}),signal:importController?importController.signal:undefined});}
+  try{res=await fetchWithTimeout(API_BASE+'/api/import/link',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({url,text})},145000);}
   catch(fetchError){throw new Error(fetchError&&fetchError.name==='AbortError'?'영상 분석이 오래 걸려 멈췄어요. 화면을 켠 채로 다시 시도해주세요.':'연결이 끊겼어요. 네트워크를 확인하고 다시 시도해주세요.');}
-  finally{if(importTimeout)clearTimeout(importTimeout);}
   const payload=await res.json().catch(()=>({}));
   if(!res.ok){const err=new Error(payload.message||'링크에서 장소를 뽑지 못했어요.');err.code=payload.error||'';err.retryable=payload.retryable!==false;err.requestId=payload.requestId||'';throw err;}
   importResult={kind:'link',data:payload,url};
