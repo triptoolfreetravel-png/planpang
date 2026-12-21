@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-201';
+window.__RP_BUILD='2026-12-15-202';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -7509,7 +7509,7 @@ function optimizeCurrentDayRoute(){
  const windows={breakfast:[450,600],lunch:[690,840],meal:[690,840],cafe:[840,1050],dinner:[1050,1230],sunset:[990,1170],night:[1080,1380]};
  const score=order=>{
   const metrics=aiRouteMetrics(order);
-  let total=metrics.distanceKm+metrics.crossings*8;
+  let total=metrics.distanceKm+metrics.crossings*12;
   if(order.length)total+=aiDistanceKm(anchorStart,order[0])+aiDistanceKm(order[order.length-1],anchorEnd);
   let cursor=clockToMinutes(day.startTime||'09:00'),prev=anchorStart,prevRole='';
   order.forEach((p,i)=>{
@@ -7519,9 +7519,13 @@ function optimizeCurrentDayRoute(){
     const miss=arrival<win[0]?win[0]-arrival:(arrival>win[1]?arrival-win[1]:0);
     total+=miss*(['sunset','dinner','lunch'].includes(role)?0.12:0.06); // 식사·석양 시간대는 거리보다 우선해 지킨다
    }
-   if(['breakfast','lunch','meal','dinner'].includes(role)&&['breakfast','lunch','meal','dinner'].includes(prevRole))total+=6;
-   if(role==='sunset'&&order.slice(0,i).some(q=>routePlaceRole(q)==='dinner'))total+=10;
-   if(role==='dinner'&&i<order.length-1&&order.slice(i+1).some(q=>!['night','sunset'].includes(routePlaceRole(q))))total+=5;
+   if(['breakfast','lunch','meal','dinner'].includes(role)&&['breakfast','lunch','meal','dinner'].includes(prevRole))total+=80;
+   if(role==='sunset'&&order.slice(0,i).some(q=>routePlaceRole(q)==='dinner'))total+=80;
+   if(role==='dinner'&&i<order.length-1&&order.slice(i+1).some(q=>!['night','sunset'].includes(routePlaceRole(q))))total+=80;
+   if(role==='lunch'&&order.slice(i+1).some(q=>routePlaceRole(q)==='breakfast'))total+=80;
+   if(role==='dinner'&&order.slice(i+1).some(q=>['lunch','meal','breakfast'].includes(routePlaceRole(q))))total+=80;
+   if(['lunch','meal'].includes(role)&&(i===0||i===order.length-1))total+=40;
+   if(prev&&Number.isFinite(p.lat)&&['lunch','meal','dinner'].includes(role))total+=Math.max(0,aiDistanceKm(prev,p)-1.2)*10;
    total+=Math.abs(i-originalIndex.get(p))*0.002;
    cursor=arrival+stayMinutesOf(p);prev=p;prevRole=role;
   });
@@ -7533,7 +7537,7 @@ function optimizeCurrentDayRoute(){
   return order;
  };
  let best=original.slice(),bestScore=score(best);
- if(movable.length<=10){
+ if(movable.length<=8){
   const used=new Set(),chosen=[];
   const search=()=>{
    if(chosen.length===movable.length){
@@ -7636,16 +7640,17 @@ function pruneOutOfRegionAiPlaces(day,addedPlaces,anchor,city){
   let out=false;
   if(isMeal){
    // 점심·저녁은 직전 장소와 같은 동네여야 한다. 모든 관광지와
-   // 숙소에서 5km 넘게 떨어진 식당은 권역 밖이다.
+   // 숙소에서 3km 넘게 떨어진 식당은 권역 밖이다.
    const nearestSight=Math.min(...others.filter(q=>!isAiRestaurantPlace(q)&&!isAiCafePlace(q))
     .map(q=>aiDistanceKm(p,q)),Infinity);
    // 식당은 직전 장소 근처에서 리뷰 수와 평점을 함께 본다. 평점이
    // 낮거나 리뷰가 거의 없는 식당은 유명해도 자동 대표로 넣지 않는다.
-   const lowRated=Number.isFinite(p.rating)&&p.rating>0&&p.rating<3.8;
-   const fewReviews=Number.isFinite(p.userRatingCount)&&p.userRatingCount>0&&p.userRatingCount<20;
-   out=(nearestSight>5&&nearestAnchor>5)||lowRated||fewReviews;
+   const lowRated=!Number.isFinite(p.rating)||p.rating<4.0;
+   const fewReviews=!Number.isFinite(p.userRatingCount)||p.userRatingCount<50;
+   out=(nearestSight>3&&nearestAnchor>3)||lowRated||fewReviews;
   }else if(!isRemoteAnchorPlace(p,city)){
-   out=nearest>15&&nearestAnchor>15;
+   const unverified=!Number.isFinite(p.userRatingCount)||p.userRatingCount<20;
+   out=(nearest>15&&nearestAnchor>15)||unverified;
   }
   if(out){
    day.places=day.places.filter(q=>q!==p);
@@ -7843,6 +7848,7 @@ function orderAiDayPlaces(day,addedPlaces,city,hadExisting,anchor=null){
    if(!meal)return;
    const idx=order.indexOf(meal);
    if(idx>0)mealDetour+=Math.max(0,aiDistanceKm(order[idx-1],meal)-1.2)*10;
+   if(idx>=0&&idx<order.length-1)mealDetour+=Math.max(0,aiDistanceKm(meal,order[idx+1])-1.2)*6;
   });
   return metrics.distanceKm+metrics.crossings*12+anchorKm+inversions*0.3+mealDetour;
  };
@@ -10171,8 +10177,8 @@ async function runScreenshotImport(){
 async function runLinkImport(){
  if(!await requireImportLogin())return;
  const rawUrl=document.querySelector('#importLinkUrl').value.trim();
- const urlMatch=rawUrl.match(/https?:\/\/[^\s]+|(?:www\.|m\.)?(?:youtube\.com|youtu\.be|instagram\.com)\/[^\s]+/i);
- const url=(urlMatch?urlMatch[0]:rawUrl).replace(/[),.!?]+$/,'');
+ const urlMatch=rawUrl.match(/https?:\/\/[^\s]+|(?:www\.|m\.|music\.)?(?:youtube(?:-nocookie)?\.com|youtu\.be|instagram\.com)\/[^\s]+/i);
+ const url=(urlMatch?urlMatch[0]:rawUrl).replace(/[),.!?\]}>」』】]+$/,'');
  const text=document.querySelector('#importLinkText').value.trim();
  const status=document.querySelector('#importStatus');
  if(!url&&!text){status.textContent='링크나 영상 설명을 넣어주세요.';return;}
