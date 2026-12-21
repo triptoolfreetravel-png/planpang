@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-213';
+window.__RP_BUILD='2026-12-15-214';
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
 window.addEventListener('load',function(){
  setTimeout(function(){
@@ -2040,6 +2040,15 @@ function applyLocationBias(){
 // ── Google Maps (실제 지도) ──────────────────────────────
 // 키는 서버 /api/config에서 받아온다. 키가 없거나 로드 실패 시 가짜 핀 화면으로 폴백.
 const API_BASE='https://planpang-server-production-9341132d.up.railway.app';
+async function apiFetchJsonTimeout(url,options={},ms=15000){
+ const ctrl=(!options.keepalive&&!options.signal&&window.AbortController)?new AbortController():null;
+ const timer=ctrl?setTimeout(()=>ctrl.abort(),ms):null;
+ try{
+  const res=await fetch(url,ctrl?{...options,signal:ctrl.signal}:options);
+  const payload=await res.json().catch(()=>({}));
+  return {res,payload};
+ }finally{if(timer)clearTimeout(timer);}
+}
 let gmap=null,gmarkers=[],gsearchMarkers=[],gfoodMarkers=[],gpolyline=null,gpolylines=[],ginfo=null,mapsReady=false;
 const autocompleteControllers={};
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -3311,13 +3320,12 @@ async function saveTripToServer(id,options={}){
  const data=serializeTrip(trip);
  const snapshot=JSON.stringify(data);
  try{
-  const res=await fetch(API_BASE+'/api/trips/'+encodeURIComponent(id),{
+  const {res,payload}=await apiFetchJsonTimeout(API_BASE+'/api/trips/'+encodeURIComponent(id),{
    method:'PUT',
    headers:authHeaders({'Content-Type':'application/json'}),
    body:JSON.stringify({owner:getOwnerToken(),shareCode:trip._shareCode||'',data}),
    keepalive:!!options.keepalive
-  });
-  const payload=await res.json().catch(()=>({}));
+  },15000);
   if(!res.ok){const err=new Error('save '+res.status);err.status=res.status;throw err;}
   if(payload.trip){
    if(payload.trip.createdAt)trip._createdAt=payload.trip.createdAt;
@@ -3370,9 +3378,8 @@ async function loadTripsFromServer(){
  loadTripsPromise=(async()=>{
  getOwnerToken();
  try{
-  const res=await fetch(API_BASE+'/api/trips?owner='+encodeURIComponent(getOwnerToken()),{headers:authHeaders()});
+  const {res,payload}=await apiFetchJsonTimeout(API_BASE+'/api/trips?owner='+encodeURIComponent(getOwnerToken()),{headers:authHeaders()},15000);
   if(!res.ok)throw new Error('load '+res.status);
-  const payload=await res.json();
   lastTripsLoadAt=Date.now();
   // 서버가 실제로 어느 소유자(계정/익명)의 목록을 줬는지 기준으로 병합한다.
   const serverScope=(payload.owner&&payload.owner.type==='user'&&payload.owner.id)
