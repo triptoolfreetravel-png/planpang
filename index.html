@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-220';
+window.__RP_BUILD='2026-12-15-221';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
  options=options||{};
@@ -2079,26 +2079,57 @@ const AGODA_CJ_CLICK_URL='https://www.jdoqocy.com/click-101961933-17341241';
 const AGODA_CITY_SEARCH_NAMES={
  '런던':'London','파리':'Paris','리스본':'Lisbon','마드리드':'Madrid','바르셀로나':'Barcelona','로마':'Rome','암스테르담':'Amsterdam','프라하':'Prague','비엔나':'Vienna','빈':'Vienna',
  '도쿄':'Tokyo','교토':'Kyoto','오사카':'Osaka','후쿠오카':'Fukuoka','삿포로':'Sapporo','나하':'Naha','오키나와':'Okinawa',
- '방콕':'Bangkok','다낭':'Da Nang','하노이':'Hanoi','호치민':'Ho Chi Minh City','호찌민':'Ho Chi Minh City','나트랑':'Nha Trang','싱가포르':'Singapore',
+ '방콕':'Bangkok','다낭':'Da Nang','하노이':'Hanoi','호치민':'Ho Chi Minh City','호찌민':'Ho Chi Minh City','나트랑':'Nha Trang','푸꾸옥':'Phu Quoc','싱가포르':'Singapore',
  '시드니':'Sydney','멜버른':'Melbourne','퍼스':'Perth','골드코스트':'Gold Coast','홍콩':'Hong Kong','타이베이':'Taipei','쿠알라룸푸르':'Kuala Lumpur','발리':'Bali','우붓':'Ubud','짱구':'Canggu','스미냑':'Seminyak','쿠타':'Kuta','사누르':'Sanur'
 };
+// Agoda 공개 검색/파트너검색 URL의 city 값으로 확인한 번호만 쓴다. textToSearch만으로는
+// Agoda 화면에 이전 검색 기록이 남고 도시·날짜·인원이 채워지지 않는 것을 확인했다.
+const AGODA_CITY_IDS={
+ '런던':233,'파리':15470,'리스본':16364,'마드리드':5531,'바르셀로나':2002,'로마':16594,'암스테르담':13868,'프라하':15977,'비엔나':16582,'빈':16582,
+ '도쿄':5085,'교토':1784,'오사카':9590,'후쿠오카':16527,'삿포로':3435,'나하':717899,'오키나와':717899,
+ '방콕':9395,'다낭':16440,'하노이':2758,'호치민':13170,'호찌민':13170,'나트랑':2679,'푸꾸옥':17188,'싱가포르':4064,
+ '시드니':14370,'멜버른':10372,'퍼스':11980,'골드코스트':16611,'홍콩':16808,'타이베이':4951,'쿠알라룸푸르':14524,
+ '발리':17193,'우붓':17193,'짱구':17193,'스미냑':17193,'쿠타':17193,'사누르':17193
+};
+// 발리 하위 지역은 별도 city가 아니라 Bali(city=17193)+area 필터다. 사누르는 area 번호를
+// 확인하지 못해 발리 전체 검색으로 연다(잘못된 번호를 추측해 넣지 않는다).
+const AGODA_AREA_IDS={'우붓':26638,'짱구':57750,'스미냑':27988,'쿠타':34423};
 function agodaHotelUrl(cityName,checkIn,checkOut){
  const name=String(cityName||'').trim();
- const params=new URLSearchParams();
- if(name)params.set('textToSearch',AGODA_CITY_SEARCH_NAMES[name.replace(/\s+/g,'')]||name);
+ if(!name)return AGODA_CJ_CLICK_URL+'?url='+encodeURIComponent('https://www.agoda.com/');
+ const key=name.replace(/\s+/g,'');
+ let cityId=AGODA_CITY_IDS[key];
+ let areaId=AGODA_AREA_IDS[key];
+ if(!cityId){
+  const englishKey=Object.keys(AGODA_CITY_SEARCH_NAMES).find(k=>AGODA_CITY_SEARCH_NAMES[k].toLowerCase()===name.toLowerCase());
+  if(englishKey){cityId=AGODA_CITY_IDS[englishKey];areaId=AGODA_AREA_IDS[englishKey];}
+ }
+ let nights=0;
  if(/^\d{4}-\d{2}-\d{2}$/.test(checkIn||'')&&/^\d{4}-\d{2}-\d{2}$/.test(checkOut||'')&&checkOut>checkIn){
-  const nights=Math.round((Date.parse(checkOut+'T00:00:00Z')-Date.parse(checkIn+'T00:00:00Z'))/86400000);
+  nights=Math.round((Date.parse(checkOut+'T00:00:00Z')-Date.parse(checkIn+'T00:00:00Z'))/86400000);
+ }
+ const params=new URLSearchParams();
+ let destination;
+ if(cityId){
+  params.set('city',String(cityId));
+  if(areaId)params.set('area',String(areaId));
+  if(nights>0){params.set('checkIn',checkIn);params.set('checkOut',checkOut);}
+  params.set('rooms','1');
+  params.set('adults','2');
+  destination='https://www.agoda.com/search?'+params.toString();
+ }else{
+  // city 번호를 확인하지 못한 도시는 검색어 폴백. Agoda 화면에 이전 검색 기록이
+  // 남을 수 있는 한계가 있지만, 잘못된 도시로 보내는 것보다 안전하다.
+  params.set('textToSearch',AGODA_CITY_SEARCH_NAMES[key]||name);
   if(nights>0){
    params.set('checkIn',checkIn);
    params.set('checkOut',checkOut);
    params.set('los',String(nights));
   }
- }
- if(name||params.has('checkIn')){
   params.set('rooms','1');
   params.set('adults','2');
+  destination='https://www.agoda.com/?'+params.toString();
  }
- const destination='https://www.agoda.com/'+(params.toString()?'?'+params.toString():'');
  return AGODA_CJ_CLICK_URL+'?url='+encodeURIComponent(destination);
 }
 function affiliateNoteHtml(){
