@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-227';
+window.__RP_BUILD='2026-12-15-228';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
  options=options||{};
@@ -1198,6 +1198,8 @@ window.addEventListener('load',function(){
   .voucher-line{grid-column:2/-1;margin-top:8px;display:flex;gap:8px;flex-wrap:nowrap;width:100%}.voucher-line button{flex:0 1 auto;white-space:nowrap;word-break:keep-all;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
   .import-preview{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px;line-height:1.6;background:#fbfcfe}
   .import-preview label{display:flex;gap:8px;align-items:flex-start;margin:7px 0}
+  .import-preview .import-select-all{align-items:center;font-weight:800;border-bottom:1px solid var(--line);padding-bottom:9px;margin-bottom:9px}
+  .import-preview .import-select-count{margin-left:auto;color:var(--muted);font-size:12px;font-weight:700}
 </style>
 <meta name="naver-site-verification" content="1094296b0c33284ce25d268f209f5fb87667bad9" />
 <meta name="google-site-verification" content="4UPfnXZNHjHCRDmcfX4v88FIP2kTafuS_kGYsK9a81U" />
@@ -5288,10 +5290,17 @@ function isImportedCandidatePlace(p){
 }
 function importCandidateCardLabel(p){
  if(!isImportedCandidatePlace(p))return '';
- const camera=p.placeRole==='camera'||p.placeRole==='camera-location'||p.placeRole==='viewpoint';
- const status=camera?'촬영 위치 추정 · 확인 필요 후보':(p.importConfidence==='low'||p.confidence==='low'?'확인 필요 후보':'영상·사진에서 찾은 후보');
- if(p.importUnresolved||!Number.isFinite(p.lat)||!Number.isFinite(p.lng))return status+' · 지도에서 정확한 장소를 찾지 못해 핀이 없어요';
- return status+' · 지도 위치 확인됨';
+ // 사용자가 체크해서 넣은 장소는 후보로 계속 표시하지 않는다.
+ // 지도 위치를 찾지 못한 경우에만 핀이 없는 이유를 짧게 알린다.
+ if(p.importUnresolved||!Number.isFinite(p.lat)||!Number.isFinite(p.lng))return '지도에서 정확한 장소를 찾지 못해 핀이 없어요';
+ return '';
+}
+function displayPlaceTag(p){
+ const tag=String((p&&p.tag)||'').trim();
+ if(tag&&tag!=='후보')return tag;
+ const type=String((p&&p.type)||'').trim();
+ if(type&&type!=='custom')return type;
+ return isImportedCandidatePlace(p)?'관광':tag;
 }
 function importedCandidateSearchName(cand){
  const explicit=String((cand&&(cand.localName||cand.searchName))||'').trim();
@@ -5299,11 +5308,16 @@ function importedCandidateSearchName(cand){
  let name=String((cand&&cand.name)||'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();
  const replacements=[
   ['시티 오브 런던','City of London'],['타워 브리지','Tower Bridge'],['모어 런던 리버사이드','More London Riverside'],
+  ['웨스트민스터','Westminster'],['빅토리아','Victoria'],['패딩턴','Paddington'],['킹스크로스','King\'s Cross'],
+  ['세인트 판크라스','St Pancras'],['워털루','Waterloo'],['리버풀 스트리트','Liverpool Street'],['채링크로스','Charing Cross'],
   ['템스강변','River Thames'],['템스강','River Thames'],['스카이라인','skyline'],['산책로','riverside walk'],
-  ['전망대','viewpoint'],['전망','viewpoint'],['남측','south bank'],['북측','north bank'],['리버사이드','Riverside']
+  ['전망대','viewpoint'],['전망','viewpoint'],['남측','south bank'],['북측','north bank'],['리버사이드','Riverside'],
+  ['페리터미널','Ferry Terminal'],['버스 터미널','Bus Terminal'],['버스터미널','Bus Terminal'],
+  ['국제공항','International Airport'],['공항','Airport'],['터미널','Terminal'],['선착장','Pier'],
+  ['지하철역','Station'],['기차역','Station'],['버스정류장','Bus Stop'],['정류장','Stop'],['역','Station']
  ];
  replacements.forEach(([from,to])=>{name=name.split(from).join(to);});
- return name.replace(/\s+/g,' ').trim();
+ return name.replace(/([\uac00-\ud7a3])([A-Za-z])/g,'$1 $2').replace(/([A-Za-z])([\uac00-\ud7a3])/g,'$1 $2').replace(/\s+/g,' ').trim();
 }
 function importedCandidateNorm(v){return String(v||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');}
 function importedCandidateTokens(v){
@@ -5327,7 +5341,7 @@ function scoreImportedPlaceMatch(cand,found,city){
  const cityTokens=new Set([...importedCandidateTokens(cityName),...importedCandidateTokens(citySearchName)].map(importedCandidateNorm));
  const addressHasCity=[cityName,citySearchName].some(v=>v&&foundNorm.includes(importedCandidateNorm(v)));
  if(distanceKm!==null&&distanceKm>50&&!(distanceKm<=100&&addressHasCity))return {score:-100,accepted:false,reason:'different-city',distanceKm};
- const generic=new Set(['전망','전망대','스카이라인','산책로','남측','북측','리버사이드','view','viewpoint','skyline','walk','riverside','south','north','bank','the','of','등','주변','근처']);
+ const generic=new Set(['전망','전망대','스카이라인','산책로','남측','북측','리버사이드','역','터미널','공항','선착장','정류장','view','viewpoint','skyline','walk','riverside','south','north','bank','station','terminal','airport','pier','stop','the','of','등','주변','근처']);
  const wantedPhrases=[cand.localName,cand.searchName,importedCandidateSearchName(cand),String(cand.name||'').replace(/\([^)]*\)/g,' ').trim()]
   .map(v=>String(v||'').trim()).filter((v,i,a)=>v&&a.indexOf(v)===i);
  let score=0,exactInName=false,exactInText=false;
@@ -5419,7 +5433,7 @@ async function verifyImportedCandidate(cand,city){
 function makeImportedCandidatePlace(cand,verified,cityName){
  const base={
   name:cand.name,
-  tag:'후보',cls:'custom',
+  tag:(cand.type&&cand.type!=='custom'?cand.type:'관광'),cls:(cand.type==='맛집'||cand.type==='카페'?'food':''),
   cityName:cand.city||cityName||'',
   stayMinutes:cand.stayMinutes||90,
   memo:cand.memo||'',
@@ -5455,13 +5469,13 @@ async function repairImportedCandidates(){
  if(!day||!Array.isArray(day.places))return;
  const city=dayCity(trip,dayIndex);
  const targets=day.places.filter(p=>isImportedCandidatePlace(p)&&(!Number.isFinite(p.lat)||!Number.isFinite(p.lng))
-  &&!importedCandidateRepairChecked.has(trip.id+':'+dayIndex+':'+p.name+':'+(p.cityName||p.meta||city.name)));
+  &&!importedCandidateRepairChecked.has((window.__RP_BUILD||'')+':'+trip.id+':'+dayIndex+':'+p.name+':'+(p.cityName||p.meta||city.name)));
  if(!targets.length)return;
  importedCandidateRepairing=true;
  let verifiedCount=0,changed=false;
  try{
   for(const target of targets){
-   const key=trip.id+':'+dayIndex+':'+target.name+':'+(target.cityName||target.meta||city.name);
+   const key=(window.__RP_BUILD||'')+':'+trip.id+':'+dayIndex+':'+target.name+':'+(target.cityName||target.meta||city.name);
    importedCandidateRepairChecked.add(key);
    const cand={
     name:target.name,localName:target.localName||'',searchName:target.searchName||'',
@@ -5491,7 +5505,7 @@ async function repairImportedCandidates(){
   if(changed&&activeTrip===trip){
    mapFitPending=verifiedCount>0;
    render();renderTripList();schedulePersistActiveTrip();
-   if(verifiedCount)showAppToast('후보 장소 '+verifiedCount+'곳의 지도 위치를 확인했어요.');
+   if(verifiedCount)showAppToast('장소 '+verifiedCount+'곳의 지도 위치를 확인했어요.');
   }
  }finally{importedCandidateRepairing=false;}
 }
@@ -6372,7 +6386,7 @@ function render(options={}){
  const placeCardHtml=(p,i)=>{
   const custom=isCustomPlace(p);
   const memo=String(p.memo||'').trim();
-  const mainInner=`<h3>${esc(p.name)}</h3>${timeDisplayOn()?(isSampleReadOnly()?`<div class="place-time" data-place-time="${i}">${esc(placeTimeText(timeRanges[i]))}</div>`:`<button type="button" class="place-time" data-place-time="${i}" title="체류시간 수정" aria-label="${esc(p.name)} 체류시간 수정" onclick="event.preventDefault();event.stopPropagation();openStayModal(${i})">${esc(placeTimeText(timeRanges[i]))} ✎</button>`):''}<div class="meta">${esc(p.meta||'')}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}${isImportedCandidatePlace(p)?`<div class="ai-reason">${esc(importCandidateCardLabel(p))}</div>`:''}${p.importReason?`<div class="meta">${esc(p.importReason)}</div>`:''}${memo?`<div class="place-memo"><b>메모</b>${esc(memo)}</div>`:''}<span class="tag ${esc(p.cls||'')}">${esc(p.tag||'')}</span>${p.routeFixed?'<span class="route-fixed-badge">📌 고정</span>':''}`;
+  const mainInner=`<h3>${esc(p.name)}</h3>${timeDisplayOn()?(isSampleReadOnly()?`<div class="place-time" data-place-time="${i}">${esc(placeTimeText(timeRanges[i]))}</div>`:`<button type="button" class="place-time" data-place-time="${i}" title="체류시간 수정" aria-label="${esc(p.name)} 체류시간 수정" onclick="event.preventDefault();event.stopPropagation();openStayModal(${i})">${esc(placeTimeText(timeRanges[i]))} ✎</button>`):''}<div class="meta">${esc(p.meta||'')}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}${isImportedCandidatePlace(p)?`<div class="ai-reason">${esc(importCandidateCardLabel(p))}</div>`:''}${p.importReason?`<div class="meta">${esc(p.importReason)}</div>`:''}${memo?`<div class="place-memo"><b>메모</b>${esc(memo)}</div>`:''}${displayPlaceTag(p)?`<span class="tag ${esc(p.tag==='후보'?'':(p.cls||''))}">${esc(displayPlaceTag(p))}</span>`:''}${p.routeFixed?'<span class="route-fixed-badge">📌 고정</span>':''}`;
   const main=custom
    ?`<div class="place-main">${mainInner}</div>`
    :`<a class="place-main" href="${esc(googlePlaceUrl({...p,cityName:p.cityName||city.name}))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기">${mainInner}</a>`;
@@ -10150,6 +10164,22 @@ function isGenericImportPlace(pl){
 }
 function isCameraPlaceCandidate(pl){return !!pl&&(pl.placeRole==='camera'||pl.placeRole==='camera-location'||pl.placeRole==='viewpoint');}
 function importPlaceStatusLabel(pl){return isCameraPlaceCandidate(pl)?'촬영 위치 추정 · 확인 필요 후보':(pl&&pl.confidence==='low'?'확인 필요 후보':'확정 후보');}
+function importSelectionState(total,selected){
+ return {checked:total>0&&selected===total,indeterminate:selected>0&&selected<total,label:selected+'/'+total+' 선택됨'};
+}
+function updateImportSelectAll(){
+ const boxes=[...document.querySelectorAll('[data-import-place]')];
+ const all=document.querySelector('#importSelectAll');
+ const count=document.querySelector('#importSelectCount');
+ if(!all)return;
+ const state=importSelectionState(boxes.length,boxes.filter(cb=>cb.checked).length);
+ all.checked=state.checked;all.indeterminate=state.indeterminate;
+ if(count)count.textContent=state.label;
+}
+function toggleImportSelectAll(all){
+ document.querySelectorAll('[data-import-place]').forEach(cb=>{cb.checked=!!all.checked;});
+ updateImportSelectAll();
+}
 function renderImportPreview(){
  const box=document.querySelector('#importPreview'),status=document.querySelector('#importStatus');
  if(!importResult){box.innerHTML='';return;}
@@ -10165,7 +10195,8 @@ function renderImportPreview(){
   const places=(d.places||[]).filter(pl=>!isGenericImportPlace(pl)); d.places=places;
   if(places.length)status.textContent=((d.source&&d.source.videoKindLabel)?d.source.videoKindLabel+'에서 ':'')+(d.city?d.city+' 장소 ':'')+places.length+'곳을 찾았어요. 넣을 장소를 골라주세요.'+(d.note?' '+d.note:'');
   else status.innerHTML=esc('확정할 장소를 찾지 못했어요.'+(d.note?' '+d.note:' 영상 설명을 같이 붙여넣어보세요.'))+(d.requestId?'<br><span style="opacity:.65;font-size:12px">문의 코드 '+esc(d.requestId)+'</span>':'');
-  box.innerHTML=places.length?`<div class="import-preview">${places.map((pl,i)=>`<label><input type="checkbox" data-import-place="${i}"${pl.confidence==='low'||isCameraPlaceCandidate(pl)?'':' checked'}><span><b>${esc(pl.name)}</b>${pl.city?' · '+esc(pl.city):''} <small>· ${esc(importPlaceStatusLabel(pl))}</small>${Number.isFinite(Number(pl.confidenceScore))&&pl.confidenceScore!==undefined?' <small>· 확신도 '+Math.round(Number(pl.confidenceScore)*100)+'%</small>':''}${isCameraPlaceCandidate(pl)?'<br><small>화면에 보이는 장소가 아니라, 이 풍경을 찍은 위치로 추정돼요.</small>':''}${pl.reason?'<br><small>'+esc(pl.reason)+'</small>':''}${pl.evidence?'<br><small>근거: '+esc(pl.evidence)+'</small>':''}</span></label>`).join('')}<button class="primary create-submit" type="button" onclick="applyLinkImport()">${document.querySelector('#importTripSelect').value==='__new__'?'새 여행 만들고 넣기':'선택한 장소 일정에 넣기'}</button></div>`:'';
+  box.innerHTML=places.length?`<div class="import-preview"><label class="import-select-all"><input type="checkbox" id="importSelectAll" onchange="toggleImportSelectAll(this)"><span>모두 선택</span><span class="import-select-count" id="importSelectCount"></span></label>${places.map((pl,i)=>`<label><input type="checkbox" data-import-place="${i}" onchange="updateImportSelectAll()"${pl.confidence==='low'||isCameraPlaceCandidate(pl)?'':' checked'}><span><b>${esc(pl.name)}</b>${pl.city?' · '+esc(pl.city):''} <small>· ${esc(importPlaceStatusLabel(pl))}</small>${Number.isFinite(Number(pl.confidenceScore))&&pl.confidenceScore!==undefined?' <small>· 확신도 '+Math.round(Number(pl.confidenceScore)*100)+'%</small>':''}${isCameraPlaceCandidate(pl)?'<br><small>화면에 보이는 장소가 아니라, 이 풍경을 찍은 위치로 추정돼요.</small>':''}${pl.reason?'<br><small>'+esc(pl.reason)+'</small>':''}${pl.evidence?'<br><small>근거: '+esc(pl.evidence)+'</small>':''}</span></label>`).join('')}<button class="primary create-submit" type="button" onclick="applyLinkImport()">${document.querySelector('#importTripSelect').value==='__new__'?'새 여행 만들고 넣기':'선택한 장소 일정에 넣기'}</button></div>`:'';
+  updateImportSelectAll();
  }
 }
 
@@ -10284,7 +10315,7 @@ async function applyLinkImport(existingTrip=null,selection=null){
   added++;
  }
  closeImportModal();render();renderTripList();schedulePersistActiveTrip();
- showAppToast(added?added+'곳을 '+daysData[current].label+' 일정에 넣었어요. 지도 위치 '+verifiedCount+'곳 확인'+(unresolvedCount?', '+unresolvedCount+'곳은 정확한 장소를 찾지 못해 후보로 남겼어요.':'.'):'이미 일정에 있는 장소예요.');
+ showAppToast(added?added+'곳을 '+daysData[current].label+' 일정에 넣었어요. 지도 위치 '+verifiedCount+'곳 확인'+(unresolvedCount?', '+unresolvedCount+'곳은 정확한 장소를 찾지 못해 핀 없이 넣었어요.':'.'):'이미 일정에 있는 장소예요.');
 }
 
 
