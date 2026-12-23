@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-229';
+window.__RP_BUILD='2026-12-15-230';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
  options=options||{};
@@ -10273,7 +10273,26 @@ function isGenericImportPlace(pl){
  return !proper(pl.name)&&!proper(pl.localName);
 }
 function isCameraPlaceCandidate(pl){return !!pl&&(pl.placeRole==='camera'||pl.placeRole==='camera-location'||pl.placeRole==='viewpoint');}
-function importPlaceStatusLabel(pl){return isCameraPlaceCandidate(pl)?'촬영 위치 추정 · 확인 필요 후보':(pl&&pl.confidence==='low'?'확인 필요 후보':'확정 후보');}
+function importPlaceStatusLabel(pl){return isCameraPlaceCandidate(pl)?'촬영 위치 추정 · 확인 필요 후보':(pl&&pl.similarCandidate?'비슷한 장소 후보 · 확인 필요':(pl&&pl.confidence==='low'?'확인 필요 후보':'확정 후보'));}
+function importAmbiguityGroup(pl){return String((pl&&pl.ambiguityGroup)||'').trim();}
+function dedupeImportSelection(places,selection){
+ const seenGroups=new Set();
+ return (selection||[]).filter(idx=>{
+  const group=importAmbiguityGroup(places&&places[idx]);
+  if(!group)return true;
+  if(seenGroups.has(group))return false;
+  seenGroups.add(group);return true;
+ });
+}
+function handleImportPlaceChange(cb){
+ const group=cb&&cb.dataset?cb.dataset.ambiguityGroup:'';
+ if(cb&&cb.checked&&group){
+  document.querySelectorAll('[data-import-place]').forEach(other=>{
+   if(other!==cb&&other.dataset.ambiguityGroup===group)other.checked=false;
+  });
+ }
+ updateImportSelectAll();
+}
 function importSelectionState(total,selected){
  return {checked:total>0&&selected===total,indeterminate:selected>0&&selected<total,label:selected+'/'+total+' 선택됨'};
 }
@@ -10282,12 +10301,23 @@ function updateImportSelectAll(){
  const all=document.querySelector('#importSelectAll');
  const count=document.querySelector('#importSelectCount');
  if(!all)return;
- const state=importSelectionState(boxes.length,boxes.filter(cb=>cb.checked).length);
- all.checked=state.checked;all.indeterminate=state.indeterminate;
+ const selected=boxes.filter(cb=>cb.checked).length;
+ const groups=new Set(boxes.map(cb=>cb.dataset.ambiguityGroup).filter(Boolean));
+ const selectable=boxes.length-[...groups].reduce((sum,group)=>sum+Math.max(0,boxes.filter(cb=>cb.dataset.ambiguityGroup===group).length-1),0);
+ const state=importSelectionState(boxes.length,selected);
+ all.checked=selectable>0&&selected===selectable;
+ all.indeterminate=selected>0&&selected<selectable;
  if(count)count.textContent=state.label;
 }
 function toggleImportSelectAll(all){
- document.querySelectorAll('[data-import-place]').forEach(cb=>{cb.checked=!!all.checked;});
+ const seenGroups=new Set();
+ document.querySelectorAll('[data-import-place]').forEach(cb=>{
+  const group=cb.dataset.ambiguityGroup||'';
+  if(!all.checked){cb.checked=false;return;}
+  if(group&&seenGroups.has(group)){cb.checked=false;return;}
+  if(group)seenGroups.add(group);
+  cb.checked=true;
+ });
  updateImportSelectAll();
 }
 function renderImportPreview(){
@@ -10305,7 +10335,8 @@ function renderImportPreview(){
   const places=(d.places||[]).filter(pl=>!isGenericImportPlace(pl)); d.places=places;
   if(places.length)status.textContent=((d.source&&d.source.videoKindLabel)?d.source.videoKindLabel+'에서 ':'')+(d.city?d.city+' 장소 ':'')+places.length+'곳을 찾았어요. 넣을 장소를 골라주세요.'+(d.note?' '+d.note:'');
   else status.innerHTML=esc('확정할 장소를 찾지 못했어요.'+(d.note?' '+d.note:' 영상 설명을 같이 붙여넣어보세요.'))+(d.requestId?'<br><span style="opacity:.65;font-size:12px">문의 코드 '+esc(d.requestId)+'</span>':'');
-  box.innerHTML=places.length?`<div class="import-preview"><label class="import-select-all"><input type="checkbox" id="importSelectAll" onchange="toggleImportSelectAll(this)"><span>모두 선택</span><span class="import-select-count" id="importSelectCount"></span></label>${places.map((pl,i)=>`<label><input type="checkbox" data-import-place="${i}" onchange="updateImportSelectAll()"${pl.confidence==='low'||isCameraPlaceCandidate(pl)?'':' checked'}><span><b>${esc(pl.name)}</b>${pl.city?' · '+esc(pl.city):''} <small>· ${esc(importPlaceStatusLabel(pl))}</small>${Number.isFinite(Number(pl.confidenceScore))&&pl.confidenceScore!==undefined?' <small>· 확신도 '+Math.round(Number(pl.confidenceScore)*100)+'%</small>':''}${isCameraPlaceCandidate(pl)?'<br><small>화면에 보이는 장소가 아니라, 이 풍경을 찍은 위치로 추정돼요.</small>':''}${pl.reason?'<br><small>'+esc(pl.reason)+'</small>':''}${pl.evidence?'<br><small>근거: '+esc(pl.evidence)+'</small>':''}</span></label>`).join('')}<button class="primary create-submit" id="importApplyBtn" type="button" onclick="applyLinkImport()">${document.querySelector('#importTripSelect').value==='__new__'?'새 여행 만들고 넣기':'선택한 장소 일정에 넣기'}</button></div>`:'';
+  const hasSimilar=places.some(pl=>pl.similarCandidate);
+  box.innerHTML=places.length?`<div class="import-preview">${hasSimilar?'<p style="margin:0 0 10px;line-height:1.55"><b>비슷하게 생긴 장소가 있어요.</b><br><small>간판이 없어 한 곳으로 확정하지 않았어요. 맞는 곳 하나만 골라주세요.</small></p>':''}<label class="import-select-all"><input type="checkbox" id="importSelectAll" onchange="toggleImportSelectAll(this)"><span>모두 선택</span><span class="import-select-count" id="importSelectCount"></span></label>${places.map((pl,i)=>`<label><input type="checkbox" data-import-place="${i}" data-ambiguity-group="${esc(importAmbiguityGroup(pl))}" onchange="handleImportPlaceChange(this)"${pl.confidence==='low'||isCameraPlaceCandidate(pl)||pl.similarCandidate?'':' checked'}><span><b>${esc(pl.name)}</b>${pl.city?' · '+esc(pl.city):''} <small>· ${esc(importPlaceStatusLabel(pl))}</small>${Number.isFinite(Number(pl.confidenceScore))&&pl.confidenceScore!==undefined?' <small>· 확신도 '+Math.round(Number(pl.confidenceScore)*100)+'%</small>':''}${isCameraPlaceCandidate(pl)?'<br><small>화면에 보이는 장소가 아니라, 이 풍경을 찍은 위치로 추정돼요.</small>':''}${pl.reason?'<br><small>'+esc(pl.reason)+'</small>':''}${pl.evidence?'<br><small>근거: '+esc(pl.evidence)+'</small>':''}${pl.distinguishingEvidence?'<br><small>구분 근거: '+esc(pl.distinguishingEvidence)+'</small>':''}</span></label>`).join('')}<button class="primary create-submit" id="importApplyBtn" type="button" onclick="applyLinkImport()">${document.querySelector('#importTripSelect').value==='__new__'?'새 여행 만들고 넣기':'선택한 장소 일정에 넣기'}</button></div>`:'';
   updateImportSelectAll();updateImportApplyButton();
  }
 }
@@ -10406,7 +10437,7 @@ async function applyLinkImport(existingTrip=null,selection=null,targetDayIndex=n
  const d=importResult.data||{};
  if(!existingTrip&&!importTargetTrip()){openCreateForImport({kind:'link',selection:[...document.querySelectorAll('[data-import-place]:checked')].map(cb=>Number(cb.dataset.importPlace))});return;}
  const trip=existingTrip||ensureImportTrip(d);
- const placeIdx=selection||[...document.querySelectorAll('[data-import-place]:checked')].map(cb=>Number(cb.dataset.importPlace));
+ const placeIdx=dedupeImportSelection(d.places||[],selection||[...document.querySelectorAll('[data-import-place]:checked')].map(cb=>Number(cb.dataset.importPlace)));
  const requestedDay=targetDayIndex!==null?targetDayIndex:(existingTrip?0:Number(document.querySelector('#importDaySelect')?.value||0));
  openTrip(trip.id);
  current=Math.max(0,Math.min(Number.isInteger(requestedDay)?requestedDay:0,daysData.length-1));
