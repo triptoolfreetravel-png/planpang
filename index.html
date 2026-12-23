@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-221';
+window.__RP_BUILD='2026-12-15-223';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
  options=options||{};
@@ -1177,11 +1177,11 @@ window.addEventListener('load',function(){
     #screen-my .home-head,#screen-my .site-footer{width:min(560px,100%);margin-left:auto;margin-right:auto}
   }
 
-  .start-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 12px}
+  .start-actions{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:0 0 12px}
   .start-action{border:1px solid var(--line);background:#fff;border-radius:16px;padding:14px 12px;text-align:left;cursor:pointer;box-shadow:0 4px 16px rgba(15,23,42,.05)}
   .start-action b{display:block;font-size:15px;margin-bottom:4px}.start-action span{font-size:12px;color:var(--muted);line-height:1.45}
   .start-action.primary-start{background:#1677ff;border-color:#1677ff;color:#fff}.start-action.primary-start span{color:rgba(255,255,255,.86)}
-  @media(max-width:640px){.start-actions{grid-template-columns:1fr}.start-action{padding:12px 14px}}
+  @media(max-width:640px){.start-actions{grid-template-columns:repeat(2,1fr);gap:8px}.start-action{padding:12px 11px}.start-action b{font-size:14px}.start-action span{font-size:11px}}
   @keyframes tripCardIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
   #tripList .trip-card{animation:tripCardIn .45s ease both}
   #tripList .trip-card:nth-child(2){animation-delay:.05s}#tripList .trip-card:nth-child(3){animation-delay:.1s}#tripList .trip-card:nth-child(4){animation-delay:.15s}#tripList .trip-card:nth-child(5){animation-delay:.2s}#tripList .trip-card:nth-child(6){animation-delay:.25s}#tripList .trip-card:nth-child(n+7){animation-delay:.3s}
@@ -1207,7 +1207,7 @@ window.addEventListener('load',function(){
 
 <section id="screen-splash" class="screen active"><div class="splash"><div class="splash-card"><div class="splash-logo">✈</div><h1>트립툴</h1><p>잠시만 기다려주세요</p></div></div></section>
 <section id="screen-login" class="screen"><div class="phone-shell"><div class="auth"><div class="auth-logo"><span class="logo-mark">✈</span><b style="font-size:22px">트립툴</b></div><h1>여행을 저장하려면<br>한 번만 로그인해요</h1><p>내 여행, 저장한 장소, AI가 채워준 동선을 기기가 바뀌어도 그대로 이어볼 수 있어요.</p><button class="login-btn kakao" type="button" onclick="startLogin('kakao')">카카오로 시작하기</button><button class="login-btn google" type="button" onclick="startLogin('google')">Google로 시작하기</button><div class="auth-status" id="authStatus" aria-live="polite"></div><button class="login-btn guest" onclick="showScreen('home')">내 여행으로 돌아가기</button><div class="fine">둘러보기에서도 이 브라우저에는 여행이 저장돼요.<br>AI 일정은 로그인 후 무료로 쓸 수 있어요.</div><div class="auth-legal">로그인하면 <a href="terms.html">이용약관</a>과 <a href="privacy.html">개인정보처리방침</a>에 동의한 것으로 봐요.</div><footer class="site-footer"><div class="footer-links"><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="http://pf.kakao.com/_xaxbxnBn" target="_blank" rel="noopener noreferrer">문의하기</a></div><b>주식회사 트립툴여행</b> · 대표 김명식<br>사업자등록번호 844-88-03273<br>이메일 <a href="mailto:triptool.freetravel@gmail.com">triptool.freetravel@gmail.com</a></footer></div></div></section>
-<section id="screen-home" class="screen"><div class="phone-shell"><div class="home"><div class="home-head"><div class="logo"><span class="logo-mark">✈</span>트립툴</div><div class="head-actions"><button class="help-btn" type="button" aria-label="도움말" title="도움말" onclick="openHelpModal()">?</button><button class="avatar" id="accountAvatar" type="button" aria-label="마이" title="마이" onclick="openAccount()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 3.8-6 8-6s7.2 2 8 6"/></svg></button></div></div><h1 class="home-slogan">가고 싶은 곳만 찍으면 동선 완성</h1><p class="sub">지도에서 직접 짜는 건 무료예요. 필요할 때 AI가 동선과 맛집까지 무료로 채워줘요.</p><div class="account-bar" id="accountBar"></div><div class="save-status" aria-live="polite"></div><div class="start-actions" aria-label="여행 시작하기"><button class="start-action" type="button" onclick="openImportModal('link')"><b>🔗 링크 붙여넣기</b><span>인스타·유튜브에서 본 영상 속 장소를 내 여행에 추가하기</span></button><button class="start-action primary-start" type="button" onclick="showScreen('create')"><b>+ 새 여행 만들기</b><span>도시와 날짜만 정하면 바로 동선 짜기</span></button><button class="start-action" type="button" onclick="showScreen('community')"><b>✈ 예시 보기</b><span>완성된 일정 구경하고 복사하기</span></button></div>
+<section id="screen-home" class="screen"><div class="phone-shell"><div class="home"><div class="home-head"><div class="logo"><span class="logo-mark">✈</span>트립툴</div><div class="head-actions"><button class="help-btn" type="button" aria-label="도움말" title="도움말" onclick="openHelpModal()">?</button><button class="avatar" id="accountAvatar" type="button" aria-label="마이" title="마이" onclick="openAccount()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 3.8-6 8-6s7.2 2 8 6"/></svg></button></div></div><h1 class="home-slogan">가고 싶은 곳만 찍으면 동선 완성</h1><p class="sub">지도에서 직접 짜는 건 무료예요. 필요할 때 AI가 동선과 맛집까지 무료로 채워줘요.</p><div class="account-bar" id="accountBar"></div><div class="save-status" aria-live="polite"></div><div class="start-actions" aria-label="여행 시작하기"><button class="start-action" type="button" onclick="openImportModal('photo')"><b>📷 사진으로 장소 찾기</b><span>캡처한 사진 한 장으로 장소 찾기</span></button><button class="start-action" type="button" onclick="openImportModal('link')"><b>🎬 영상으로 장소 찾기</b><span>릴스·숏츠·롱폼 링크로 장소 찾기</span></button><button class="start-action primary-start" type="button" onclick="showScreen('create')"><b>+ 새 여행 만들기</b><span>도시와 날짜만 정하면 바로 동선 짜기</span></button><button class="start-action" type="button" onclick="showScreen('community')"><b>✈ 예시 보기</b><span>완성된 일정 구경하고 복사하기</span></button></div>
 <div class="home-layout"><div class="home-trip-column"><div id="tripList"></div></div><section class="world-map-card" aria-label="내 여행 세계지도"><div class="world-map-head"><div><b>내 여행 지도</b><span id="worldMapSub">여행 도시가 핀으로 표시돼요.</span></div><span id="worldMapCount"></span></div><div id="worldMap"></div><div class="world-map-empty" id="worldMapEmpty" hidden>여행을 만들면 도시가 세계지도에 핀으로 표시돼요.</div></section></div><footer class="site-footer"><div class="footer-links"><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="http://pf.kakao.com/_xaxbxnBn" target="_blank" rel="noopener noreferrer">문의하기</a></div><b>주식회사 트립툴여행</b> · 대표 김명식<br>사업자등록번호 844-88-03273<br>이메일 <a href="mailto:triptool.freetravel@gmail.com">triptool.freetravel@gmail.com</a></footer>
 </div><nav class="bottom-nav" aria-label="주요 메뉴"><button class="active" type="button" onclick="showScreen('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>내 여행</button><button type="button" onclick="showScreen('explore')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>탐색</button><button type="button" onclick="showScreen('community')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.2 2.8-5 6-5s5.4 1.8 6 5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 15.2c2.6.2 4.4 1.8 5 4.8"/></svg>다른 이의 여행</button><button type="button" onclick="openAccount()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 3.8-6 8-6s7.2 2 8 6"/></svg>마이</button></nav></div></section>
 
@@ -9796,10 +9796,69 @@ function openImportModal(tab='link'){
 function closeImportModal(){stopImportLoading();document.querySelector('#importModal').classList.remove('active');rpHistClose('modal:importModal');}
 function setImportTab(tab){
  importTab=tab;
+ document.querySelector('#importPhotoPane').hidden=tab!=='photo';
  document.querySelector('#importShotPane').hidden=tab!=='shot';
  document.querySelector('#importLinkPane').hidden=tab!=='link';
+ document.querySelector('#importTabPhoto').classList.toggle('active',tab==='photo');
  document.querySelector('#importTabShot').classList.toggle('active',tab==='shot');
  document.querySelector('#importTabLink').classList.toggle('active',tab==='link');
+ const titles={photo:['사진으로 장소 찾기','캡처한 사진 한 장을 올리면 간판·건물·랜드마크를 보고 장소를 찾아드려요. 사진은 저장하지 않아요.'],link:['영상으로 장소 찾기','릴스·숏츠·롱폼 링크를 넣으면 종류를 자동으로 구분해 장면과 설명을 함께 보고 장소를 찾아드려요.'],shot:['예약 스크린샷 가져오기','예약 캡처나 PDF를 넣으면 일정에 넣을 내용을 먼저 보여드려요.']};
+ const title=titles[tab]||titles.link;
+ document.querySelector('#importModalTitle').textContent=title[0];
+ document.querySelector('#importModalDesc').textContent=title[1];
+}
+function classifyImportVideoUrl(raw){
+ const text=String(raw||'').trim();
+ const match=text.match(/https?:\/\/[^\s]+|(?:www\.|m\.|music\.)?(?:youtube(?:-nocookie)?\.com|youtu\.be|instagram\.com)\/[^\s]+/i);
+ let candidate=(match?match[0]:text).replace(/[),.!?\]}>」』】]+$/,'');
+ if(candidate&&!/^https?:\/\//i.test(candidate))candidate='https://'+candidate;
+ try{
+  const u=new URL(candidate),host=u.hostname.toLowerCase(),parts=u.pathname.split('/').filter(Boolean).map(v=>v.toLowerCase());
+  if(/(^|\.)instagram\.com$/.test(host)){
+   if(parts.includes('reel')||parts.includes('reels'))return{kind:'instagram-reel',label:'인스타그램 릴스',hint:'짧은 영상 장면을 중심으로 살펴봐요.'};
+   if(parts.includes('tv'))return{kind:'instagram-video',label:'인스타그램 영상',hint:'장면과 설명·댓글을 함께 살펴봐요.'};
+   if(parts.includes('p'))return{kind:'instagram-post',label:'인스타그램 게시물',hint:'게시물 사진·설명·댓글을 함께 살펴봐요.'};
+   return{kind:'instagram',label:'인스타그램 링크',hint:'장면과 설명·댓글을 함께 살펴봐요.'};
+  }
+  if(/(^|\.)youtube(?:-nocookie)?\.com$|(^|\.)youtu\.be$/.test(host)){
+   if(parts[0]==='shorts')return{kind:'youtube-shorts',label:'유튜브 숏츠',hint:'짧은 영상 장면을 중심으로 살펴봐요.'};
+   return{kind:'youtube-video',label:'유튜브 영상',hint:'길이를 확인해 롱폼이면 설명·챕터·자막·댓글과 전체 구간 장면을 함께 살펴봐요.'};
+  }
+ }catch(e){}
+ return text?{kind:'unknown',label:'영상 링크',hint:'링크 종류를 확인하면서 장소를 찾아요.'}:null;
+}
+function updateImportVideoKind(){
+ const el=document.querySelector('#importVideoKind');if(!el)return;
+ const info=classifyImportVideoUrl(document.querySelector('#importLinkUrl').value);
+ el.innerHTML=info?'<b>'+esc(info.label)+'</b>으로 인식했어요. '+esc(info.hint):'링크를 넣으면 릴스·숏츠·롱폼을 자동으로 구분해요.';
+}
+function previewImportPhoto(input){
+ const box=document.querySelector('#importPhotoPreview');
+ const file=input.files&&input.files[0];
+ if(!file){box.innerHTML='';return;}
+ const url=URL.createObjectURL(file);
+ box.innerHTML='<img src="'+url+'" alt="분석할 사진 미리보기" style="width:100%;max-height:260px;object-fit:cover;border-radius:14px;margin-top:10px">';
+}
+async function runPhotoImport(){
+ if(!await requireImportLogin())return;
+ const file=document.querySelector('#importPhotoFile').files[0];
+ const status=document.querySelector('#importStatus');
+ if(!file){status.textContent='장소를 찾을 사진을 먼저 골라주세요.';return;}
+ if(!/^image\/(jpeg|png|webp)$/.test(file.type||'')){status.textContent='JPG·PNG·WEBP 사진만 분석할 수 있어요.';return;}
+ if(file.size>15000000){status.textContent='사진이 너무 커요. 15MB 이하 사진으로 다시 올려주세요.';return;}
+ const hint=document.querySelector('#importPhotoHint').value.trim();
+ const btn=document.querySelector('#importPhotoBtn');btn.disabled=true;btn.textContent='사진 분석 중…';startImportLoading(status,[{at:0,text:'사진 속 간판과 건물을 보고 있어요'},{at:4,text:'장소 후보를 확인하고 있어요'},{at:10,text:'거의 다 됐어요'}]);
+ try{
+  const dataUrl=await compressImageFile(file,1600,0.86);
+  let res;
+  try{res=await fetchWithTimeout(API_BASE+'/api/import/photo',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({image:dataUrl,hint})},75000);}
+  catch(fetchError){throw new Error(fetchError&&fetchError.name==='AbortError'?'사진 분석이 오래 걸려 멈췄어요. 자동으로 반복하지 않았으니 화면을 켠 채로 직접 다시 시도해주세요.':'연결이 끊겼어요. 네트워크를 확인하고 직접 다시 시도해주세요.');}
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok){const err=new Error(payload.message||'사진에서 장소를 찾지 못했어요.');err.code=payload.error||'';err.requestId=payload.requestId||'';throw err;}
+  importResult={kind:'link',data:payload,sourceType:'photo'};
+  renderImportPreview();
+ }catch(e){status.innerHTML=esc(e.message||'사진에서 장소를 찾지 못했어요. 간판이나 건물 전체가 보이는 사진으로 다시 시도해주세요.')+(e&&e.requestId?'<br><span style="opacity:.65;font-size:12px">문의 코드 '+esc(e.requestId)+'</span>':'');}
+ finally{stopImportLoading();btn.disabled=false;btn.textContent='사진에서 장소 찾기';}
 }
 function importTargetTrip(){
  const id=document.querySelector('#importTripSelect').value;
@@ -9862,7 +9921,7 @@ async function runLinkImport(){
   importResult={kind:'link',data:payload,url};
   renderImportPreview();
  }catch(e){status.innerHTML=esc(e.message||'링크에서 장소를 뽑지 못했어요. 설명을 같이 붙여보세요.')+(e&&e.requestId?'<br><span style="opacity:.65;font-size:12px">문의 코드 '+esc(e.requestId)+'</span>':'');}
- finally{stopImportLoading();btn.disabled=false;btn.textContent='링크에서 장소 뽑기';}
+ finally{stopImportLoading();btn.disabled=false;btn.textContent='영상에서 장소 찾기';}
 }
 function isGenericImportPlace(pl){
  const generic=new Set(['가게','집','식당','맛집','카페','커피숍','커피','젤라또','젤라토','아이스크림','피자','파스타','베이커리','빵집','디저트','브런치','바','펍','술집','마트','슈퍼','시장','상점','쇼핑몰','백화점','호텔','숙소','공원','해변','전망대','동네','현지','로컬','유명한','맛있는','작은','큰','gelateria','gelato','pizzeria','pizza','cafe','café','coffee','restaurant','bakery','shop','store','market','supermarket','bar','pub','hotel','park','beach','local','famous','best','trattoria','osteria','ristorante','pasticceria']);
@@ -9882,9 +9941,9 @@ function renderImportPreview(){
   box.innerHTML=lines.length?`<div class="import-preview">${lines.join('')}<button class="primary create-submit" type="button" onclick="applyScreenshotImport()">${document.querySelector('#importTripSelect').value==='__new__'?'새 여행 만들고 넣기':'선택한 내용 일정에 넣기'}</button></div>`:'';
  }else{
   const places=(d.places||[]).filter(pl=>!isGenericImportPlace(pl)); d.places=places;
-  if(places.length)status.textContent=(d.city?d.city+' 장소 ':'')+places.length+'곳을 찾았어요. 넣을 장소를 골라주세요.'+(d.note?' '+d.note:'');
+  if(places.length)status.textContent=((d.source&&d.source.videoKindLabel)?d.source.videoKindLabel+'에서 ':'')+(d.city?d.city+' 장소 ':'')+places.length+'곳을 찾았어요. 넣을 장소를 골라주세요.'+(d.note?' '+d.note:'');
   else status.innerHTML=esc('확정할 장소를 찾지 못했어요.'+(d.note?' '+d.note:' 영상 설명을 같이 붙여넣어보세요.'))+(d.requestId?'<br><span style="opacity:.65;font-size:12px">문의 코드 '+esc(d.requestId)+'</span>':'');
-  box.innerHTML=places.length?`<div class="import-preview">${places.map((pl,i)=>`<label><input type="checkbox" data-import-place="${i}"${pl.confidence==='low'?'':' checked'}><span><b>${esc(pl.name)}</b>${pl.city?' · '+esc(pl.city):''}${pl.confidence==='low'?' <small>· 확인 필요 후보</small>':''}${pl.reason?'<br><small>'+esc(pl.reason)+'</small>':''}${pl.evidence?'<br><small>근거: '+esc(pl.evidence)+'</small>':''}</span></label>`).join('')}<button class="primary create-submit" type="button" onclick="applyLinkImport()">${document.querySelector('#importTripSelect').value==='__new__'?'새 여행 만들고 넣기':'선택한 장소 일정에 넣기'}</button></div>`:'';
+  box.innerHTML=places.length?`<div class="import-preview">${places.map((pl,i)=>`<label><input type="checkbox" data-import-place="${i}"${pl.confidence==='low'?'':' checked'}><span><b>${esc(pl.name)}</b>${pl.city?' · '+esc(pl.city):''}${pl.confidence==='low'?' <small>· 확인 필요 후보</small>':' <small>· 확정 후보</small>'}${Number.isFinite(Number(pl.confidenceScore))&&pl.confidenceScore!==undefined?' <small>· 확신도 '+Math.round(Number(pl.confidenceScore)*100)+'%</small>':''}${pl.reason?'<br><small>'+esc(pl.reason)+'</small>':''}${pl.evidence?'<br><small>근거: '+esc(pl.evidence)+'</small>':''}</span></label>`).join('')}<button class="primary create-submit" type="button" onclick="applyLinkImport()">${document.querySelector('#importTripSelect').value==='__new__'?'새 여행 만들고 넣기':'선택한 장소 일정에 넣기'}</button></div>`:'';
  }
 }
 
@@ -10016,11 +10075,12 @@ initAuthAndTrips();
 
 
 <div class="modal-backdrop" id="moveDayModal" role="dialog" aria-modal="true" aria-labelledby="moveDayTitle" onclick="if(event.target===this)closeMoveDayModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="moveDayTitle">다른 날짜로 이동</h2><p id="moveDayHint"></p></div><button class="icon" type="button" aria-label="닫기" onclick="closeMoveDayModal()">×</button></div><div class="move-day-list" id="moveDayOptions"></div></div></div>
-<div class="modal-backdrop" id="importModal" onclick="if(event.target===this)closeImportModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>예약·링크에서 가져오기</h2><p>캡처나 여행 링크를 넣으면 영상 장면과 설명을 함께 보고 일정에 넣을 내용을 먼저 보여드려요.</p></div><button class="icon" type="button" onclick="closeImportModal()">×</button></div>
-<div class="city-grid" style="grid-template-columns:repeat(2,1fr)"><button type="button" class="city" id="importTabShot" onclick="setImportTab('shot')">예약 스크린샷</button><button type="button" class="city" id="importTabLink" onclick="setImportTab('link')">인스타·유튜브 링크</button></div>
+<div class="modal-backdrop" id="importModal" onclick="if(event.target===this)closeImportModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="importModalTitle">영상으로 장소 찾기</h2><p id="importModalDesc">릴스·숏츠·롱폼 링크를 넣으면 종류를 자동으로 구분해 장면과 설명을 함께 보고 장소를 찾아드려요.</p></div><button class="icon" type="button" aria-label="닫기" onclick="closeImportModal()">×</button></div>
+<div class="city-grid" style="grid-template-columns:repeat(3,1fr)"><button type="button" class="city" id="importTabPhoto" onclick="setImportTab('photo')">📷 사진</button><button type="button" class="city" id="importTabLink" onclick="setImportTab('link')">🎬 영상</button><button type="button" class="city" id="importTabShot" onclick="setImportTab('shot')">예약 캡처</button></div>
 <div class="field-label">넣을 여행</div><select class="text-input" id="importTripSelect" onchange="renderImportPreview()"></select><p style="color:var(--muted);font-size:12px;line-height:1.55;margin:6px 2px 0">‘새 여행으로 만들기’를 고르면 내용을 읽은 뒤 여행 이름·도시·기간을 정하는 창이 떠요. 읽은 도시와 날짜는 미리 채워드려요.</p>
-<div id="importShotPane"><div class="field-label">항공권·호텔·투어 예약 캡처·PDF</div><input class="text-input" id="importShotFile" type="file" accept=".pdf,application/pdf,image/*"><p style="color:var(--muted);font-size:12px;line-height:1.55">날짜·시간·장소를 읽어 항공·숙소 정보와 날짜별 일정에 등록해요. 등록 전에 내용을 확인합니다.</p><button class="primary create-submit" type="button" id="importShotBtn" onclick="runScreenshotImport()">캡처 읽어오기</button></div>
-<div id="importLinkPane" hidden><div class="field-label">여행 릴스·영상 링크</div><input class="text-input" id="importLinkUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="인스타그램 또는 유튜브 링크 붙여넣기"><div class="field-label">뽑을 조건이나 설명·캡션 (선택)</div><textarea class="text-input" id="importLinkText" rows="4" maxlength="12000" placeholder="예: 맛집이랑 카페만 뽑아줘 / 또는 영상 설명·캡션 붙여넣기"></textarea><button class="primary create-submit" type="button" id="importLinkBtn" onclick="runLinkImport()">링크에서 장소 뽑기</button></div>
+<div id="importPhotoPane" hidden><div class="field-label">장소를 찾을 사진 한 장</div><input class="text-input" id="importPhotoFile" type="file" accept="image/jpeg,image/png,image/webp" onchange="previewImportPhoto(this)"><div id="importPhotoPreview"></div><p style="color:var(--muted);font-size:12px;line-height:1.55">간판이나 건물 전체가 보이면 더 잘 찾아요. 사진은 저장하지 않고 분석에만 사용해요.</p><div class="field-label">도시나 힌트 (선택)</div><input class="text-input" id="importPhotoHint" maxlength="300" placeholder="예: 홍콩에서 찍은 사진이에요"><button class="primary create-submit" type="button" id="importPhotoBtn" onclick="runPhotoImport()">사진에서 장소 찾기</button></div>
+<div id="importShotPane" hidden><div class="field-label">항공권·호텔·투어 예약 캡처·PDF</div><input class="text-input" id="importShotFile" type="file" accept=".pdf,application/pdf,image/*"><p style="color:var(--muted);font-size:12px;line-height:1.55">날짜·시간·장소를 읽어 항공·숙소 정보와 날짜별 일정에 등록해요. 등록 전에 내용을 확인합니다.</p><button class="primary create-submit" type="button" id="importShotBtn" onclick="runScreenshotImport()">캡처 읽어오기</button></div>
+<div id="importLinkPane" hidden><div class="field-label">릴스·숏츠·롱폼 링크</div><input class="text-input" id="importLinkUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="인스타그램 또는 유튜브 링크 붙여넣기" oninput="updateImportVideoKind()"><p id="importVideoKind" style="color:var(--muted);font-size:12px;line-height:1.55;margin:6px 2px 0">링크를 넣으면 릴스·숏츠·롱폼을 자동으로 구분해요.</p><div class="field-label">뽑을 조건이나 설명·캡션 (선택)</div><textarea class="text-input" id="importLinkText" rows="4" maxlength="12000" placeholder="예: 맛집이랑 카페만 뽑아줘 / 또는 영상 설명·캡션 붙여넣기"></textarea><button class="primary create-submit" type="button" id="importLinkBtn" onclick="runLinkImport()">영상에서 장소 찾기</button></div>
 <div id="importStatus" aria-live="polite" style="margin-top:12px;line-height:1.6"></div><div id="importPreview"></div>
 </div></div>
 <div class="modal-backdrop" id="voucherModal" onclick="if(event.target===this)closeVoucherModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start;gap:12px"><h2 id="voucherModalTitle" style="word-break:break-all">바우처</h2><button class="icon" type="button" onclick="closeVoucherModal()">×</button></div><div id="voucherModalBody"></div><a id="voucherDownload" class="primary create-submit" style="display:block;text-align:center;text-decoration:none;margin-top:12px" href="#">파일로 저장·열기</a></div></div>
