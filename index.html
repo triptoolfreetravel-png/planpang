@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-226';
+window.__RP_BUILD='2026-12-15-227';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
  options=options||{};
@@ -5280,6 +5280,222 @@ function saveStayModal(){
 // 투어 예약처럼 지도 장소가 없어도 제목만으로 일정에 넣을 수 있다.
 // 좌표가 없는 자유 일정은 지도 핀·이동시간 계산에서 자연스럽게 빠진다.
 function isCustomPlace(p){return !!(p&&(p.custom===true||p.type==='custom'));}
+// IMPORT_CANDIDATE_START
+// 영상·사진 추출 후보는 확인 필요 상태여도 실제 장소로 검증되면 지도 핀이 있어야 한다.
+// 후보라는 이유만으로 자유 일정으로 저장하지 않고, 이름+도시로 Google Places를 확인한다.
+function isImportedCandidatePlace(p){
+ return !!(p&&(p.importCandidate===true||(p.tag==='후보'&&(!Number.isFinite(p.lat)||!Number.isFinite(p.lng)))));
+}
+function importCandidateCardLabel(p){
+ if(!isImportedCandidatePlace(p))return '';
+ const camera=p.placeRole==='camera'||p.placeRole==='camera-location'||p.placeRole==='viewpoint';
+ const status=camera?'촬영 위치 추정 · 확인 필요 후보':(p.importConfidence==='low'||p.confidence==='low'?'확인 필요 후보':'영상·사진에서 찾은 후보');
+ if(p.importUnresolved||!Number.isFinite(p.lat)||!Number.isFinite(p.lng))return status+' · 지도에서 정확한 장소를 찾지 못해 핀이 없어요';
+ return status+' · 지도 위치 확인됨';
+}
+function importedCandidateSearchName(cand){
+ const explicit=String((cand&&(cand.localName||cand.searchName))||'').trim();
+ if(explicit)return explicit;
+ let name=String((cand&&cand.name)||'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();
+ const replacements=[
+  ['시티 오브 런던','City of London'],['타워 브리지','Tower Bridge'],['모어 런던 리버사이드','More London Riverside'],
+  ['템스강변','River Thames'],['템스강','River Thames'],['스카이라인','skyline'],['산책로','riverside walk'],
+  ['전망대','viewpoint'],['전망','viewpoint'],['남측','south bank'],['북측','north bank'],['리버사이드','Riverside']
+ ];
+ replacements.forEach(([from,to])=>{name=name.split(from).join(to);});
+ return name.replace(/\s+/g,' ').trim();
+}
+function importedCandidateNorm(v){return String(v||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');}
+function importedCandidateTokens(v){
+ return String(v||'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}
+function scoreImportedPlaceMatch(cand,found,city){
+ if(!cand||!found||!found.name)return {score:-999,accepted:false,reason:'no-place'};
+ const cityName=String((cand.city||(city&&city.name)||'')).trim();
+ const citySearchName=(typeof AGODA_CITY_SEARCH_NAMES!=='undefined'&&AGODA_CITY_SEARCH_NAMES[cityName.replace(/\s+/g,'')])||cityName;
+ const center=city&&city.center?city.center:(typeof cityCenterOf==='function'?cityCenterOf(city||{name:cityName}):null);
+ let distanceKm=null;
+ if(center&&Number.isFinite(found.lat)&&Number.isFinite(found.lng)){
+  const dLat=(found.lat-center.lat)*111;
+  const dLng=(found.lng-center.lng)*111*Math.cos(center.lat*Math.PI/180);
+  distanceKm=Math.hypot(dLat,dLng);
+ }
+ const foundName=String(found.name||'');
+ const foundText=foundName+' '+String(found.address||'');
+ const foundNorm=importedCandidateNorm(foundText);
+ const foundNameNorm=importedCandidateNorm(foundName);
+ const cityTokens=new Set([...importedCandidateTokens(cityName),...importedCandidateTokens(citySearchName)].map(importedCandidateNorm));
+ const addressHasCity=[cityName,citySearchName].some(v=>v&&foundNorm.includes(importedCandidateNorm(v)));
+ if(distanceKm!==null&&distanceKm>50&&!(distanceKm<=100&&addressHasCity))return {score:-100,accepted:false,reason:'different-city',distanceKm};
+ const generic=new Set(['전망','전망대','스카이라인','산책로','남측','북측','리버사이드','view','viewpoint','skyline','walk','riverside','south','north','bank','the','of','등','주변','근처']);
+ const wantedPhrases=[cand.localName,cand.searchName,importedCandidateSearchName(cand),String(cand.name||'').replace(/\([^)]*\)/g,' ').trim()]
+  .map(v=>String(v||'').trim()).filter((v,i,a)=>v&&a.indexOf(v)===i);
+ let score=0,exactInName=false,exactInText=false;
+ wantedPhrases.forEach(phrase=>{
+  const norm=importedCandidateNorm(phrase);
+  if(norm.length<3)return;
+  if(foundNameNorm.includes(norm)){score=Math.max(score,72);exactInName=true;}
+  else if(foundNorm.includes(norm)){score=Math.max(score,56);exactInText=true;}
+ });
+ const distinctive=[...new Set(wantedPhrases.flatMap(importedCandidateTokens)
+  .filter(t=>!generic.has(t)&&!cityTokens.has(importedCandidateNorm(t))&&(t.length>=2)))];
+ let matchedInName=0,matchedInText=0;
+ distinctive.forEach(token=>{
+  const norm=importedCandidateNorm(token);
+  if(foundNameNorm.includes(norm)){matchedInName++;matchedInText++;score+=24;}
+  else if(foundNorm.includes(norm)){matchedInText++;score+=11;}
+ });
+ if(distinctive.length&&matchedInText===distinctive.length)score+=18;
+ const viewpointWanted=/전망|스카이라인|skyline|viewpoint|view|테라스|terrace|루프탑|rooftop/i.test([cand.name,cand.localName,cand.searchName].filter(Boolean).join(' '));
+ const viewpointName=/전망|스카이라인|skyline|viewpoint|view|garden|terrace|rooftop|observatory|lookout|테라스|루프탑/i.test(foundName);
+ const viewpointFound=viewpointName||(found.types||[]).some(t=>['tourist_attraction','point_of_interest','park'].includes(t));
+ if(viewpointWanted&&viewpointName)score+=18;
+ else if(viewpointWanted&&viewpointFound)score+=6;
+ if(addressHasCity)score+=8;
+ if(viewpointWanted&&viewpointName&&addressHasCity&&(distanceKm===null||distanceKm<=30))score+=18;
+ if(distanceKm!==null)score-=Math.min(15,distanceKm/5);
+ const anchorMatched=wantedPhrases.some(phrase=>{
+  const toks=importedCandidateTokens(phrase).filter(t=>!generic.has(t));
+  return toks.length>=2&&toks.every(t=>foundNorm.includes(importedCandidateNorm(t)));
+ });
+ const accepted=exactInName||exactInText&&score>=50||matchedInName>=2&&score>=48||matchedInName>=1&&score>=46||(viewpointWanted&&viewpointName&&addressHasCity&&(distanceKm===null||distanceKm<=30)&&score>=38)||(viewpointWanted&&viewpointFound&&anchorMatched&&score>=38);
+ return {score,accepted,exactInName,exactInText,matchedInName,matchedInText,distinctive,distanceKm,viewpointWanted,viewpointFound};
+}
+async function verifyImportedCandidate(cand,city){
+ if(!mapsReady||!window.google||!google.maps||!cand||!cand.name)return null;
+ const cityName=String(cand.city||(city&&city.name)||'').trim();
+ const citySearchName=(typeof AGODA_CITY_SEARCH_NAMES!=='undefined'&&AGODA_CITY_SEARCH_NAMES[cityName.replace(/\s+/g,'')])||cityName;
+ const searchName=importedCandidateSearchName(cand);
+ const stripped=String(cand.name||'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();
+ const queries=[...new Set([
+  [cand.localName,citySearchName].filter(Boolean).join(' '),
+  [searchName,citySearchName].filter(Boolean).join(' '),
+  [stripped,cityName].filter(Boolean).join(' '),
+  [cand.name,cityName].filter(Boolean).join(' ')
+ ].filter(Boolean))].slice(0,4);
+ const center=city&&city.center?city.center:cityCenterOf(city||{name:cityName});
+ const {Place}=await google.maps.importLibrary('places');
+ if(!Place||!Place.searchByText)return null;
+ let best=null;
+ for(const query of queries){
+  const {places}=await Place.searchByText({
+   textQuery:query,
+   fields:SEARCH_RATED_FIELDS,
+   locationBias:center?{center:{lat:center.lat,lng:center.lng},radius:50000}:undefined,
+   language:'ko',
+   maxResultCount:5
+  });
+  for(const found of (places||[])){
+   if(!found||!found.location)continue;
+   const types=[found.primaryType,...(found.types||[])].filter(Boolean);
+   if(types.some(t=>['locality','administrative_area_level_1','administrative_area_level_2','country'].includes(t)))continue;
+   if(typeof isNonItineraryPlaceName==='function'&&(isNonItineraryPlaceName(found.displayName)||isNonItineraryPlaceName(found.formattedAddress)))continue;
+   const normalized={
+    name:found.displayName||'',address:found.formattedAddress||'',
+    lat:found.location.lat(),lng:found.location.lng(),placeId:found.id||'',
+    rating:Number.isFinite(found.rating)?found.rating:null,
+    userRatingCount:Number.isFinite(found.userRatingCount)?found.userRatingCount:null,
+    types:Array.isArray(found.types)?found.types:[],primaryType:found.primaryType||'',
+    utcOffsetMinutes:Number.isFinite(found.utcOffsetMinutes)?found.utcOffsetMinutes:null,
+    _place:found
+   };
+   const match=scoreImportedPlaceMatch(cand,normalized,city);
+   if(match.accepted&&(!best||match.score>best.match.score))best={place:normalized,match};
+  }
+  if(best&&best.match.score>=70)break;
+ }
+ if(!best)return null;
+ const found=best.place;
+ if((!Number.isFinite(found.rating)||!Number.isFinite(found.userRatingCount))&&found._place&&typeof found._place.fetchFields==='function'){
+  try{
+   await found._place.fetchFields({fields:['rating','userRatingCount']});
+   found.rating=Number.isFinite(found._place.rating)?found._place.rating:found.rating;
+   found.userRatingCount=Number.isFinite(found._place.userRatingCount)?found._place.userRatingCount:found.userRatingCount;
+  }catch(e){}
+ }
+ delete found._place;
+ return found;
+}
+function makeImportedCandidatePlace(cand,verified,cityName){
+ const base={
+  name:cand.name,
+  tag:'후보',cls:'custom',
+  cityName:cand.city||cityName||'',
+  stayMinutes:cand.stayMinutes||90,
+  memo:cand.memo||'',
+  importCandidate:true,
+  importConfidence:cand.confidence||cand.importConfidence||'',
+  placeRole:cand.placeRole||'subject',
+  localName:cand.localName||'',
+  searchName:importedCandidateSearchName(cand),
+  importReason:cand.reason||cand.importReason||'',
+  importEvidence:cand.evidence||cand.importEvidence||''
+ };
+ if(verified&&Number.isFinite(verified.lat)&&Number.isFinite(verified.lng)){
+  return {...base,
+   meta:verified.address||cand.city||cityName||'',
+   lat:verified.lat,lng:verified.lng,placeId:verified.placeId||'',address:verified.address||'',
+   rating:verified.rating??null,userRatingCount:verified.userRatingCount??null,
+   types:verified.types||[],primaryType:verified.primaryType||'',
+   utcOffsetMinutes:Number.isFinite(verified.utcOffsetMinutes)?verified.utcOffsetMinutes:null,
+   googleName:verified.name||'',importVerified:true,importUnresolved:false
+  };
+ }
+ return {...base,
+  meta:cand.city||cityName||'',
+  type:'custom',custom:true,importVerified:false,importUnresolved:true
+ };
+}
+// IMPORT_CANDIDATE_END
+const importedCandidateRepairChecked=new Set();
+let importedCandidateRepairing=false;
+async function repairImportedCandidates(){
+ if(importedCandidateRepairing||!mapsReady||!activeTrip||isSampleReadOnly())return;
+ const trip=activeTrip,dayIndex=current,day=daysData[dayIndex];
+ if(!day||!Array.isArray(day.places))return;
+ const city=dayCity(trip,dayIndex);
+ const targets=day.places.filter(p=>isImportedCandidatePlace(p)&&(!Number.isFinite(p.lat)||!Number.isFinite(p.lng))
+  &&!importedCandidateRepairChecked.has(trip.id+':'+dayIndex+':'+p.name+':'+(p.cityName||p.meta||city.name)));
+ if(!targets.length)return;
+ importedCandidateRepairing=true;
+ let verifiedCount=0,changed=false;
+ try{
+  for(const target of targets){
+   const key=trip.id+':'+dayIndex+':'+target.name+':'+(target.cityName||target.meta||city.name);
+   importedCandidateRepairChecked.add(key);
+   const cand={
+    name:target.name,localName:target.localName||'',searchName:target.searchName||'',
+    city:target.cityName||target.meta||city.name,type:target.type&&target.type!=='custom'?target.type:'관광',
+    confidence:target.importConfidence||target.confidence||'low',placeRole:target.placeRole||'subject',
+    reason:target.importReason||'',evidence:target.importEvidence||'',stayMinutes:target.stayMinutes||90,memo:target.memo||''
+   };
+   let verified=null;
+   try{verified=await verifyImportedCandidate(cand,city);}catch(e){console.warn('[routepang] 후보 장소 보완 실패',target.name,e);}
+   if(activeTrip!==trip||daysData[dayIndex]!==day)break;
+   const index=day.places.indexOf(target);
+   if(index<0)continue;
+   if(verified){
+    const replacement={...target,...makeImportedCandidatePlace(cand,verified,city.name),
+     id:target.id,memo:target.memo||'',stayMinutes:target.stayMinutes||90,routeFixed:target.routeFixed,voucher:target.voucher};
+    delete replacement.custom;delete replacement.type;
+    if(!replacement.id)delete replacement.id;
+    if(!replacement.voucher)delete replacement.voucher;
+    day.places[index]=replacement;
+    verifiedCount++;changed=true;
+   }else if(!target.importCandidate||!target.importUnresolved){
+    target.importCandidate=true;target.importUnresolved=true;target.importVerified=false;
+    target.placeRole=target.placeRole||'subject';target.importConfidence=target.importConfidence||'low';
+    changed=true;
+   }
+  }
+  if(changed&&activeTrip===trip){
+   mapFitPending=verifiedCount>0;
+   render();renderTripList();schedulePersistActiveTrip();
+   if(verifiedCount)showAppToast('후보 장소 '+verifiedCount+'곳의 지도 위치를 확인했어요.');
+  }
+ }finally{importedCandidateRepairing=false;}
+}
+
 let editingPlaceNoteIndex=null;
 let addingCustomPlace=false;
 function setPlaceNoteStatus(text){
@@ -6156,7 +6372,7 @@ function render(options={}){
  const placeCardHtml=(p,i)=>{
   const custom=isCustomPlace(p);
   const memo=String(p.memo||'').trim();
-  const mainInner=`<h3>${esc(p.name)}</h3>${timeDisplayOn()?(isSampleReadOnly()?`<div class="place-time" data-place-time="${i}">${esc(placeTimeText(timeRanges[i]))}</div>`:`<button type="button" class="place-time" data-place-time="${i}" title="체류시간 수정" aria-label="${esc(p.name)} 체류시간 수정" onclick="event.preventDefault();event.stopPropagation();openStayModal(${i})">${esc(placeTimeText(timeRanges[i]))} ✎</button>`):''}<div class="meta">${esc(p.meta||'')}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}${memo?`<div class="place-memo"><b>메모</b>${esc(memo)}</div>`:''}<span class="tag ${esc(p.cls||'')}">${esc(p.tag||'')}</span>${p.routeFixed?'<span class="route-fixed-badge">📌 고정</span>':''}`;
+  const mainInner=`<h3>${esc(p.name)}</h3>${timeDisplayOn()?(isSampleReadOnly()?`<div class="place-time" data-place-time="${i}">${esc(placeTimeText(timeRanges[i]))}</div>`:`<button type="button" class="place-time" data-place-time="${i}" title="체류시간 수정" aria-label="${esc(p.name)} 체류시간 수정" onclick="event.preventDefault();event.stopPropagation();openStayModal(${i})">${esc(placeTimeText(timeRanges[i]))} ✎</button>`):''}<div class="meta">${esc(p.meta||'')}</div>${p.rating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}${isImportedCandidatePlace(p)?`<div class="ai-reason">${esc(importCandidateCardLabel(p))}</div>`:''}${p.importReason?`<div class="meta">${esc(p.importReason)}</div>`:''}${memo?`<div class="place-memo"><b>메모</b>${esc(memo)}</div>`:''}<span class="tag ${esc(p.cls||'')}">${esc(p.tag||'')}</span>${p.routeFixed?'<span class="route-fixed-badge">📌 고정</span>':''}`;
   const main=custom
    ?`<div class="place-main">${mainInner}</div>`
    :`<a class="place-main" href="${esc(googlePlaceUrl({...p,cityName:p.cityName||city.name}))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기">${mainInner}</a>`;
@@ -6174,7 +6390,7 @@ function render(options={}){
  renderLodgingChip();
  scheduleTravelTimes();
  const pins=document.querySelector('#mapPins');
- if(mapsReady&&gmap){renderMap(options);repairLodgingCoords();}
+ if(mapsReady&&gmap){renderMap(options);repairLodgingCoords();repairImportedCandidates();}
  else if(pins&&(d.places.length||lodgingHasCoords(lodgingEndpointsForDay(activeTrip,current).start)||lodgingHasCoords(lodgingEndpointsForDay(activeTrip,current).end))){pins.style.display='';const fallbackEndpoints=lodgingEndpointsForDay(activeTrip,current);const fallbackLodgings=[fallbackEndpoints.start,fallbackEndpoints.end].filter((lodging,index,arr)=>lodgingHasCoords(lodging)&&arr.findIndex(item=>item&&item.id===lodging.id)===index);const fallbackPoints=[...d.places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)),...fallbackLodgings];const lats=fallbackPoints.map(p=>p.lat),lngs=fallbackPoints.map(p=>p.lng);const la0=Math.min(...lats),la1=Math.max(...lats),ln0=Math.min(...lngs),ln1=Math.max(...lngs);const pinPos=p=>({x:ln1>ln0?12+76*(p.lng-ln0)/(ln1-ln0):50,y:la1>la0?82-64*(p.lat-la0)/(la1-la0):50});pins.innerHTML=d.places.map((p,i)=>({p,i})).filter(({p})=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)).map(({p,i})=>{const pos=pinPos(p);return `<div class="map-pin${isLodgingMovePlace(p)?' lodging':''}" style="left:${pos.x}%;top:${pos.y}%">${isLodgingMovePlace(p)?'⌂':i+1}</div>`}).join('')+fallbackLodgings.map(lodging=>{const pos=pinPos(lodging);return `<div class="map-pin lodging" style="left:${pos.x}%;top:${pos.y}%">⌂</div>`;}).join('')}
  else if(pins){pins.innerHTML='';}
  applyPlannerTab();
@@ -10052,20 +10268,23 @@ async function applyLinkImport(existingTrip=null,selection=null){
  const placeIdx=selection||[...document.querySelectorAll('[data-import-place]:checked')].map(cb=>Number(cb.dataset.importPlace));
  openTrip(trip.id);
  const city=dayCity(trip,current);
- let added=0;
+ let added=0,verifiedCount=0,unresolvedCount=0;
  for(const idx of placeIdx){
   const cand=d.places[idx];if(!cand)continue;
   if(daysData[current].places.some(p=>p.name===cand.name))continue;
-  let place=null;
-  if(cand.confidence!=='low'&&!isCameraPlaceCandidate(cand)){
-   try{place=await verifyAiPlace({name:cand.name,localName:cand.localName||'',type:cand.type||'관광',reason:cand.reason||'링크에서 가져온 장소예요',stayMinutes:90},city,true);}catch(e){}
-  }
-  if(place&&!place.farPlace){delete place.memo;daysData[current].places.push(place);}
-  else daysData[current].places.push({name:cand.name,meta:cand.city||'',tag:'후보',type:'custom',custom:true,memo:'',stayMinutes:90});
+  const candidateCity=cand.city&&cand.city!==city.name
+   ?{...city,name:cand.city,center:CITY_CENTERS[cand.city]||city.center}
+   :city;
+  let verified=null;
+  try{verified=await verifyImportedCandidate(cand,candidateCity);}catch(e){console.warn('[routepang] 가져온 후보 장소 확인 실패',cand.name,e);}
+  if(verified&&verified.placeId&&daysData[current].places.some(p=>p.placeId===verified.placeId))continue;
+  const place=makeImportedCandidatePlace(cand,verified,city.name);
+  daysData[current].places.push(place);
+  if(place.importVerified)verifiedCount++;else unresolvedCount++;
   added++;
  }
  closeImportModal();render();renderTripList();schedulePersistActiveTrip();
- showAppToast(added?added+'곳을 '+daysData[current].label+' 일정 후보로 넣었어요.':'이미 일정에 있는 장소예요.');
+ showAppToast(added?added+'곳을 '+daysData[current].label+' 일정에 넣었어요. 지도 위치 '+verifiedCount+'곳 확인'+(unresolvedCount?', '+unresolvedCount+'곳은 정확한 장소를 찾지 못해 후보로 남겼어요.':'.'):'이미 일정에 있는 장소예요.');
 }
 
 
