@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-232';
+window.__RP_BUILD='2026-12-15-233';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
  options=options||{};
@@ -1418,9 +1418,13 @@ function refreshCustomSelectButton(select){
  const button=select&&select._customSelectButton;
  if(!button)return;
  const option=select.options&&select.selectedIndex>=0?select.options[select.selectedIndex]:null;
- button.textContent=option?option.textContent.trim():'선택해주세요';
- button.disabled=!!select.disabled;
- button.setAttribute('aria-label',customSelectLabel(select)+': '+button.textContent);
+ const text=option?option.textContent.trim():'선택해주세요';
+ // 같은 값을 다시 쓰면 MutationObserver가 자기 변경을 계속 감지해 화면이 멈출 수 있다.
+ if(button.textContent!==text)button.textContent=text;
+ const disabled=!!select.disabled;
+ if(button.disabled!==disabled)button.disabled=disabled;
+ const aria=customSelectLabel(select)+': '+text;
+ if(button.getAttribute('aria-label')!==aria)button.setAttribute('aria-label',aria);
 }
 function refreshCustomSelects(){document.querySelectorAll('select[data-custom-enhanced]').forEach(refreshCustomSelectButton);}
 function ensureCustomSelectSheet(){
@@ -1487,7 +1491,7 @@ function enhanceCustomFileInput(input){
  input.dataset.customEnhanced='1';input.classList.add('custom-select-native');input.setAttribute('aria-hidden','true');input.tabIndex=-1;
  const button=document.createElement('button');button.type='button';button.className='custom-file-button';
  const idle=input.accept&&input.accept.includes('pdf')?'캡처 또는 PDF 파일 고르기':'사진 고르기';
- const refresh=()=>{const file=input.files&&input.files[0];button.textContent=file?file.name:idle;button.classList.toggle('has-file',!!file);};
+ const refresh=()=>{const file=input.files&&input.files[0];const text=file?file.name:idle;if(button.textContent!==text)button.textContent=text;button.classList.toggle('has-file',!!file);};
  input._customFileButton=button;input.insertAdjacentElement('afterend',button);
  button.addEventListener('click',e=>{e.preventDefault();input.click();});
  input.addEventListener('change',refresh);refresh();
@@ -1504,7 +1508,16 @@ document.addEventListener('DOMContentLoaded',()=>{
  enhanceNativeControls(document);
  const observer=new MutationObserver(mutations=>{
   let changed=false;
-  mutations.forEach(m=>{m.addedNodes.forEach(node=>{if(node.nodeType===1){enhanceNativeControls(node);changed=true;}});if(m.type==='attributes'||m.type==='childList')changed=true;});
+  mutations.forEach(m=>{
+   m.addedNodes.forEach(node=>{
+    if(node.nodeType!==1)return;
+    // 우리가 만든 버튼의 글자 변경까지 다시 처리하면 감시가 자기 자신을 반복 호출한다.
+    if(node.classList&&(node.classList.contains('custom-select-button')||node.classList.contains('custom-file-button')))return;
+    if(node.matches&&node.matches('select,input[type="file"]')){enhanceNativeControls(node);changed=true;return;}
+    if(node.querySelector&&node.querySelector('select,input[type="file"]')){enhanceNativeControls(node);changed=true;}
+   });
+   if(m.type==='attributes')changed=true;
+  });
   if(changed)refreshCustomSelects();
  });
  observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','selected']});
