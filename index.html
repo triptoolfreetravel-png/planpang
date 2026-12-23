@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-231';
+window.__RP_BUILD='2026-12-15-232';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
  options=options||{};
@@ -126,6 +126,25 @@ window.addEventListener('load',function(){
 
   .text-input{width:100%;border:1px solid var(--line);border-radius:14px;padding:13px 14px;outline:none;margin-top:9px;background:#fbfcfe}.text-input:focus{border-color:var(--blue);background:#fff}
   .modal-backdrop{display:none;position:absolute;inset:0;z-index:2000;background:rgba(23,32,42,.45);align-items:flex-end}.modal-backdrop.active{display:flex}.modal{background:#fff;width:100%;border-radius:28px 28px 0 0;padding:22px 20px 26px;max-height:88%;overflow:auto}.modal h2{margin:0 0 8px;font-size:23px;letter-spacing:-.04em}.modal p{color:var(--muted);line-height:1.6;margin:0 0 18px}.modal .field-label{margin-top:18px}
+  .custom-select-native{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
+  .custom-select-button{width:100%;min-height:48px;border:1px solid var(--line);border-radius:14px;padding:12px 42px 12px 14px;background:#fbfcfe;color:var(--ink);font:inherit;font-size:15px;font-weight:800;text-align:left;position:relative;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .custom-select-button::after{content:'⌄';position:absolute;right:15px;top:50%;transform:translateY(-54%);color:var(--muted);font-size:20px;font-weight:900}
+  .custom-select-button.has-margin{margin-top:9px}.custom-select-button:disabled{opacity:.5;cursor:not-allowed}
+  .food-target .custom-select-button{flex:1;min-width:0}
+  .custom-select-backdrop{display:none;position:fixed;inset:0;z-index:3200;background:rgba(23,32,42,.45);align-items:flex-end;justify-content:center;padding:12px}
+  .custom-select-backdrop.active{display:flex}
+  .custom-select-sheet{background:#fff;width:min(560px,100%);max-height:min(78dvh,680px);overflow:auto;border-radius:26px;padding:12px 14px calc(16px + env(safe-area-inset-bottom));box-shadow:var(--shadow)}
+  .custom-select-handle{width:42px;height:5px;border-radius:999px;background:#d7dee8;margin:2px auto 14px}
+  .custom-select-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4px 10px}
+  .custom-select-title{font-size:19px;font-weight:950;letter-spacing:-.035em;color:var(--ink)}
+  .custom-select-close{width:38px;height:38px;border:0;border-radius:50%;background:#f1f5f9;color:var(--ink);font-size:22px;line-height:1;cursor:pointer;flex:0 0 auto}
+  .custom-select-options{display:grid;gap:8px}
+  .custom-select-option{width:100%;min-height:54px;border:1px solid var(--line);border-radius:16px;background:#fff;color:var(--ink);padding:13px 44px 13px 15px;font:inherit;font-size:15px;font-weight:850;text-align:left;position:relative;cursor:pointer;word-break:keep-all;overflow-wrap:anywhere}
+  .custom-select-option.selected{border-color:#bfdbfe;background:var(--blue-soft);color:var(--blue)}
+  .custom-select-option.selected::after{content:'✓';position:absolute;right:16px;top:50%;transform:translateY(-50%);font-weight:950}
+  .custom-select-option:disabled{opacity:.45;cursor:not-allowed}
+  .custom-file-button{width:100%;min-height:52px;border:1.5px dashed #bfdbfe;border-radius:16px;background:var(--blue-soft);color:var(--blue);padding:13px 15px;font:inherit;font-size:15px;font-weight:900;text-align:center;cursor:pointer;margin-top:9px;word-break:break-all}
+  .custom-file-button.has-file{border-style:solid;background:#fff;color:var(--ink)}
 
   .date-button{width:100%;border:0;background:transparent;text-align:left;font-weight:900;color:var(--ink);padding:0;cursor:pointer}
   .calendar-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.calendar-head b{font-size:18px}.calendar-nav{display:flex;gap:7px}
@@ -1359,7 +1378,7 @@ function rpCloseLayer(layer){
  if(layer==='planner'){showScreen('home');return;}
  if(layer.startsWith('modal:')){
   const id=layer.slice(6);
-  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,tripTitleModal:closeTripTitleModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,placeNoteModal:closePlaceNoteModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal,ticketChoiceModal:closeTicketChoiceModal,hotelChoiceModal:closeHotelChoiceModal,travelToolsModal:closeTravelToolsModal,moveDayModal:closeMoveDayModal,bulkMoveModal:closeBulkMoveModal,duplicatePlaceModal:closeDuplicatePlaceModal};
+  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,tripTitleModal:closeTripTitleModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,placeNoteModal:closePlaceNoteModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal,ticketChoiceModal:closeTicketChoiceModal,hotelChoiceModal:closeHotelChoiceModal,travelToolsModal:closeTravelToolsModal,moveDayModal:closeMoveDayModal,bulkMoveModal:closeBulkMoveModal,duplicatePlaceModal:closeDuplicatePlaceModal,customSelectModal:closeCustomSelectSheet};
   const close=closers[id];
   if(close)close();
   else{const m=document.getElementById(id);if(m)m.classList.remove('active');rpHistClose(layer);}
@@ -1383,6 +1402,115 @@ window.addEventListener('popstate',()=>{
  rpHistPopping=true;
  try{rpCloseLayer(layer);}finally{rpHistPopping=false;}
 });
+// ── 기본 드롭다운을 트립툴 바텀시트로 교체 ─────────────
+// native select는 값 보관용으로만 숨기고, 사용자가 보는 선택은 카드형 시트로 연다.
+let customSelectTarget=null;
+function customSelectLabel(select){
+ if(!select)return '선택해주세요';
+ if(select.id){const label=document.querySelector('label[for="'+CSS.escape(select.id)+'"]');if(label&&label.textContent.trim())return label.textContent.trim();}
+ let prev=select.previousElementSibling;
+ while(prev){if(prev.classList&&prev.classList.contains('field-label'))return prev.textContent.trim();prev=prev.previousElementSibling;}
+ const parentLabel=select.closest('label');
+ if(parentLabel){const text=Array.from(parentLabel.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent.trim()).filter(Boolean).join(' ');if(text)return text;}
+ return select.getAttribute('aria-label')||'선택해주세요';
+}
+function refreshCustomSelectButton(select){
+ const button=select&&select._customSelectButton;
+ if(!button)return;
+ const option=select.options&&select.selectedIndex>=0?select.options[select.selectedIndex]:null;
+ button.textContent=option?option.textContent.trim():'선택해주세요';
+ button.disabled=!!select.disabled;
+ button.setAttribute('aria-label',customSelectLabel(select)+': '+button.textContent);
+}
+function refreshCustomSelects(){document.querySelectorAll('select[data-custom-enhanced]').forEach(refreshCustomSelectButton);}
+function ensureCustomSelectSheet(){
+ let backdrop=document.getElementById('customSelectModal');
+ if(backdrop)return backdrop;
+ backdrop=document.createElement('div');
+ backdrop.className='custom-select-backdrop';backdrop.id='customSelectModal';backdrop.setAttribute('role','dialog');backdrop.setAttribute('aria-modal','true');
+ backdrop.innerHTML='<div class="custom-select-sheet"><div class="custom-select-handle"></div><div class="custom-select-head"><div class="custom-select-title" id="customSelectTitle">선택해주세요</div><button class="custom-select-close" type="button" aria-label="닫기">×</button></div><div class="custom-select-options" id="customSelectOptions"></div></div>';
+ document.body.appendChild(backdrop);
+ backdrop.addEventListener('click',e=>{if(e.target===backdrop)closeCustomSelectSheet();});
+ backdrop.querySelector('.custom-select-close').addEventListener('click',closeCustomSelectSheet);
+ let startX=0,startY=0;
+ backdrop.addEventListener('touchstart',e=>{const t=e.touches[0];startX=t.clientX;startY=t.clientY;},{passive:true});
+ backdrop.addEventListener('touchend',e=>{const t=e.changedTouches[0];if(startX<=28&&t.clientX-startX>70&&Math.abs(t.clientY-startY)<70){rpSwipeFiredAt=Date.now();closeCustomSelectSheet();}},{passive:true});
+ return backdrop;
+}
+function closeCustomSelectSheet(){
+ const backdrop=document.getElementById('customSelectModal');
+ if(backdrop)backdrop.classList.remove('active');
+ customSelectTarget=null;
+ rpHistClose('modal:customSelectModal');
+ refreshCustomSelects();
+}
+function openCustomSelectSheet(select){
+ if(!select||select.disabled)return;
+ refreshCustomSelectButton(select);
+ customSelectTarget=select;
+ const backdrop=ensureCustomSelectSheet();
+ document.getElementById('customSelectTitle').textContent=customSelectLabel(select);
+ const list=document.getElementById('customSelectOptions');list.innerHTML='';
+ Array.from(select.options).forEach(option=>{
+  const button=document.createElement('button');
+  button.type='button';button.className='custom-select-option'+(option.selected?' selected':'');button.textContent=option.textContent.trim();button.disabled=!!option.disabled;
+  button.addEventListener('click',()=>{
+   select.value=option.value;
+   select.dispatchEvent(new Event('input',{bubbles:true}));
+   select.dispatchEvent(new Event('change',{bubbles:true}));
+   refreshCustomSelects();
+   closeCustomSelectSheet();
+  });
+  list.appendChild(button);
+ });
+ if(!select.options.length){const empty=document.createElement('div');empty.className='custom-select-option';empty.textContent='고를 수 있는 항목이 없어요';list.appendChild(empty);}
+ backdrop.classList.add('active');
+ rpHistPush('modal:customSelectModal');
+ const selected=list.querySelector('.selected');if(selected)selected.scrollIntoView({block:'center'});
+}
+function enhanceCustomSelect(select){
+ if(!select||select.dataset.customEnhanced)return;
+ select.dataset.customEnhanced='1';
+ select.classList.add('custom-select-native');select.setAttribute('aria-hidden','true');select.tabIndex=-1;
+ const button=document.createElement('button');
+ button.type='button';button.className='custom-select-button'+(select.classList.contains('text-input')?' has-margin':'');
+ select._customSelectButton=button;
+ select.insertAdjacentElement('afterend',button);
+ button.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openCustomSelectSheet(select);});
+ select.addEventListener('change',()=>refreshCustomSelectButton(select));
+ refreshCustomSelectButton(select);
+}
+function enhanceCustomFileInput(input){
+ if(!input||input.dataset.customEnhanced||input.hidden)return;
+ const style=(input.getAttribute('style')||'').replace(/\s/g,'');
+ if(style.includes('left:-9999px')||style.includes('opacity:0'))return;
+ input.dataset.customEnhanced='1';input.classList.add('custom-select-native');input.setAttribute('aria-hidden','true');input.tabIndex=-1;
+ const button=document.createElement('button');button.type='button';button.className='custom-file-button';
+ const idle=input.accept&&input.accept.includes('pdf')?'캡처 또는 PDF 파일 고르기':'사진 고르기';
+ const refresh=()=>{const file=input.files&&input.files[0];button.textContent=file?file.name:idle;button.classList.toggle('has-file',!!file);};
+ input._customFileButton=button;input.insertAdjacentElement('afterend',button);
+ button.addEventListener('click',e=>{e.preventDefault();input.click();});
+ input.addEventListener('change',refresh);refresh();
+}
+function enhanceNativeControls(root){
+ const scope=root&&root.querySelectorAll?root:document;
+ if(scope.matches&&scope.matches('select'))enhanceCustomSelect(scope);
+ if(scope.matches&&scope.matches('input[type="file"]'))enhanceCustomFileInput(scope);
+ scope.querySelectorAll('select').forEach(enhanceCustomSelect);
+ scope.querySelectorAll('input[type="file"]').forEach(enhanceCustomFileInput);
+ refreshCustomSelects();
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ enhanceNativeControls(document);
+ const observer=new MutationObserver(mutations=>{
+  let changed=false;
+  mutations.forEach(m=>{m.addedNodes.forEach(node=>{if(node.nodeType===1){enhanceNativeControls(node);changed=true;}});if(m.type==='attributes'||m.type==='childList')changed=true;});
+  if(changed)refreshCustomSelects();
+ });
+ observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','selected']});
+ setInterval(refreshCustomSelects,700);
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&customSelectTarget)closeCustomSelectSheet();});
 const sampleOsakaDays=[
  {label:'1일차',date:'12월 18일',startTime:'14:00',places:[
   {name:'신사이바시스지 상점가',meta:'14:00 · 난바 숙소 체크인 후 가볍게 시작 · 약 1시간 30분',tag:'쇼핑',cls:'',lat:34.6735,lng:135.5010,address:'오사카시 주오구 신사이바시스지',rating:4.3,stayMinutes:90},
