@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-219';
+window.__RP_BUILD='2026-12-15-220';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
  options=options||{};
@@ -683,6 +683,7 @@ window.addEventListener('load',function(){
   .card-actions .primary-action{background:var(--blue);color:#fff}
   .affiliate-hotel-link,.affiliate-tour-link{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#eef4ff;color:var(--blue);padding:9px 12px;font-size:12.5px;font-weight:900;text-decoration:none;flex:0 0 auto}
   .affiliate-hotel-link.info{width:100%;padding:13px 14px;border-radius:14px;font-size:14px;box-sizing:border-box}
+  button.affiliate-hotel-link{border:0;font:inherit;cursor:pointer}
   .country-info{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   .country-info span{background:#f1f5f9;border-radius:999px;padding:5px 9px;font-size:11.5px;font-weight:800;color:#526174}
   .country-info.planner{margin:0 0 10px}
@@ -1355,7 +1356,7 @@ function rpCloseLayer(layer){
  if(layer==='planner'){showScreen('home');return;}
  if(layer.startsWith('modal:')){
   const id=layer.slice(6);
-  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,tripTitleModal:closeTripTitleModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,placeNoteModal:closePlaceNoteModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal,ticketChoiceModal:closeTicketChoiceModal,travelToolsModal:closeTravelToolsModal,moveDayModal:closeMoveDayModal,duplicatePlaceModal:closeDuplicatePlaceModal};
+  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,tripTitleModal:closeTripTitleModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,placeNoteModal:closePlaceNoteModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal,ticketChoiceModal:closeTicketChoiceModal,hotelChoiceModal:closeHotelChoiceModal,travelToolsModal:closeTravelToolsModal,moveDayModal:closeMoveDayModal,duplicatePlaceModal:closeDuplicatePlaceModal};
   const close=closers[id];
   if(close)close();
   else{const m=document.getElementById(id);if(m)m.classList.remove('active');rpHistClose(layer);}
@@ -2074,12 +2075,53 @@ function tripHotelUrl(cityName,checkIn,checkOut){
  const enc=encodeURIComponent(name);
  return 'https://kr.trip.com/hotels/list?cityId='+cityId+'&city='+cityId+'&display='+enc+'&optionId='+cityId+'&optionType=City&optionName='+enc+dates+common;
 }
+const AGODA_CJ_CLICK_URL='https://www.jdoqocy.com/click-101961933-17341241';
+const AGODA_CITY_SEARCH_NAMES={
+ '런던':'London','파리':'Paris','리스본':'Lisbon','마드리드':'Madrid','바르셀로나':'Barcelona','로마':'Rome','암스테르담':'Amsterdam','프라하':'Prague','비엔나':'Vienna','빈':'Vienna',
+ '도쿄':'Tokyo','교토':'Kyoto','오사카':'Osaka','후쿠오카':'Fukuoka','삿포로':'Sapporo','나하':'Naha','오키나와':'Okinawa',
+ '방콕':'Bangkok','다낭':'Da Nang','하노이':'Hanoi','호치민':'Ho Chi Minh City','호찌민':'Ho Chi Minh City','나트랑':'Nha Trang','싱가포르':'Singapore',
+ '시드니':'Sydney','멜버른':'Melbourne','퍼스':'Perth','골드코스트':'Gold Coast','홍콩':'Hong Kong','타이베이':'Taipei','쿠알라룸푸르':'Kuala Lumpur','발리':'Bali','우붓':'Ubud','짱구':'Canggu','스미냑':'Seminyak','쿠타':'Kuta','사누르':'Sanur'
+};
+function agodaHotelUrl(cityName,checkIn,checkOut){
+ const name=String(cityName||'').trim();
+ const params=new URLSearchParams();
+ if(name)params.set('textToSearch',AGODA_CITY_SEARCH_NAMES[name.replace(/\s+/g,'')]||name);
+ if(/^\d{4}-\d{2}-\d{2}$/.test(checkIn||'')&&/^\d{4}-\d{2}-\d{2}$/.test(checkOut||'')&&checkOut>checkIn){
+  const nights=Math.round((Date.parse(checkOut+'T00:00:00Z')-Date.parse(checkIn+'T00:00:00Z'))/86400000);
+  if(nights>0){
+   params.set('checkIn',checkIn);
+   params.set('checkOut',checkOut);
+   params.set('los',String(nights));
+  }
+ }
+ if(name||params.has('checkIn')){
+  params.set('rooms','1');
+  params.set('adults','2');
+ }
+ const destination='https://www.agoda.com/'+(params.toString()?'?'+params.toString():'');
+ return AGODA_CJ_CLICK_URL+'?url='+encodeURIComponent(destination);
+}
 function affiliateNoteHtml(){
  return '<span class="affiliate-note">제휴 링크예요. 예약 시 트립툴이 수수료를 받을 수 있어요.</span>';
 }
 function affiliateHotelButton(cityName,label,checkIn,checkOut,extraClass='',showNote=true){
- return '<a class="affiliate-hotel-link'+(extraClass?' '+extraClass:'')+'" href="'+esc(tripHotelUrl(cityName,checkIn,checkOut))+'" target="_blank" rel="noopener sponsored">'+esc(label)+'</a>'
+ return '<button type="button" class="affiliate-hotel-link'+(extraClass?' '+extraClass:'')+'" data-hotel-choice data-hotel-city="'+esc(cityName||'')+'" data-hotel-check-in="'+esc(checkIn||'')+'" data-hotel-check-out="'+esc(checkOut||'')+'">'+esc(label)+'</button>'
   +(showNote?affiliateNoteHtml():'');
+}
+function openHotelChoiceModal(cityName,checkIn,checkOut){
+ const city=String(cityName||'').trim();
+ const title=document.querySelector('#hotelChoiceTitle');
+ const sub=document.querySelector('#hotelChoiceSub');
+ if(title)title.textContent='숙소 알아보기';
+ if(sub)sub.textContent=(city?city+' 숙소를 ':'숙소를 ')+'어디에서 볼까요?';
+ const trip=document.getElementById('hotelChoiceTrip');if(trip)trip.href=tripHotelUrl(city,checkIn,checkOut);
+ const agoda=document.getElementById('hotelChoiceAgoda');if(agoda)agoda.href=agodaHotelUrl(city,checkIn,checkOut);
+ document.querySelector('#hotelChoiceModal').classList.add('active');
+ rpHistPush('modal:hotelChoiceModal');
+}
+function closeHotelChoiceModal(){
+ document.querySelector('#hotelChoiceModal').classList.remove('active');
+ rpHistClose('modal:hotelChoiceModal');
 }
 function tripThingsUrl(cityName){
  const name=String(cityName||'').trim();
@@ -2135,6 +2177,8 @@ function closeTicketChoiceModal(){
  rpHistClose('modal:ticketChoiceModal');
 }
 document.addEventListener('click',e=>{
+ const hotelBtn=e.target&&e.target.closest?e.target.closest('[data-hotel-choice]'):null;
+ if(hotelBtn){openHotelChoiceModal(hotelBtn.dataset.hotelCity||'',hotelBtn.dataset.hotelCheckIn||'',hotelBtn.dataset.hotelCheckOut||'');return;}
  const tourBtn=e.target&&e.target.closest?e.target.closest('[data-tour-choice]'):null;
  if(tourBtn){openTourChoiceModal();return;}
  const btn=e.target&&e.target.closest?e.target.closest('[data-ticket-choice]'):null;
@@ -2649,7 +2693,7 @@ function placeBookingHtml(p){
 function bookingChecklistHtml(trip=activeTrip){
  const items=[];
  emptyLodgingSegments(trip).forEach(seg=>{
-  items.push('<li>'+esc(seg.cityName)+' 숙소 '+seg.nights+'박 아직 없어요 · <a href="'+esc(tripHotelUrl(seg.cityName,seg.checkIn,seg.checkOut))+'" target="_blank" rel="noopener sponsored">숙소 보기</a></li>');
+  items.push('<li>'+esc(seg.cityName)+' 숙소 '+seg.nights+'박 아직 없어요 · <button type="button" data-hotel-choice data-hotel-city="'+esc(seg.cityName)+'" data-hotel-check-in="'+esc(seg.checkIn)+'" data-hotel-check-out="'+esc(seg.checkOut)+'">숙소 보기</button></li>');
  });
  const seen=new Set();
  (trip.days||[]).forEach((day,dayIndex)=>{
@@ -9394,7 +9438,7 @@ function renderExplore(){
   booking.innerHTML='<section class="explore-booking"><h2>예약 알아보기</h2><p>일정을 짜지 않아도 바로 둘러볼 수 있어요.</p>'
    +'<div class="explore-booking-group"><b>숙소 예약하기</b><div class="explore-booking-links">'
    +'<a class="explore-booking-link hotel provider" href="'+esc('https://kr.trip.com/hotels/?curr=KRW&locale=ko-KR&'+TRIP_AFFILIATE_PARAMS)+'" target="_blank" rel="noopener sponsored"><span class="provider-name"><img class="provider-logo" src="https://kr.trip.com/favicon64.png" alt="" aria-hidden="true" loading="lazy" onerror="this.style.display=\'none\'"><b>트립닷컴</b></span></a>'
-   +'<button type="button" class="explore-booking-link disabled provider" disabled aria-disabled="true" title="아고다 제휴 승인 후 열려요"><span class="provider-name"><img class="provider-logo" src="https://www.agoda.com/favicon.ico" alt="" aria-hidden="true" loading="lazy" onerror="this.style.display=\'none\'"><b>아고다</b></span><span>준비 중</span></button>'
+   +'<a class="explore-booking-link hotel provider" href="'+esc(agodaHotelUrl('','',''))+'" target="_blank" rel="noopener sponsored"><span class="provider-name"><img class="provider-logo" src="https://www.agoda.com/favicon.ico" alt="" aria-hidden="true" loading="lazy" onerror="this.style.display=\'none\'"><b>아고다</b></span></a>'
    +'</div></div>'
    +'<div class="explore-booking-group"><b>입장권 · 투어 예약하기</b><div class="explore-booking-links providers">'
    +'<a class="explore-booking-link provider" href="'+esc(myRealTripTourUrl(''))+'" target="_blank" rel="noopener sponsored"><span class="provider-name"><img class="provider-logo" src="https://dffoxz5he03rp.cloudfront.net/logos/logo_mrt_v2_web_120x120.png" alt="" aria-hidden="true" loading="lazy" onerror="this.style.display=\'none\'"><b>마이리얼트립</b></span></a>'
@@ -10117,6 +10161,14 @@ initAuthAndTrips();
 <a id="ticketChoiceKlook" href="#" target="_blank" rel="noopener sponsored" onclick="closeTicketChoiceModal()">클룩에서 알아보기<span>Klook</span></a>
 <a id="ticketChoiceGyg" href="#" target="_blank" rel="noopener sponsored" onclick="closeTicketChoiceModal()">겟유어가이드에서 알아보기<span>GetYourGuide</span></a>
 <a id="ticketChoiceTrip" href="#" target="_blank" rel="noopener sponsored" onclick="closeTicketChoiceModal()">트립닷컴에서 알아보기<span>Trip.com</span></a>
+</div>
+<span class="affiliate-note">제휴 링크예요. 예약 시 트립툴이 수수료를 받을 수 있어요.</span>
+</div></div>
+
+<div class="modal-backdrop" id="hotelChoiceModal" role="dialog" aria-modal="true" aria-labelledby="hotelChoiceTitle" onclick="if(event.target===this)closeHotelChoiceModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="hotelChoiceTitle">숙소 알아보기</h2><p id="hotelChoiceSub">어디에서 볼까요?</p></div><button class="icon" type="button" aria-label="닫기" onclick="closeHotelChoiceModal()">×</button></div>
+<div class="ticket-choice-list">
+<a id="hotelChoiceTrip" href="#" target="_blank" rel="noopener sponsored" onclick="closeHotelChoiceModal()">트립닷컴에서 알아보기<span>Trip.com</span></a>
+<a id="hotelChoiceAgoda" href="#" target="_blank" rel="noopener sponsored" onclick="closeHotelChoiceModal()">아고다에서 알아보기<span>Agoda</span></a>
 </div>
 <span class="affiliate-note">제휴 링크예요. 예약 시 트립툴이 수수료를 받을 수 있어요.</span>
 </div></div>
