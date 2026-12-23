@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-224';
+window.__RP_BUILD='2026-12-15-226';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
  options=options||{};
@@ -9924,7 +9924,11 @@ async function runLinkImport(){
  finally{stopImportLoading();btn.disabled=false;btn.textContent='영상에서 장소 찾기';}
 }
 function isGenericImportPlace(pl){
- const generic=new Set(['가게','집','식당','맛집','카페','커피숍','커피','젤라또','젤라토','아이스크림','피자','파스타','베이커리','빵집','디저트','브런치','바','펍','술집','마트','슈퍼','시장','상점','쇼핑몰','백화점','호텔','숙소','공원','해변','전망대','동네','현지','로컬','유명한','맛있는','작은','큰','gelateria','gelato','pizzeria','pizza','cafe','café','coffee','restaurant','bakery','shop','store','market','supermarket','bar','pub','hotel','park','beach','local','famous','best','trattoria','osteria','ristorante','pasticceria']);
+ const generic=new Set(['가게','집','식당','맛집','카페','커피숍','커피','젤라또','젤라토','아이스크림','피자','파스타','베이커리','빵집','디저트','브런치','바','펍','술집','마트','슈퍼','시장','상점','쇼핑몰','백화점','호텔','숙소','공원','해변','전망대','농구장','테라스','전망','올리브','동네','현지','로컬','유명한','맛있는','작은','큰','viewpoint','terrace','basketball','court','olive','gelateria','gelato','pizzeria','pizza','cafe','café','coffee','restaurant','bakery','shop','store','market','supermarket','bar','pub','hotel','park','beach','local','famous','best','trattoria','osteria','ristorante','pasticceria']);
+ if(pl&&(pl.placeRole==='camera'||pl.placeRole==='camera-location'||pl.placeRole==='viewpoint')){
+  const tokens=[pl.name,pl.localName].flatMap(v=>String(v||'').toLowerCase().split(/[^\p{L}\p{N}]+/u)).filter(Boolean);
+  return !tokens.some(t=>t.length>=2&&!generic.has(t));
+ }
  const proper=v=>String(v||'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(t=>t&&!generic.has(t)&&t!==String(pl.city||'').toLowerCase()).some(t=>t.length>=2);
  return !proper(pl.name)&&!proper(pl.localName);
 }
