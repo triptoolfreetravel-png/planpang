@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-233';
+window.__RP_BUILD='2026-12-15-234';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
  options=options||{};
@@ -25,25 +25,30 @@ window.__rpFetchWithTimeout=function(url,options,ms){
  return fetch(url,Object.assign({},options,{signal:ctrl.signal})).finally(function(){clearTimeout(timer);});
 };
 // 초기화 중 오류가 나도 로딩 화면에 갇히지 않게 하는 최후 안전장치.
-window.addEventListener('load',function(){
- setTimeout(function(){
-  var splash=document.querySelector('#screen-splash.active');
-  if(!splash)return;
-  document.querySelectorAll('.screen').forEach(function(el){el.classList.remove('active');});
-  var home=document.querySelector('#screen-home');
-  if(home)home.classList.add('active');
- },6000);
-});
+// load 이벤트 자체가 늦어져도 head에서 건 타이머가 홈 화면을 연다.
+setTimeout(function(){
+ var splash=document.querySelector('#screen-splash.active');
+ if(!splash)return;
+ document.querySelectorAll('.screen').forEach(function(el){el.classList.remove('active');});
+ var home=document.querySelector('#screen-home');
+ if(home)home.classList.add('active');
+},5000);
 (function(){
  try{
   if(location.protocol==='file:')return;
-  window.__rpFetchWithTimeout(location.pathname+'?check='+Date.now(),{cache:'no-store'},5000).then(r=>r.text()).then(html=>{
-   const m=html.match(/__RP_BUILD='([^']+)'/);
-   if(m&&m[1]!==window.__RP_BUILD&&sessionStorage.getItem('rp-reloaded')!==m[1]){
-    sessionStorage.setItem('rp-reloaded',m[1]);
-    location.replace(location.pathname+'?v='+encodeURIComponent(m[1]));
-   }
-  }).catch(()=>{});
+  // 전체 index를 다시 받지 않고 작은 health 응답의 빌드만 비교한다.
+  // 캐시가 옛 파일을 계속 주면 URL의 v 값과 실제 빌드를 함께 보고 한 번 더 우회한다.
+  window.__rpFetchWithTimeout('https://planpang-server-production-9341132d.up.railway.app/health?check='+Date.now(),{cache:'no-store'},5000)
+   .then(r=>r.json()).then(data=>{
+    const latest=data&&data.build;
+    if(!latest||latest===window.__RP_BUILD)return;
+    const params=new URLSearchParams(location.search);
+    const guard=latest+':'+window.__RP_BUILD+':'+(params.get('v')||'');
+    if(sessionStorage.getItem('rp-reloaded')===guard)return;
+    sessionStorage.setItem('rp-reloaded',guard);
+    params.set('v',latest);
+    location.replace(location.pathname+'?'+params.toString()+location.hash);
+   }).catch(()=>{});
  }catch(e){}
 })();
 </script>
@@ -127,6 +132,8 @@ window.addEventListener('load',function(){
   .text-input{width:100%;border:1px solid var(--line);border-radius:14px;padding:13px 14px;outline:none;margin-top:9px;background:#fbfcfe}.text-input:focus{border-color:var(--blue);background:#fff}
   .modal-backdrop{display:none;position:absolute;inset:0;z-index:2000;background:rgba(23,32,42,.45);align-items:flex-end}.modal-backdrop.active{display:flex}.modal{background:#fff;width:100%;border-radius:28px 28px 0 0;padding:22px 20px 26px;max-height:88%;overflow:auto}.modal h2{margin:0 0 8px;font-size:23px;letter-spacing:-.04em}.modal p{color:var(--muted);line-height:1.6;margin:0 0 18px}.modal .field-label{margin-top:18px}
   .custom-select-native{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
+  select:not(.custom-select-native){appearance:none;-webkit-appearance:none;width:100%;min-height:48px;border:1px solid var(--line);border-radius:14px;padding:12px 42px 12px 14px;background:#fbfcfe;color:var(--ink);font:inherit;font-size:15px;font-weight:800}
+  .food-target select:not(.custom-select-native){flex:1;min-width:0}
   .custom-select-button{width:100%;min-height:48px;border:1px solid var(--line);border-radius:14px;padding:12px 42px 12px 14px;background:#fbfcfe;color:var(--ink);font:inherit;font-size:15px;font-weight:800;text-align:left;position:relative;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .custom-select-button::after{content:'⌄';position:absolute;right:15px;top:50%;transform:translateY(-54%);color:var(--muted);font-size:20px;font-weight:900}
   .custom-select-button.has-margin{margin-top:9px}.custom-select-button:disabled{opacity:.5;cursor:not-allowed}
@@ -1504,25 +1511,27 @@ function enhanceNativeControls(root){
  scope.querySelectorAll('input[type="file"]').forEach(enhanceCustomFileInput);
  refreshCustomSelects();
 }
-document.addEventListener('DOMContentLoaded',()=>{
- enhanceNativeControls(document);
- const observer=new MutationObserver(mutations=>{
-  let changed=false;
-  mutations.forEach(m=>{
-   m.addedNodes.forEach(node=>{
-    if(node.nodeType!==1)return;
-    // 우리가 만든 버튼의 글자 변경까지 다시 처리하면 감시가 자기 자신을 반복 호출한다.
-    if(node.classList&&(node.classList.contains('custom-select-button')||node.classList.contains('custom-file-button')))return;
-    if(node.matches&&node.matches('select,input[type="file"]')){enhanceNativeControls(node);changed=true;return;}
-    if(node.querySelector&&node.querySelector('select,input[type="file"]')){enhanceNativeControls(node);changed=true;}
-   });
-   if(m.type==='attributes')changed=true;
-  });
-  if(changed)refreshCustomSelects();
- });
- observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','selected']});
- setInterval(refreshCustomSelects,700);
+// 긴급 안정화: MutationObserver와 주기 갱신은 첫 화면을 멈출 수 있어 쓰지 않는다.
+// 초기화가 끝난 뒤 한 번만 교체하고, 나중에 생긴 선택칸은 사용자가 누를 때 교체한다.
+window.addEventListener('load',()=>{
+ const run=()=>{try{enhanceNativeControls(document);}catch(e){console.warn('[routepang] 선택 UI 교체 실패',e);}};
+ if(window.requestIdleCallback)requestIdleCallback(run,{timeout:2500});
+ else setTimeout(run,1200);
 });
+document.addEventListener('pointerdown',e=>{
+ const select=e.target&&e.target.closest?e.target.closest('select:not([data-custom-enhanced])'):null;
+ if(!select||select.disabled)return;
+ e.preventDefault();
+ enhanceCustomSelect(select);
+ openCustomSelectSheet(select);
+},true);
+document.addEventListener('keydown',e=>{
+ const select=document.activeElement;
+ if(!select||select.tagName!=='SELECT'||select.dataset.customEnhanced)return;
+ if(e.key==='Enter'||e.key===' '||e.key==='ArrowDown'){
+  e.preventDefault();enhanceCustomSelect(select);openCustomSelectSheet(select);
+ }
+},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&customSelectTarget)closeCustomSelectSheet();});
 const sampleOsakaDays=[
  {label:'1일차',date:'12월 18일',startTime:'14:00',places:[
