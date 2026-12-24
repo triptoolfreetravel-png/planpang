@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-238';
+window.__RP_BUILD='2026-12-15-239';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -1202,7 +1202,8 @@ setTimeout(function(){
   @media(min-width:761px){
     .auth,.home,.tab-page,.create{height:calc(100% - 78px);margin-top:78px;padding-top:24px}
     #screen-home .home{padding-top:24px}
-    .poi-card,.search-results{top:64px;bottom:36px;max-height:none}
+    .search-results{top:64px;bottom:36px;max-height:none}
+    .poi-card{top:64px;bottom:auto;height:auto;max-height:calc(100% - 100px)}
     #screen-planner .days{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
     #screen-planner .days::-webkit-scrollbar{display:none}
     #profileContent{max-width:560px}
