@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-241';
+window.__RP_BUILD='2026-12-15-242';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -94,7 +94,7 @@ setTimeout(function(){
   .map-wrap{position:relative;min-width:0}#map{position:absolute;inset:0;background:#e8eef5}
   .map-card{position:absolute;z-index:600;left:18px;top:18px;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border:1px solid rgba(230,234,240,.9);box-shadow:var(--shadow);border-radius:18px;padding:14px 16px;max-width:330px}
   .map-card b{display:block;font-size:15px;margin-bottom:4px}.map-card span{color:var(--muted);font-size:12px;line-height:1.45}
-  .map-actions{position:absolute;z-index:600;right:18px;top:18px;display:flex;gap:8px}.map-actions button{box-shadow:0 10px 28px rgba(23,32,42,.14)}
+  .map-actions{position:absolute;z-index:600;right:18px;top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px)}.map-actions button{box-shadow:0 10px 28px rgba(23,32,42,.14)}.map-actions .food-pin-toggle{border:1px solid var(--line);background:rgba(255,255,255,.94);color:#64748b;border-radius:999px;padding:9px 11px;font:inherit;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap}.map-actions .food-pin-toggle.active{background:#fff7ed;border-color:#fdba74;color:#9a3412}
   .route-summary{position:absolute;z-index:600;left:18px;bottom:18px;display:flex;gap:8px}.pill{background:rgba(23,32,42,.92);color:#fff;border-radius:999px;padding:10px 13px;font-weight:800;font-size:12px;box-shadow:var(--shadow)}
   #map{background:linear-gradient(0deg,rgba(37,99,235,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(37,99,235,.07) 1px,transparent 1px),linear-gradient(160deg,#eef6ff,#e7f6ef);background-size:34px 34px,34px 34px,cover}#mapPins{position:absolute;inset:0}.map-pin{position:absolute;transform:translate(-50%,-50%);background:var(--blue);color:#fff;border:3px solid #fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font-weight:900;box-shadow:0 8px 20px rgba(23,32,42,.28)}.pin-label{background:var(--blue);color:#fff;border:3px solid #fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font-weight:900;box-shadow:0 8px 20px rgba(23,32,42,.28)}
   @media(max-width:860px){.app{height:100dvh;grid-template-rows:58px 1fr}header{padding:0 14px}.trip-title-wrap{display:none}main{display:block;position:relative}.map-wrap{position:absolute;inset:0}aside{position:absolute;z-index:700;left:10px;right:10px;bottom:10px;max-height:52%;border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);padding:16px}.hero h1{font-size:22px}.map-card{display:none}.map-actions{top:12px;right:12px}.route-summary{left:12px;bottom:auto;top:12px}.pill{padding:8px 10px}}
@@ -186,6 +186,7 @@ setTimeout(function(){
   /* 이동 배지를 지도 버튼 아래 줄로 분리해 겹침 방지 */
   .map-actions{top:12px;right:12px;gap:6px;white-space:nowrap}
   .map-actions button{padding:8px 10px;font-size:12px;white-space:nowrap}
+  .map-actions .food-pin-toggle{padding:8px 9px;font-size:11.5px}
   .route-summary{top:60px;left:12px;bottom:auto;gap:6px;white-space:nowrap}
   .route-summary .pill{padding:7px 10px;font-size:11.5px;white-space:nowrap}
   /* 줌 +/- 버튼: 이동 배지 아래, 하단 시트 위쪽에 보이게 */
@@ -1329,7 +1330,7 @@ setTimeout(function(){
     </aside>
     <section class="map-wrap">
       <div id="map"></div><div id="mapPins"></div>
-      <div class="map-actions"><button class="ghost" type="button" onclick="goMyLocation()">내 위치</button><button class="ghost" onclick="fitAllPlaces()">전체 보기</button></div>
+      <div class="map-actions"><button class="food-pin-toggle active" id="foodPinToggleBtn" type="button" aria-pressed="true" onclick="toggleFoodPins()">🥄☕ 맛집·카페 핀</button><button class="ghost" type="button" onclick="goMyLocation()">내 위치</button><button class="ghost" type="button" onclick="fitAllPlaces()">전체 보기</button></div>
       <div class="poi-card" id="poiCard" hidden></div>
       <div class="search-results" id="searchResults" hidden></div>
       
@@ -2257,6 +2258,9 @@ async function apiFetchJsonTimeout(url,options={},ms=15000){
  return {res,payload};
 }
 let gmap=null,gmarkers=[],gsearchMarkers=[],gfoodMarkers=[],gpolyline=null,gpolylines=[],ginfo=null,mapsReady=false;
+let showFoodPins=true;try{showFoodPins=localStorage.getItem('rp-show-food-pins')!=='0';}catch(e){}
+function syncFoodPinToggle(){const btn=document.querySelector('#foodPinToggleBtn');if(!btn)return;btn.classList.toggle('active',showFoodPins);btn.setAttribute('aria-pressed',showFoodPins?'true':'false');}
+function toggleFoodPins(){showFoodPins=!showFoodPins;try{localStorage.setItem('rp-show-food-pins',showFoodPins?'1':'0');}catch(e){}syncFoodPinToggle();if(typeof renderFoodMarkers==='function')renderFoodMarkers();}
 const autocompleteControllers={};
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const TRIP_AFFILIATE_PARAMS='Allianceid=11739631&SID=338514436&trip_sub3=D22255158';
@@ -4002,7 +4006,7 @@ function renderMap(options={}){
  const bottomPad0=mapEl0?Math.min((sheet0?sheet0.offsetHeight:0)+28,Math.round(mapEl0.clientHeight*0.82)):70;
  const plannerVisible=document.querySelector('#screen-planner').classList.contains('active')&&mapEl0&&mapEl0.clientHeight>0;
  if(options.focusPlace)mapOverview=false;
- if(mapOverview&&plannerVisible){renderOverviewMap(bottomPad0);return;}
+ if(mapOverview&&plannerVisible){renderOverviewMap(bottomPad0);if(typeof renderFoodMarkers==='function')renderFoodMarkers();return;}
  const places=daysData[current].places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
  daysData[current].places.forEach((p,i)=>{if(Number.isFinite(p.lat)&&Number.isFinite(p.lng))addMapMarker(p,isLodgingMovePlace(p)?'⌂':i+1,(current+1)+'일차 · '+p.name,isLodgingMovePlace(p)?'#0f766e':dayPinColor(current),i===selectedPlaceIndex?22:17,()=>openSavedPlaceCard(current,i),i===selectedPlaceIndex?900:100+i);});
  const dayEndpoints=lodgingEndpointsForDay(activeTrip,current);
@@ -4021,7 +4025,7 @@ function renderMap(options={}){
   ...(lodgingHasCoords(dayEndpoints.end)?[dayEndpoints.end]:[])
  ]:places;
  if(routePath.length>1)gpolyline=dashedLine(routePath,dayPinColor(current),4);
- if(plannerTab==='food'&&typeof renderFoodMarkers==='function')renderFoodMarkers();
+ if(typeof renderFoodMarkers==='function')renderFoodMarkers();
  if(options.focusPlace){
   if(options.firstPlace){
    if((gmap.getZoom()||12)<16)gmap.setZoom(16);
@@ -4378,7 +4382,7 @@ function addPoiToFood(kind){
  schedulePersistActiveTrip();
  showAppToast(poi.name+'을(를) '+(kind==='cafe'?'카페':'맛집')+'에 추가했어요. 맛집·카페 탭에서 볼 수 있어요.');
  renderPoiCard(poi);
- if(plannerTab==='food'){renderFoodSection(false);if(mapsReady&&gmap)renderMap();}
+ if(plannerTab==='food')renderFoodSection(false);if(mapsReady&&gmap)renderMap();
 }
 async function openPoiCard(placeId,latLng,seed=null){
  const aside=document.querySelector('#screen-planner aside');
@@ -7138,10 +7142,12 @@ function foodAlreadyInDay(it,dayIndex){
 }
 function renderFoodMarkers(){
  gfoodMarkers.forEach(m=>m.setMap(null));gfoodMarkers=[];
- if(plannerTab!=='food'||!mapsReady||!gmap)return;
- (Array.isArray(activeTrip&&activeTrip.savedFoodPlaces)?activeTrip.savedFoodPlaces:[]).forEach((it,si)=>{
-  if(it.kind!==foodKind||!Number.isFinite(it.lat)||!Number.isFinite(it.lng))return;
-  const marker=new google.maps.Marker({position:{lat:it.lat,lng:it.lng},map:gmap,title:it.name,zIndex:900+si,label:{text:foodKindIcon(),fontSize:'15px'},icon:{path:google.maps.SymbolPath.CIRCLE,scale:18,fillColor:foodKind==='cafe'?'#92400e':'#f97316',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});
+ syncFoodPinToggle();
+ if(!showFoodPins||!mapsReady||!gmap||!activeTrip)return;
+ (Array.isArray(activeTrip.savedFoodPlaces)?activeTrip.savedFoodPlaces:[]).forEach((it,si)=>{
+  if(!Number.isFinite(it.lat)||!Number.isFinite(it.lng))return;
+  const isCafe=it.kind==='cafe';
+  const marker=new google.maps.Marker({position:{lat:it.lat,lng:it.lng},map:gmap,title:(isCafe?'카페 · ':'맛집 · ')+it.name,zIndex:900+si,label:{text:isCafe?'☕':'🥄',fontSize:'15px'},icon:{path:google.maps.SymbolPath.CIRCLE,scale:18,fillColor:isCafe?'#92400e':'#f97316',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});
   marker.addListener('click',()=>previewSavedFoodPlace(si));
   gfoodMarkers.push(marker);
  });
