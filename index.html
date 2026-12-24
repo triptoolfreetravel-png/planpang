@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-240';
+window.__RP_BUILD='2026-12-15-241';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -221,11 +221,11 @@ setTimeout(function(){
   .poi-card{position:absolute;z-index:850;left:10px;right:10px;bottom:calc(52% + 18px);max-height:40%;overflow:auto;background:rgba(255,255,255,.98);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:14px 16px}
   .poi-card[hidden]{display:none}
   .poi-photo{width:100%;height:min(42vh,300px);min-height:220px;object-fit:cover;border-radius:16px;margin-bottom:12px;display:block}.poi-below{margin-top:20px;border-top:1px solid var(--line);padding-top:14px}
-  .poi-head{display:flex;align-items:center;gap:10px;margin-bottom:2px}
-  .poi-head h3{margin:0;font-size:17px;line-height:1.2;flex:1}
+  .poi-head{display:flex;align-items:center;gap:10px;margin-bottom:0}
+  .poi-head h3{margin:0;font-size:17px;line-height:1.15;flex:1}
   .poi-close{flex-shrink:0}
-  .poi-rating{color:#b45309;font-weight:900;margin-top:2px;font-size:13px;line-height:1.35}
-  .poi-addr,.poi-hours{color:var(--muted);font-size:12px;line-height:1.4;margin-top:2px}
+  .poi-rating{color:#b45309;font-weight:900;margin-top:0;font-size:13px;line-height:1.3}
+  .poi-addr,.poi-hours{color:var(--muted);font-size:12px;line-height:1.35;margin-top:0}
   .poi-review{border-top:1px solid var(--line);padding:9px 0 2px;margin-top:9px}
   .poi-review b{font-size:12px}
   .poi-review .poi-review-meta{color:#b45309;font-size:11.5px;font-weight:800;margin-left:6px}
@@ -2102,6 +2102,50 @@ function updatePlannerHeader(){
  const aiInput=document.querySelector('#aiInput');
  if(aiInput&&aiInput.dataset.city!==city.name){aiInput.value='근처 '+city.name+' 맛집 알려줘';aiInput.dataset.city=city.name;}
 }
+function bindTripListOpen(wrap){
+ if(!wrap||wrap.dataset.openBound)return;
+ wrap.dataset.openBound='1';
+ let press=null,lastOpen={id:'',at:0};
+ const cardFromEvent=e=>e.target&&e.target.closest?e.target.closest('[data-open-trip]'):null;
+ const isInnerButton=e=>!!(e.target&&e.target.closest&&e.target.closest('button,a,[data-delete-trip],[data-hide-sample],[data-travel-tool]'));
+ const openOnce=id=>{
+  const now=Date.now();
+  if(lastOpen.id===id&&now-lastOpen.at<600)return;
+  lastOpen={id,at:now};openTrip(id);
+ };
+ // 목록이 서버 동기화 등으로 다시 그려지는 순간 카드 DOM이 교체되면
+ // pointerdown과 pointerup 사이의 click이 사라져 두 번 눌러야 들어가는 일이 생긴다.
+ // 그래서 고정된 목록 컨테이너에서 눌림을 잡고, 같은 여행 카드에서 손을 떼면 바로 연다.
+ wrap.addEventListener('pointerdown',e=>{
+  if(e.button!==undefined&&e.button!==0)return;
+  if(isInnerButton(e)){press=null;return;}
+  const card=cardFromEvent(e);
+  press=card?{id:card.dataset.openTrip,x:e.clientX,y:e.clientY,at:Date.now(),pointerId:e.pointerId}:null;
+ });
+ wrap.addEventListener('pointermove',e=>{
+  if(!press||e.pointerId!==press.pointerId)return;
+  if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>12)press=null; // 스크롤·스와이프는 클릭으로 보지 않는다
+ });
+ wrap.addEventListener('pointerup',e=>{
+  if(!press||e.pointerId!==press.pointerId)return;
+  const start=press;press=null;
+  if(isInnerButton(e))return;
+  const card=cardFromEvent(e);
+  if(!card||card.dataset.openTrip!==start.id)return;
+  if(Date.now()-start.at>800||Math.hypot(e.clientX-start.x,e.clientY-start.y)>12)return;
+  openOnce(start.id);
+ });
+ wrap.addEventListener('pointercancel',()=>{press=null;});
+ wrap.addEventListener('click',e=>{
+  if(isInnerButton(e))return;
+  const card=cardFromEvent(e);
+  if(card)openOnce(card.dataset.openTrip);
+ });
+ wrap.addEventListener('keydown',e=>{
+  const card=cardFromEvent(e);
+  if(card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openOnce(card.dataset.openTrip);}
+ });
+}
 function renderTripList(){
  syncDisplayedTrips();
  const wrap=document.querySelector('#tripList');if(!wrap)return;
@@ -2115,10 +2159,7 @@ function renderTripList(){
   return `<article class="trip-card" role="button" tabindex="0" data-open-trip="${esc(t.id)}">${t.sample?`<button class="trip-hide" type="button" data-hide-sample aria-label="예시 숨기기">숨기기</button><button class="trip-delete" type="button" data-hide-sample aria-label="예시 삭제">삭제</button>`:''}${(t.sample||t._shared)?'':`<button class="trip-delete" type="button" data-delete-trip="${esc(t.id)}" aria-label="${esc(title)} 삭제">삭제</button>`}<div class="trip-body">${badge?`<span class="badge">${esc(badge)}</span>`:''}<h3>${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div>${countryInfoHtml(t.cities[0])}</div></article>`;
  }).join('');
  hydrateCountryInfo(wrap);
- wrap.querySelectorAll('[data-open-trip]').forEach(card=>{
-  card.addEventListener('click',()=>openTrip(card.dataset.openTrip));
-  card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openTrip(card.dataset.openTrip);}});
- });
+ bindTripListOpen(wrap);
  wrap.querySelectorAll('[data-delete-trip]').forEach(btn=>{
   btn.addEventListener('click',e=>requestDeleteTrip(btn.dataset.deleteTrip,e));
  });
