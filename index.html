@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-236';
+window.__RP_BUILD='2026-12-15-237';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -221,7 +221,7 @@ setTimeout(function(){
   .poi-card{position:absolute;z-index:850;left:10px;right:10px;bottom:calc(52% + 18px);max-height:40%;overflow:auto;background:rgba(255,255,255,.98);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:14px 16px}
   .poi-card[hidden]{display:none}
   .poi-photo{width:100%;height:min(42vh,300px);min-height:220px;object-fit:cover;border-radius:16px;margin-bottom:12px;display:block}.poi-below{margin-top:20px;border-top:1px solid var(--line);padding-top:14px}
-  .poi-head{display:flex;align-items:flex-start;gap:10px}
+  .poi-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
   .poi-head h3{margin:0;font-size:17px;line-height:1.25;flex:1}
   .poi-close{flex-shrink:0}
   .poi-rating{color:#b45309;font-weight:900;margin-top:4px;font-size:13px}
@@ -4265,13 +4265,14 @@ function renderPoiCard(poi,note){
  const stars=poi.rating?`★ ${Number(poi.rating).toFixed(1)}${poi.userRatingCount?` · 리뷰 ${Number(poi.userRatingCount).toLocaleString()}개`:''}`:'평점 정보가 없어요';
  const reviews=(poi.reviews||[]).slice(0,3).map(r=>`<div class="poi-review"><b>${esc(r.author||'구글 리뷰')}</b>${r.rating?`<span class="poi-review-meta">★ ${Number(r.rating).toFixed(1)}</span>`:''}${r.when?`<span class="poi-review-meta" style="color:var(--muted)">${esc(r.when)}</span>`:''}${r.text?`<p>${esc(r.text)}</p>`:''}</div>`).join('');
  card.innerHTML=`
-  ${poi.photoUrl?`<img class="poi-photo" src="${esc(poi.photoUrl)}" alt="">`:''}
   <div class="poi-head"><h3>${esc(poi.name)}</h3><button class="icon poi-close" title="닫기" onclick="closePoiCard()">×</button></div>
+  ${poi.photoUrl?`<img class="poi-photo" src="${esc(poi.photoUrl)}" alt="">`:''}
   <div class="poi-rating">${esc(stars)}</div>
+  ${poi.address?`<div class="poi-addr">${esc(poi.address)}</div>`:''}${poi.todayHours?`<div class="poi-hours">오늘 ${esc(poi.todayHours)}</div>`:''}
   <div class="poi-actions"><button class="primary poi-add" ${isSampleReadOnly()?'disabled':''} onclick="addPoiToItinerary()">${isSampleReadOnly()?'보기 전용 여행이에요':daysData[current].label+' 일정에 추가'}</button><button class="poi-food-add" type="button" ${savedKinds.includes('restaurant')||isSampleReadOnly()?'disabled':''} onclick="addPoiToFood('restaurant')">${savedKinds.includes('restaurant')?'🥄 맛집에 저장됨 ✓':'🥄 맛집에 추가'}</button><button class="poi-food-add cafe" type="button" ${savedKinds.includes('cafe')||isSampleReadOnly()?'disabled':''} onclick="addPoiToFood('cafe')">${savedKinds.includes('cafe')?'☕ 카페에 저장됨 ✓':'☕ 카페에 추가'}</button></div>
-  <div class="poi-below">${poi.address?`<div class="poi-addr">${esc(poi.address)}</div>`:''}${poi.todayHours?`<div class="poi-hours">오늘 ${esc(poi.todayHours)}</div>`:''}${note?`<div class="poi-note">${esc(note)}</div>`:''}${reviews}</div>
-  ${reviews?'<div class="poi-scroll-hint" data-poi-scroll-hint>아래로 스크롤하면 소개·리뷰가 더 있어요 ↓</div>':''}
-  ${isSampleReadOnly()?'':`<button class="soft poi-lodging" type="button" ${isLodging?'disabled':''} onclick="setPoiAsLodging()">${isLodging?'⌂ 숙소로 설정됨':'⌂ 숙소로 설정 (일정에 넣지 않음)'}</button>`}`;
+  ${isSampleReadOnly()?'':`<button class="soft poi-lodging" type="button" ${isLodging?'disabled':''} onclick="setPoiAsLodging()">${isLodging?'⌂ 숙소로 설정됨':'⌂ 숙소로 설정 (일정에 넣지 않음)'}</button>`}
+  ${(note||reviews)?`<div class="poi-below">${note?`<div class="poi-note">${esc(note)}</div>`:''}${reviews}</div>`:''}
+  ${reviews?'<div class="poi-scroll-hint" data-poi-scroll-hint>아래로 스크롤하면 소개·리뷰가 더 있어요 ↓</div>':''}`;
  // 검색 목록이 떠 있으면 패널만 숨겨 카드와 겹치지 않게 한다.
  const panel=document.querySelector('#searchResults');
  if(panel&&!panel.hidden&&searchResultsData.length){panel.hidden=true;searchPanelSuspended=true;}
