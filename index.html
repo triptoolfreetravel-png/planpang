@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-237';
+window.__RP_BUILD='2026-12-15-238';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -791,6 +791,7 @@ setTimeout(function(){
   .lodging-chip:disabled{opacity:.55;cursor:default}
   .map-pin.lodging{background:#0f766e;z-index:3}
   .poi-lodging{width:100%;margin-top:8px;padding:12px;border-radius:14px;font-size:13.5px}
+  .poi-detail-link{display:flex;align-items:center;justify-content:center;width:100%;margin-top:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--blue);font-size:13.5px;font-weight:900;text-decoration:none;box-sizing:border-box}
   .poi-lodging[disabled]{opacity:.55}
   .lodging-current,.lodging-candidate{border:1px solid #99f6e4;background:#f0fdfa;border-radius:16px;padding:13px 14px;margin:12px 0}
   .lodging-current b,.lodging-candidate b{display:block;font-size:15px;margin-bottom:3px}
@@ -4038,8 +4039,8 @@ function previewPlace(placeId,lat,lng,fallback,options={}){
  const aside=document.querySelector('#screen-planner aside');
  if(aside)aside.classList.remove('searching');
  focusMapOnPlace(lat,lng);
- if(placeId)openPoiCard(placeId,{lat:()=>lat,lng:()=>lng});
- else if(fallback)renderPoiCard(fallback,'장소 정보를 불러오지 못했어요. 그래도 일정에는 추가할 수 있어요.');
+ if(placeId)openPoiCard(placeId,{lat:()=>lat,lng:()=>lng},fallback||null);
+ else if(fallback)renderPoiCard(fallback);
 }
 
 // ── 카테고리/텍스트 검색 목록 (맛집·카페·약국·병원 등) ──
@@ -4262,24 +4263,21 @@ function renderPoiCard(poi,note){
  const added=poiAlreadyAdded(poi);
  const savedKinds=(activeTrip&&Array.isArray(activeTrip.savedFoodPlaces)?activeTrip.savedFoodPlaces:[]).filter(x=>(poi.placeId&&x.placeId===poi.placeId)||(x.name===poi.name&&Math.abs((x.lat||0)-poi.lat)<1e-6&&Math.abs((x.lng||0)-poi.lng)<1e-6)).map(x=>x.kind);
  const isLodging=tripLodgings(activeTrip).some(currentLodging=>(poi.placeId&&currentLodging.placeId===poi.placeId)||(currentLodging.name===poi.name&&lodgingHasCoords(currentLodging)&&Math.abs(currentLodging.lat-poi.lat)<1e-6&&Math.abs(currentLodging.lng-poi.lng)<1e-6));
- const stars=poi.rating?`★ ${Number(poi.rating).toFixed(1)}${poi.userRatingCount?` · 리뷰 ${Number(poi.userRatingCount).toLocaleString()}개`:''}`:'평점 정보가 없어요';
- const reviews=(poi.reviews||[]).slice(0,3).map(r=>`<div class="poi-review"><b>${esc(r.author||'구글 리뷰')}</b>${r.rating?`<span class="poi-review-meta">★ ${Number(r.rating).toFixed(1)}</span>`:''}${r.when?`<span class="poi-review-meta" style="color:var(--muted)">${esc(r.when)}</span>`:''}${r.text?`<p>${esc(r.text)}</p>`:''}</div>`).join('');
+ const stars=poi.rating?`★ ${Number(poi.rating).toFixed(1)}${poi.userRatingCount?` · 리뷰 ${Number(poi.userRatingCount).toLocaleString()}개`:''}`:'';
+ const detailUrl=googlePlaceUrl({...poi,cityName:dayCity().name});
  card.innerHTML=`
   <div class="poi-head"><h3>${esc(poi.name)}</h3><button class="icon poi-close" title="닫기" onclick="closePoiCard()">×</button></div>
-  ${poi.photoUrl?`<img class="poi-photo" src="${esc(poi.photoUrl)}" alt="">`:''}
-  <div class="poi-rating">${esc(stars)}</div>
+  ${stars?`<div class="poi-rating">${esc(stars)}</div>`:''}
   ${poi.address?`<div class="poi-addr">${esc(poi.address)}</div>`:''}${poi.todayHours?`<div class="poi-hours">오늘 ${esc(poi.todayHours)}</div>`:''}
   <div class="poi-actions"><button class="primary poi-add" ${isSampleReadOnly()?'disabled':''} onclick="addPoiToItinerary()">${isSampleReadOnly()?'보기 전용 여행이에요':daysData[current].label+' 일정에 추가'}</button><button class="poi-food-add" type="button" ${savedKinds.includes('restaurant')||isSampleReadOnly()?'disabled':''} onclick="addPoiToFood('restaurant')">${savedKinds.includes('restaurant')?'🥄 맛집에 저장됨 ✓':'🥄 맛집에 추가'}</button><button class="poi-food-add cafe" type="button" ${savedKinds.includes('cafe')||isSampleReadOnly()?'disabled':''} onclick="addPoiToFood('cafe')">${savedKinds.includes('cafe')?'☕ 카페에 저장됨 ✓':'☕ 카페에 추가'}</button></div>
   ${isSampleReadOnly()?'':`<button class="soft poi-lodging" type="button" ${isLodging?'disabled':''} onclick="setPoiAsLodging()">${isLodging?'⌂ 숙소로 설정됨':'⌂ 숙소로 설정 (일정에 넣지 않음)'}</button>`}
-  ${(note||reviews)?`<div class="poi-below">${note?`<div class="poi-note">${esc(note)}</div>`:''}${reviews}</div>`:''}
-  ${reviews?'<div class="poi-scroll-hint" data-poi-scroll-hint>아래로 스크롤하면 소개·리뷰가 더 있어요 ↓</div>':''}`;
+  <a class="poi-detail-link" href="${esc(detailUrl)}" target="_blank" rel="noopener noreferrer">구글지도에서 자세히 보기 ↗</a>
+  ${note?`<div class="poi-below"><div class="poi-note">${esc(note)}</div></div>`:''}`;
  // 검색 목록이 떠 있으면 패널만 숨겨 카드와 겹치지 않게 한다.
  const panel=document.querySelector('#searchResults');
  if(panel&&!panel.hidden&&searchResultsData.length){panel.hidden=true;searchPanelSuspended=true;}
  card.hidden=false;rpHistPush('poi');
- const hint=card.querySelector('[data-poi-scroll-hint]');
- const syncHint=()=>{if(hint)hint.hidden=!(card.scrollHeight>card.clientHeight+8&&card.scrollTop+card.clientHeight<card.scrollHeight-24);};
- card.onscroll=syncHint;requestAnimationFrame(syncHint);
+ card.onscroll=null;
 }
 function closePoiCard(){
  const card=document.querySelector('#poiCard');if(card)card.hidden=true;currentPoi=null;rpHistClose('poi');
@@ -4342,33 +4340,28 @@ function addPoiToFood(kind){
 async function openPoiCard(placeId,latLng,seed=null){
  const aside=document.querySelector('#screen-planner aside');
  if(aside)aside.classList.remove('searching');
- const fallback={name:(seed&&seed.name)||'선택한 장소',address:(seed&&seed.address)||'',rating:(seed&&seed.rating)||null,userRatingCount:(seed&&seed.userRatingCount)||null,photoUrl:(seed&&seed.photoUrl)||'',reviews:[],todayHours:'',placeId,types:(seed&&seed.types)||[],primaryType:(seed&&seed.primaryType)||'',utcOffsetMinutes:seed&&Number.isFinite(seed.utcOffsetMinutes)?seed.utcOffsetMinutes:null,lat:latLng?latLng.lat():tripCenter(activeTrip).lat,lng:latLng?latLng.lng():tripCenter(activeTrip).lng};
- if(poiCache.has(placeId)){const hit=poiCache.get(placeId);if(Date.now()-(hit._cachedAt||0)<10*60*1000){renderPoiCard(hit);return;}poiCache.delete(placeId);}
- renderPoiCard(fallback,seed?'':'장소 정보를 불러오는 중이에요…');
+ const fallback={name:(seed&&seed.name)||'선택한 장소',address:(seed&&seed.address)||'',rating:(seed&&seed.rating)||null,userRatingCount:(seed&&seed.userRatingCount)||null,todayHours:(seed&&seed.todayHours)||'',placeId,types:(seed&&seed.types)||[],primaryType:(seed&&seed.primaryType)||'',utcOffsetMinutes:seed&&Number.isFinite(seed.utcOffsetMinutes)?seed.utcOffsetMinutes:null,lat:latLng?latLng.lat():tripCenter(activeTrip).lat,lng:latLng?latLng.lng():tripCenter(activeTrip).lng};
+ if(poiCache.has(placeId)){const hit=poiCache.get(placeId);if(Date.now()-(hit._cachedAt||0)<10*60*1000){renderPoiCard({...hit,...fallback,rating:fallback.rating||hit.rating,userRatingCount:fallback.userRatingCount||hit.userRatingCount});return;}poiCache.delete(placeId);}
+ // 검색·자동완성·저장 장소에서 이미 받은 값이 있으면 그대로 쓴다.
+ // 사진·리뷰·평점·영업시간을 얻으려고 비싼 상세 호출을 하지 않는다.
+ if(seed&&seed.name&&seed.name!=='선택한 장소'){
+  const poi={...fallback,_cachedAt:Date.now()};
+  poiCache.set(placeId,poi);
+  renderPoiCard(poi);
+  return;
+ }
+ renderPoiCard(fallback,'장소 정보를 불러오는 중이에요…');
  try{
   const {Place}=await google.maps.importLibrary('places');
   const place=new Place({id:placeId});
-  // 리뷰·사진·영업시간은 비용 등급이 높아 클릭했을 때만 조회한다.
-  await place.fetchFields({fields:['displayName','formattedAddress','location','id','rating','userRatingCount','photos','reviews','regularOpeningHours','utcOffsetMinutes','types','primaryType']});
-  let photoUrl='';
-  try{if(place.photos&&place.photos.length)photoUrl=place.photos[0].getURI({maxWidth:800,maxHeight:450});}catch(e){}
-  let todayHours='';
-  try{
-   const desc=place.regularOpeningHours&&place.regularOpeningHours.weekdayDescriptions;
-   if(desc&&desc.length===7)todayHours=desc[(new Date().getDay()+6)%7].replace(/^[^:]+:\s*/,'');
-  }catch(e){}
+  // 지도 핀을 직접 눌러 이름·주소가 없을 때만 가벼운 기본 필드를 조회한다.
+  await place.fetchFields({fields:['displayName','formattedAddress','location','id','types','primaryType','utcOffsetMinutes']});
   const poi={
    name:place.displayName||fallback.name,
    address:place.formattedAddress||'',
-   rating:place.rating||null,
-   userRatingCount:place.userRatingCount||null,
-   photoUrl,todayHours,
-   reviews:(place.reviews||[]).slice(0,3).map(r=>({
-    author:(r.authorAttribution&&r.authorAttribution.displayName)||'구글 리뷰',
-    rating:r.rating||null,
-    text:typeof r.text==='string'?r.text:((r.text&&r.text.text)||''),
-    when:r.relativePublishTimeDescription||''
-   })),
+   rating:null,
+   userRatingCount:null,
+   todayHours:'',
    placeId:place.id||placeId,types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null,
    lat:place.location?place.location.lat():fallback.lat,
    lng:place.location?place.location.lng():fallback.lng
@@ -4376,8 +4369,8 @@ async function openPoiCard(placeId,latLng,seed=null){
   poi._cachedAt=Date.now();poiCache.set(placeId,poi);
   if(currentPoi&&currentPoi.placeId===placeId)renderPoiCard(poi);
  }catch(e){
-  console.warn('[routepang] POI 상세 조회 실패',e);
-  if(currentPoi&&currentPoi.placeId===placeId)renderPoiCard(fallback,'리뷰를 불러오지 못했어요. 그래도 일정에는 추가할 수 있어요.');
+  console.warn('[routepang] POI 기본 정보 조회 실패',e);
+  if(currentPoi&&currentPoi.placeId===placeId)renderPoiCard(fallback,'장소 정보를 불러오지 못했어요. 그래도 일정에는 추가할 수 있어요.');
  }
 }
 
