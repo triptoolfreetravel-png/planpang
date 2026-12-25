@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-247';
+window.__RP_BUILD='2026-12-15-248';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -3932,13 +3932,25 @@ document.addEventListener('visibilitychange',()=>{
 });
 loadLocalTrips();
 
-let __mapsInitStarted=false;
-function ensureMapsInit(){if(__mapsInitStarted)return;__mapsInitStarted=true;initGoogleMaps();}
+let __mapsInitStarted=false,__mapsInitRetries=0,__mapsRetryTimer=null;
+function ensureMapsInit(){
+ if(mapsReady){if(document.querySelector('#screen-planner.active'))ensureGoogleMap();return;}
+ if(__mapsInitStarted)return;
+ __mapsInitStarted=true;initGoogleMaps();
+}
+function scheduleMapsRetry(){
+ // 배포 중 서버가 잠깐 끊기면 지도 초기화가 한 번 실패한 채 멈추지 않게 다시 시도한다.
+ __mapsInitStarted=false;
+ if(__mapsInitRetries>=12)return;
+ __mapsInitRetries++;
+ clearTimeout(__mapsRetryTimer);
+ __mapsRetryTimer=setTimeout(ensureMapsInit,Math.min(15000,1500*__mapsInitRetries));
+}
 async function initGoogleMaps(){
  try{
   const cfg=await loadServerConfig();
   const key=(cfg&&cfg.googleMapsApiKey)||'';
-  if(!key){travelServiceUnavailable=true;console.info('[routepang] Google Maps 키 없음 — 폴백 지도 사용');render();return;}
+  if(!key){travelServiceUnavailable=true;console.info('[routepang] Google Maps 키 없음 — 폴백 지도 사용');render();scheduleMapsRetry();return;}
   await new Promise((resolve,reject)=>{
    let settled=false;
    const finish=fn=>value=>{if(settled)return;settled=true;clearTimeout(timer);fn(value);};
@@ -3949,15 +3961,19 @@ async function initGoogleMaps(){
    sc.async=true;sc.onerror=()=>finish(reject)(new Error('Maps JS 로드 실패'));
    document.head.appendChild(sc);
   });
-  mapsReady=true;
+  mapsReady=true;__mapsInitRetries=0;travelServiceUnavailable=false;
   attachAutocomplete();attachCityAutocomplete();attachPlannerCityAutocomplete();attachLodgingAutocomplete();
   if(document.querySelector('#screen-planner').classList.contains('active'))ensureGoogleMap();
   if(document.querySelector('#screen-home').classList.contains('active'))renderWorldMap();
   render();
- }catch(e){travelServiceUnavailable=true;console.warn('[routepang] Google Maps 초기화 실패 — 폴백 지도 사용',e);render();}
+ }catch(e){travelServiceUnavailable=true;console.warn('[routepang] Google Maps 초기화 실패 — 재시도 예약',e);render();scheduleMapsRetry();}
 }
 function ensureGoogleMap(){
- if(!mapsReady||!window.google||!google.maps)return;
+ if(!mapsReady||!window.google||!google.maps){ensureMapsInit();return;}
+ const mapEl=document.querySelector('#map');
+ if(document.querySelector('#screen-planner.active')&&mapEl&&(!mapEl.clientWidth||!mapEl.clientHeight)){
+  setTimeout(ensureGoogleMap,250);return;
+ }
  if(!gmap){
   gmap=new google.maps.Map(document.querySelector('#map'),{
    center:{lat:tripCenter(activeTrip).lat,lng:tripCenter(activeTrip).lng},zoom:tripCenter(activeTrip).zoom||12,
@@ -3974,6 +3990,7 @@ function ensureGoogleMap(){
  }
  google.maps.event.trigger(gmap,'resize');
  renderMap();
+ [120,400].forEach(ms=>setTimeout(()=>{if(gmap&&document.querySelector('#screen-planner.active')){google.maps.event.trigger(gmap,'resize');renderMap();}},ms));
 }
 function fitAllPlaces(){closePoiCard();closeSearchResults();mapOverview=true;mapFitPending=true;renderMap();}
 function panToPlaceVisible(p,bottomPad){
@@ -10249,7 +10266,7 @@ function showScreen(name){
  if(name==='home'&&!window.__RP_KAKAO_INAPP&&!(window.matchMedia&&window.matchMedia('(max-width:760px)').matches))ensureMapsInit();
  if(name==='planner'||name==='create')ensureMapsInit();
  if(name==='home')setTimeout(renderWorldMap,30);
- if(name==='planner'){rpHistPush('planner');setTimeout(()=>{ensureGoogleMap();render()},80)}
+ if(name==='planner'){rpHistPush('planner');[0,80,350].forEach(ms=>setTimeout(()=>{ensureMapsInit();ensureGoogleMap();render()},ms))}
 }
 
 
