@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-250';
+window.__RP_BUILD='2026-12-15-251';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -456,7 +456,7 @@ setTimeout(function(){
   .cat-bar{display:none}
   #screen-planner aside.searching .cat-bar{display:flex}
   .planner-tools{position:relative;justify-content:space-between}
-  .hero{position:relative;display:flex;align-items:center;gap:10px}
+  .hero{position:relative;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.hero p{flex:0 0 100%}
   .hero h1{flex:1;min-width:0}
   .planner-menu-btn{margin-left:auto;flex-shrink:0;width:36px;height:36px;border:1px solid var(--line);background:#fff;border-radius:999px;color:#465364;font-size:17px;font-weight:900;line-height:1;cursor:pointer}
   .drag-hint-tip{position:fixed;z-index:1200;transform:translate(-100%,-50%);background:rgba(23,32,42,.92);color:#fff;font-size:11.5px;font-weight:800;line-height:1;padding:7px 9px;border-radius:999px;pointer-events:none;white-space:nowrap;box-shadow:var(--shadow)}
@@ -1313,7 +1313,7 @@ setTimeout(function(){
       <div class="planner-pane" id="paneItinerary">
       <section class="hero">
         <h1><button class="hero-title-btn" type="button" title="여행 제목 수정" aria-label="여행 제목 수정" onclick="openTripTitleModal()">지도에서 바로 짜는 나만의 여행 동선</button></h1>
-        <button class="planner-menu-btn" type="button" aria-label="더보기" aria-haspopup="menu" onclick="togglePlannerMenu(event)">···</button><div class="planner-menu" id="plannerMenu" role="menu" hidden><button type="button" role="menuitem" id="tripTitleMenuBtn" onclick="closePlannerMenu();openTripTitleModal()">여행 제목 수정</button><button type="button" role="menuitem" id="tripDatesMenuBtn" onclick="closePlannerMenu();openTripDatesModal()">여행 기간 수정</button><button type="button" role="menuitem" onclick="closePlannerMenu();openAddCityModal()">+ 도시 추가</button><button type="button" role="menuitemcheckbox" aria-checked="false" class="menu-toggle" id="travelHideToggleBtn" onclick="toggleDayTravelHidden()"><span data-menu-label>이동칸 숨기기</span><span class="menu-switch" aria-hidden="true"></span></button><button type="button" role="menuitemcheckbox" aria-checked="false" class="menu-toggle" id="timeToggleBtn" onclick="toggleTimeDisplay()"><span data-menu-label>시간 표시</span><span class="menu-switch" aria-hidden="true"></span></button></div></div>
+        <button class="planner-menu-btn" type="button" aria-label="더보기" aria-haspopup="menu" onclick="togglePlannerMenu(event)">···</button><div class="planner-menu" id="plannerMenu" role="menu" hidden><button type="button" role="menuitem" id="tripTitleMenuBtn" onclick="closePlannerMenu();openTripTitleModal()">여행 제목 수정</button><button type="button" role="menuitem" id="tripDatesMenuBtn" onclick="closePlannerMenu();openTripDatesModal()">여행 기간 수정</button><button type="button" role="menuitem" onclick="closePlannerMenu();openAddCityModal()">+ 도시 추가</button><button type="button" role="menuitemcheckbox" aria-checked="false" class="menu-toggle" id="travelHideToggleBtn" onclick="toggleDayTravelHidden()"><span data-menu-label>이동칸 숨기기</span><span class="menu-switch" aria-hidden="true"></span></button><button type="button" role="menuitemcheckbox" aria-checked="false" class="menu-toggle" id="timeToggleBtn" onclick="toggleTimeDisplay()"><span data-menu-label>시간 표시</span><span class="menu-switch" aria-hidden="true"></span></button></div>
         <p>장소를 검색해 저장하면 날짜별 동선이 자동으로 이어져요. 어렵다면 AI가 먼저 채워드릴게요.</p>
       </section>
       <div class="country-info planner" id="plannerCountryInfo" aria-live="polite"></div>
@@ -1321,7 +1321,7 @@ setTimeout(function(){
       <div class="search" id="placeSearch"><input id="searchInput" placeholder="장소, 역, 맛집, 카페 검색" autocomplete="off" autocapitalize="off" spellcheck="false" disabled><button class="primary" id="searchBtn" type="button">검색</button></div>
       <div class="cat-bar" id="categoryBar"><button class="cat-btn" type="button" onclick="searchCategory('맛집')">맛집</button><button class="cat-btn" type="button" onclick="searchCategory('카페')">카페</button><button class="cat-btn" type="button" onclick="searchCategory('약국')">약국</button><button class="cat-btn" type="button" onclick="searchCategory('병원')">병원</button><button class="cat-btn" type="button" onclick="searchCategory('편의점')">편의점</button><button class="cat-btn" type="button" onclick="searchCategory('마트')">마트</button></div>
       <button class="custom-place-add" id="customPlaceAddBtn" type="button" onclick="openAddCustomPlaceModal()">＋ 자유 일정 추가 <span style="font-weight:700;opacity:.75">투어·예약 일정 등</span></button>
-      <div class="planner-tools"><span class="save-status" aria-live="polite"></span><button class="lodging-chip empty" id="lodgingChip" type="button" onclick="openLodgingModal()">⌂ 숙소 설정</button><div class="city-bar" id="cityBar"></div><div class="days" id="days"></div>
+      <div class="planner-tools"><span class="save-status" aria-live="polite"></span><button class="lodging-chip empty" id="lodgingChip" type="button" onclick="openLodgingModal()">⌂ 숙소 설정</button></div><div class="city-bar" id="cityBar"></div><div class="days" id="days"></div>
       <div class="section-head"><h2 id="dayTitle">1일차 동선</h2><div class="route-head-actions"><span id="routeMeta">4곳 · 약 5.2km</span><button class="route-opt-btn" id="undoItineraryBtn" type="button" onclick="undoItineraryChange()" title="장소 삭제·순서 변경·동선 최적화·날짜 이동을 되돌려요" disabled>↩ 되돌리기</button><button class="route-opt-btn" id="bulkMoveBtn" type="button" onclick="openBulkMoveModal()" title="오늘 일정 여러 개를 골라 다른 날짜로 한 번에 옮겨요">일정이동</button><button class="route-opt-btn" id="routeOptimizeBtn" type="button" onclick="optimizeCurrentDayRoute()" title="숙소 출발·복귀 기준으로 오늘 장소 순서를 동선대로 바꿔요">동선 최적화</button></div></div>
       <div class="travel-tools" id="travelTools" hidden><span id="travelBasis">현지 오전 8시 출발 기준 예상</span></div>
       <div class="time-tools" id="timeTools" hidden><label>시작 시간 <input id="dayStartTime" type="time" value="09:00" onchange="setDayStartTime(this.value)"></label><span>체류시간과 이동시간으로 도착~종료가 자동 계산돼요.</span></div>
@@ -3995,6 +3995,9 @@ function ensureGoogleMap(){
    openPoiCard(e.placeId,e.latLng);
   });
  }
+ const __ms=mapEl.clientWidth+'x'+mapEl.clientHeight;
+ if(window.__rpMapSize&&window.__rpMapSize!==__ms)mapFitPending=true;
+ window.__rpMapSize=__ms;
  google.maps.event.trigger(gmap,'resize');
  renderMap();
  [120,400].forEach(ms=>setTimeout(()=>{if(gmap&&document.querySelector('#screen-planner.active')){google.maps.event.trigger(gmap,'resize');renderMap();}},ms));
