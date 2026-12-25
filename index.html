@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-243';
+window.__RP_BUILD='2026-12-15-244';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -346,7 +346,7 @@ setTimeout(function(){
   .sample-banner{border:1px solid #bfdbfe;background:#eff6ff;border-radius:16px;padding:12px 14px;margin:0 0 12px;font-size:13px;line-height:1.55}
   .sample-banner b{display:block;font-size:14px;margin-bottom:2px}
   .sample-banner button{width:100%;margin-top:10px;padding:12px;border-radius:12px;font-size:14px}
-  .trip-card{position:relative;display:block;cursor:pointer}
+  .trip-card{position:relative;display:block;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   .trip-delete{position:absolute;right:12px;top:12px;z-index:3;min-width:56px;min-height:36px;border:1px solid #fecaca;background:rgba(255,255,255,.97);color:#dc2626;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:900;touch-action:manipulation;cursor:pointer}
 
   .confirm-modal{text-align:left}
@@ -1393,7 +1393,7 @@ function rpCloseLayer(layer){
  if(layer==='planner'){showScreen('home');return;}
  if(layer.startsWith('modal:')){
   const id=layer.slice(6);
-  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,tripTitleModal:closeTripTitleModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,placeNoteModal:closePlaceNoteModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal,ticketChoiceModal:closeTicketChoiceModal,hotelChoiceModal:closeHotelChoiceModal,travelToolsModal:closeTravelToolsModal,moveDayModal:closeMoveDayModal,bulkMoveModal:closeBulkMoveModal,duplicatePlaceModal:closeDuplicatePlaceModal,customSelectModal:closeCustomSelectSheet};
+  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,tripTitleModal:closeTripTitleModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,placeNoteModal:closePlaceNoteModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal,ticketChoiceModal:closeTicketChoiceModal,hotelChoiceModal:closeHotelChoiceModal,travelToolsModal:closeTravelToolsModal,moveDayModal:closeMoveDayModal,bulkMoveModal:closeBulkMoveModal,bulkDeleteModal:closeBulkDeleteModal,bulkDeleteConfirmModal:closeBulkDeleteConfirmModal,duplicatePlaceModal:closeDuplicatePlaceModal,customSelectModal:closeCustomSelectSheet};
   const close=closers[id];
   if(close)close();
   else{const m=document.getElementById(id);if(m)m.classList.remove('active');rpHistClose(layer);}
@@ -2125,18 +2125,45 @@ function bindTripListOpen(wrap){
  });
  wrap.addEventListener('pointermove',e=>{
   if(!press||e.pointerId!==press.pointerId)return;
-  if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>12)press=null; // 스크롤·스와이프는 클릭으로 보지 않는다
+  if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>18)press=null; // 스크롤·스와이프는 클릭으로 보지 않는다
  });
+ const finishPress=(x,y,target)=>{
+  if(!press)return;
+  const start=press;press=null;
+  if(target&&target.closest&&target.closest('button,a,[data-delete-trip],[data-hide-sample],[data-travel-tool]'))return;
+  let card=target&&target.closest?target.closest('[data-open-trip]'):null;
+  if(!card||card.dataset.openTrip!==start.id){
+   const atPoint=document.elementFromPoint(x,y);
+   card=atPoint&&atPoint.closest?atPoint.closest('[data-open-trip]'):null;
+  }
+  if(!card||card.dataset.openTrip!==start.id)return;
+  if(Date.now()-start.at>1200||Math.hypot(x-start.x,y-start.y)>18)return;
+  openOnce(start.id);
+ };
  wrap.addEventListener('pointerup',e=>{
   if(!press||e.pointerId!==press.pointerId)return;
-  const start=press;press=null;
-  if(isInnerButton(e))return;
-  const card=cardFromEvent(e);
-  if(!card||card.dataset.openTrip!==start.id)return;
-  if(Date.now()-start.at>800||Math.hypot(e.clientX-start.x,e.clientY-start.y)>12)return;
-  openOnce(start.id);
+  finishPress(e.clientX,e.clientY,e.target);
  });
  wrap.addEventListener('pointercancel',()=>{press=null;});
+ // 일부 모바일 브라우저에서는 첫 탭이 포커스/호버로만 처리돼 pointerup·click이 늦거나 사라진다.
+ // 같은 고정 컨테이너에서 touchend도 받아 첫 탭에 바로 열고, openOnce로 중복 실행을 막는다.
+ wrap.addEventListener('touchstart',e=>{
+  if(press||e.touches.length!==1)return;
+  if(isInnerButton(e))return;
+  const t=e.touches[0],card=cardFromEvent(e);
+  press=card?{id:card.dataset.openTrip,x:t.clientX,y:t.clientY,at:Date.now(),pointerId:'touch'}:null;
+ },{passive:true});
+ wrap.addEventListener('touchmove',e=>{
+  if(!press||press.pointerId!=='touch'||!e.touches.length)return;
+  const t=e.touches[0];
+  if(Math.hypot(t.clientX-press.x,t.clientY-press.y)>18)press=null;
+ },{passive:true});
+ wrap.addEventListener('touchend',e=>{
+  if(!press||press.pointerId!=='touch'||!e.changedTouches.length)return;
+  const t=e.changedTouches[0];
+  finishPress(t.clientX,t.clientY,e.target);
+ },{passive:true});
+ wrap.addEventListener('touchcancel',()=>{if(press&&press.pointerId==='touch')press=null;},{passive:true});
  wrap.addEventListener('click',e=>{
   if(isInnerButton(e))return;
   const card=cardFromEvent(e);
@@ -6608,7 +6635,7 @@ function render(options={}){
   const main=custom
    ?`<div class="place-main">${mainInner}</div>`
    :`<a class="place-main" href="${esc(googlePlaceUrl({...p,cityName:p.cityName||city.name}))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기">${mainInner}</a>`;
-  const actions=isSampleReadOnly()?'':`<div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="place-pin-btn${p.routeFixed?' active':''}" type="button" aria-pressed="${p.routeFixed?'true':'false'}" title="${p.routeFixed?'고정 해제':'이 자리 고정'}" aria-label="${esc(p.name)} ${p.routeFixed?'고정 해제':'이 자리 고정'}" onclick="event.preventDefault();event.stopPropagation();toggleRoutePin(${i})">📌</button><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button></div><div class="place-menu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},-1)">위로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},1)">아래로 이동</button>${daysData.length>1?`<button type="button" role="menuitem" onclick="closePlaceMenus();openBulkMoveModal(${i})">다른 날짜로 이동</button>`:``}<button type="button" role="menuitem" onclick="closePlaceMenus();openPlaceMemoModal(${i})">${custom?'제목·메모 수정':(memo?'메모 수정':'메모 추가')}</button>${memo?`<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();deletePlaceMemo(${i})">메모 삭제</button>`:''}${canViewBudget(activeTrip)?`<button type="button" role="menuitem" onclick="closePlaceMenus();openPlaceExpense(${i})">지출 추가</button>`:''}${timeDisplayOn()?`<button type="button" role="menuitem" onclick="closePlaceMenus();openStayModal(${i})">체류시간 수정</button>`:''}<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();attachVoucher(${i})">바우처·입장권 첨부</button><button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();removePlace(${i})">삭제</button></div>`;
+  const actions=isSampleReadOnly()?'':`<div class="actions"><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들">≡</button><button class="place-pin-btn${p.routeFixed?' active':''}" type="button" aria-pressed="${p.routeFixed?'true':'false'}" title="${p.routeFixed?'고정 해제':'이 자리 고정'}" aria-label="${esc(p.name)} ${p.routeFixed?'고정 해제':'이 자리 고정'}" onclick="event.preventDefault();event.stopPropagation();toggleRoutePin(${i})">📌</button><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button></div><div class="place-menu" role="menu" hidden><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},-1)">위로 이동</button><button type="button" role="menuitem" onclick="closePlaceMenus();movePlace(${i},1)">아래로 이동</button>${daysData.length>1?`<button type="button" role="menuitem" onclick="closePlaceMenus();openBulkMoveModal(${i})">다른 날짜로 이동</button>`:``}<button type="button" role="menuitem" onclick="closePlaceMenus();openPlaceMemoModal(${i})">${custom?'제목·메모 수정':(memo?'메모 수정':'메모 추가')}</button>${memo?`<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();deletePlaceMemo(${i})">메모 삭제</button>`:''}${canViewBudget(activeTrip)?`<button type="button" role="menuitem" onclick="closePlaceMenus();openPlaceExpense(${i})">지출 추가</button>`:''}${timeDisplayOn()?`<button type="button" role="menuitem" onclick="closePlaceMenus();openStayModal(${i})">체류시간 수정</button>`:''}<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();attachVoucher(${i})">바우처·입장권 첨부</button><button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();openBulkDeleteModal(${i})">삭제</button></div>`;
   return `<article class="place${custom?' custom-place':''}${i===selectedPlaceIndex?' selected':''}" style="--day-color:${dayPinColor(current)}"><button type="button" class="num" title="지도에서 보기" aria-label="지도에서 ${esc(p.name)} 보기" onclick="focusPlaceOnMap(${i})">${i+1}</button>${main}${actions}${voucherHtml(p,i)}${placeBookingHtml(p)}</article>`;
  };
  const placesHtml=d.places.length?d.places.map((p,i)=>`<div class="place-drag-wrap" data-drag-item>${placeCardHtml(p,i)}${i<d.places.length-1?travelLineHtml(d,p,d.places[i+1],i):''}</div>`).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색하거나, 자유 일정으로 투어·예약 일정을 추가해보세요.<br>장소를 추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
@@ -7289,6 +7316,57 @@ function submitBulkMove(){
  selectedPlaceIndex=-1;current=targetDay;mapOverview=false;mapFitPending=true;
  render();renderTripList();schedulePersistActiveTrip();
  showAppToast(moved.length+'개 일정을 '+daysData[targetDay].label+'로 옮겼어요.','되돌리기','undoItineraryChange()');
+}
+let pendingBulkDeleteIndexes=[];
+function openBulkDeleteModal(preselectedIndex=-1){
+ if(isSampleReadOnly()||!daysData[current].places.length)return;
+ pendingBulkDeleteIndexes=[];
+ const day=daysData[current];
+ document.querySelector('#bulkDeleteHint').textContent=day.label+'에서 삭제할 일정을 골라주세요. 여러 개를 한 번에 삭제할 수 있어요.';
+ document.querySelector('#bulkDeleteList').innerHTML=
+  `<label class="bulk-move-select-all"><input type="checkbox" id="bulkDeleteSelectAll" onchange="toggleBulkDeleteSelectAll(this)">모두 선택<span id="bulkDeleteSelectCount"></span></label>`+
+  day.places.map((place,i)=>{
+   const meta=place.meta||displayPlaceTag(place);
+   return `<label class="bulk-move-item"><input type="checkbox" data-bulk-delete-place="${i}" onchange="updateBulkDeleteSelection()" ${i===preselectedIndex?'checked':''}><span><b>${i+1}. ${esc(place.name)}</b>${meta?`<small>${esc(meta)}</small>`:''}</span></label>`;
+  }).join('');
+ document.querySelector('#bulkDeleteModal').classList.add('active');rpHistPush('modal:bulkDeleteModal');
+ updateBulkDeleteSelection();
+}
+function closeBulkDeleteModal(){pendingBulkDeleteIndexes=[];const m=document.querySelector('#bulkDeleteModal');if(m)m.classList.remove('active');rpHistClose('modal:bulkDeleteModal');}
+function updateBulkDeleteSelection(){
+ const boxes=[...document.querySelectorAll('[data-bulk-delete-place]')];
+ const selected=boxes.filter(cb=>cb.checked).length;
+ const all=document.querySelector('#bulkDeleteSelectAll');
+ if(all){all.checked=boxes.length>0&&selected===boxes.length;all.indeterminate=selected>0&&selected<boxes.length;}
+ const count=document.querySelector('#bulkDeleteSelectCount');if(count)count.textContent=selected+'/'+boxes.length+' 선택됨';
+ const btn=document.querySelector('#bulkDeleteSubmitBtn');
+ if(btn){btn.disabled=!selected;btn.textContent=selected?selected+'개 일정 삭제':'삭제할 일정을 골라주세요';}
+}
+function toggleBulkDeleteSelectAll(all){
+ document.querySelectorAll('[data-bulk-delete-place]').forEach(cb=>{cb.checked=!!all.checked;});
+ updateBulkDeleteSelection();
+}
+function requestBulkDelete(){
+ if(isSampleReadOnly())return;
+ pendingBulkDeleteIndexes=[...document.querySelectorAll('[data-bulk-delete-place]:checked')].map(cb=>Number(cb.dataset.bulkDeletePlace)).filter(i=>Number.isInteger(i)&&daysData[current].places[i]);
+ if(!pendingBulkDeleteIndexes.length)return;
+ const names=pendingBulkDeleteIndexes.map(i=>daysData[current].places[i].name);
+ document.querySelector('#bulkDeleteConfirmText').textContent=pendingBulkDeleteIndexes.length+'개 일정을 삭제할까요? '+(names.length<=3?names.join(', '):names.slice(0,3).join(', ')+' 외 '+(names.length-3)+'개');
+ document.querySelector('#bulkDeleteConfirmBtn').textContent=pendingBulkDeleteIndexes.length+'개 삭제';
+ document.querySelector('#bulkDeleteConfirmModal').classList.add('active');rpHistPush('modal:bulkDeleteConfirmModal');
+}
+function closeBulkDeleteConfirmModal(){const m=document.querySelector('#bulkDeleteConfirmModal');if(m)m.classList.remove('active');rpHistClose('modal:bulkDeleteConfirmModal');}
+function confirmBulkDelete(){
+ if(isSampleReadOnly()||!pendingBulkDeleteIndexes.length)return;
+ const wanted=[...new Set(pendingBulkDeleteIndexes)].sort((a,b)=>a-b);
+ const removed=wanted.map(i=>daysData[current].places[i]).filter(Boolean);
+ if(!removed.length)return;
+ pushItineraryUndo(removed.length>1?'여러 일정 삭제':'장소 삭제');
+ daysData[current].places=daysData[current].places.filter((_,i)=>!wanted.includes(i));
+ pendingBulkDeleteIndexes=[];
+ closeBulkDeleteConfirmModal();closeBulkDeleteModal();
+ selectedPlaceIndex=-1;render();renderTripList();schedulePersistActiveTrip();
+ showAppToast(removed.length===1?removed[0].name+'을(를) 삭제했어요.':removed.length+'개 일정을 삭제했어요.','되돌리기','undoItineraryChange()');
 }
 let floatingMenuState=null;
 function restoreFloatingMenu(menu){
@@ -10708,6 +10786,8 @@ setTimeout(()=>{initAuthAndTrips().catch(e=>{console.warn('[routepang] 로그인
 
 <div class="modal-backdrop" id="moveDayModal" role="dialog" aria-modal="true" aria-labelledby="moveDayTitle" onclick="if(event.target===this)closeMoveDayModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="moveDayTitle">다른 날짜로 이동</h2><p id="moveDayHint"></p></div><button class="icon" type="button" aria-label="닫기" onclick="closeMoveDayModal()">×</button></div><div class="move-day-list" id="moveDayOptions"></div></div></div>
 <div class="modal-backdrop" id="bulkMoveModal" role="dialog" aria-modal="true" aria-labelledby="bulkMoveTitle" onclick="if(event.target===this)closeBulkMoveModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="bulkMoveTitle">일정이동</h2><p id="bulkMoveHint"></p></div><button class="icon" type="button" aria-label="닫기" onclick="closeBulkMoveModal()">×</button></div><div class="bulk-move-list" id="bulkMoveList"></div><div class="field-label">몇 일차로 옮길까요?</div><select class="text-input" id="bulkMoveTargetDay" onchange="updateBulkMoveSelection()"></select><button class="primary create-submit" id="bulkMoveSubmitBtn" type="button" style="margin-top:14px" onclick="submitBulkMove()">옮길 일정을 골라주세요</button></div></div>
+<div class="modal-backdrop" id="bulkDeleteModal" role="dialog" aria-modal="true" aria-labelledby="bulkDeleteTitle" onclick="if(event.target===this)closeBulkDeleteModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="bulkDeleteTitle">일정 삭제</h2><p id="bulkDeleteHint"></p></div><button class="icon" type="button" aria-label="닫기" onclick="closeBulkDeleteModal()">×</button></div><div class="bulk-move-list" id="bulkDeleteList"></div><div class="confirm-actions" style="margin-top:14px"><button class="confirm-cancel" type="button" onclick="closeBulkDeleteModal()">취소</button><button class="confirm-delete" id="bulkDeleteSubmitBtn" type="button" onclick="requestBulkDelete()">삭제할 일정을 골라주세요</button></div></div></div>
+<div class="modal-backdrop" id="bulkDeleteConfirmModal" role="dialog" aria-modal="true" aria-labelledby="bulkDeleteConfirmTitle" onclick="if(event.target===this)closeBulkDeleteConfirmModal()"><div class="modal confirm-modal"><h2 id="bulkDeleteConfirmTitle">정말 삭제할까요?</h2><p id="bulkDeleteConfirmText"></p><div class="confirm-actions"><button class="confirm-cancel" type="button" onclick="closeBulkDeleteConfirmModal()">취소</button><button class="confirm-delete" id="bulkDeleteConfirmBtn" type="button" onclick="confirmBulkDelete()">삭제</button></div></div></div>
 <div class="modal-backdrop" id="importModal" onclick="if(event.target===this)closeImportModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="importModalTitle">영상으로 장소 찾기</h2><p id="importModalDesc">릴스·숏츠·롱폼 링크를 넣으면 종류를 자동으로 구분해 장면과 설명을 함께 보고 장소를 찾아드려요.</p></div><button class="icon" type="button" aria-label="닫기" onclick="closeImportModal()">×</button></div>
 <div class="city-grid" style="grid-template-columns:repeat(3,1fr)"><button type="button" class="city" id="importTabPhoto" onclick="setImportTab('photo')">📷 사진</button><button type="button" class="city" id="importTabLink" onclick="setImportTab('link')">🎬 영상</button><button type="button" class="city" id="importTabShot" onclick="setImportTab('shot')">예약 캡처</button></div>
 <div class="field-label">넣을 여행</div><select class="text-input" id="importTripSelect" onchange="onImportTripChange()"></select><div id="importDayField" hidden><div class="field-label">몇 일차에 넣을까요?</div><select class="text-input" id="importDaySelect" onchange="updateImportApplyButton()"></select><p style="color:var(--muted);font-size:12px;line-height:1.55;margin:6px 2px 0">기존 여행에 추가할 때만 날짜를 골라요. 새 여행은 이름·도시·기간을 정한 뒤 기존 방식대로 넣어요.</p></div><p style="color:var(--muted);font-size:12px;line-height:1.55;margin:6px 2px 0">‘새 여행으로 만들기’를 고르면 내용을 읽은 뒤 여행 이름·도시·기간을 정하는 창이 떠요. 읽은 도시와 날짜는 미리 채워드려요.</p>
