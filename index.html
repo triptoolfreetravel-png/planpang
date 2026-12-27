@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-252';
+window.__RP_BUILD='2026-12-15-253';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -330,6 +330,8 @@ setTimeout(function(){
   .travel-line [data-travel-text]{flex:1;min-width:0;word-break:keep-all}
   .travel-line .travel-expected{color:var(--muted);font-weight:700;white-space:nowrap}
   .travel-line .travel-arrow{flex:0 0 auto;align-self:center;color:#94a3b8;font-size:15px;font-weight:900;line-height:1}
+  .travel-mode-btn{flex:0 0 auto;padding:3px 7px;border:1px solid #dbe4ef;border-radius:999px;background:#fff;color:#64748b;font-size:10.5px;font-weight:900;cursor:pointer}
+  .travel-mode-btn:hover{border-color:#bfdbfe;color:var(--blue)}
   .travel-line-wrap{display:flex;align-items:stretch;gap:6px;margin:1px 0 1px 47px}
   .travel-line-wrap .travel-line{flex:1;min-width:0;margin:0}
   .travel-edit{flex:0 0 auto;width:38px;border:1px solid #e2e8f0;background:#fff;border-radius:14px;color:#64748b;font-size:14px;font-weight:900;cursor:pointer}
@@ -5229,6 +5231,7 @@ function travelPairAt(index,day=daysData[current]){
  if(index>=0&&index<day.places.length-1)return {a:day.places[index],b:day.places[index+1],index,label:''};
  return null;
 }
+function defaultTravelMode(a,b){return straightDistanceKm(a,b)<=1.5?'WALKING':'DRIVING';}
 function travelLineHtml(day,a,b,index,label=''){
  if(!a||!b)return '';
  const settings=travelSegmentSettings(a,b);
@@ -5244,7 +5247,7 @@ function travelLineHtml(day,a,b,index,label=''){
  const directionsMode=manual?TRAVEL_MANUAL_MODES[settings.mode].directions:'transit';
  const labelText=label?esc(label)+' · ':'';
  const text=labelText+(manual?esc(manualTravelText(settings))+' <span class="travel-manual-badge">(직접 입력)</span>':'이동 시간 계산 중…');
- return `<div class="travel-line-wrap"><a class="travel-line" href="${esc(googleDirectionsUrl(a,b,directionsMode))}" target="_blank" rel="noopener" data-manual="${manual?'1':''}" data-travel-label="${esc(label)}" data-travel-walk="${esc(walkKey)}" data-travel-transit="${esc(transitKey)}" data-travel-driving="${esc(drivingKey)}" data-directions-transit="${esc(googleDirectionsUrl(a,b,'transit'))}" data-directions-walking="${esc(googleDirectionsUrl(a,b,'walking'))}" data-directions-driving="${esc(googleDirectionsUrl(a,b,'driving'))}" title="구글지도에서 길찾기 열기"><span data-travel-text>${text}</span><span class="travel-arrow">›</span></a>${isSampleReadOnly()?'':`<button class="travel-edit" type="button" onclick="openSegmentModal(${index})" title="이동수단 직접 입력" aria-label="${esc(a.name)}에서 ${esc(b.name)} 이동수단 편집">✎</button>`}</div>`;
+ return `<div class="travel-line-wrap"><a class="travel-line" href="${esc(googleDirectionsUrl(a,b,directionsMode))}" target="_blank" rel="noopener" data-manual="${manual?'1':''}" data-travel-index="${index}" data-travel-default="${defaultTravelMode(a,b)}" data-travel-label="${esc(label)}" data-travel-walk="${esc(walkKey)}" data-travel-transit="${esc(transitKey)}" data-travel-driving="${esc(drivingKey)}" data-directions-transit="${esc(googleDirectionsUrl(a,b,'transit'))}" data-directions-walking="${esc(googleDirectionsUrl(a,b,'walking'))}" data-directions-driving="${esc(googleDirectionsUrl(a,b,'driving'))}" title="구글지도에서 길찾기 열기"><span data-travel-text>${text}</span><span data-travel-modes></span><span class="travel-arrow">›</span></a>${isSampleReadOnly()?'':`<button class="travel-edit" type="button" onclick="openSegmentModal(${index})" title="이동수단 직접 입력" aria-label="${esc(a.name)}에서 ${esc(b.name)} 이동수단 편집">✎</button>`}</div>`;
 }
 let editingSegmentIndex=null;
 function openSegmentModal(index){
@@ -5368,7 +5371,7 @@ function paintTravelLine(el){
   travelResultText(driving,'🚕','택시'),
   travelResultText(transit,'🚇','대중교통')
  ].filter(Boolean);
- const loading=(!walk||walk.status==='loading')||(!transit||transit.status==='loading')||(!driving||driving.status==='loading');
+ const loading=[walk,transit,driving].some(entry=>entry&&entry.status==='loading');
  // walk가 skipped면 60분 이상이라 표시 대상이 아니므로 parts/loading에서 자연히 빠진다.
  if(parts.length){
   textEl.innerHTML=esc(labelPrefix+parts.join(' · '))+' <span class="travel-expected">(예상'+(loading?' · 계산 중':'')+')</span>';
@@ -5376,6 +5379,14 @@ function paintTravelLine(el){
   textEl.textContent=labelPrefix+'이동 시간 계산 중…';
  }else{
   textEl.textContent=labelPrefix+'이동 시간 계산 불가';
+ }
+ const modesEl=el.querySelector('[data-travel-modes]');
+ if(modesEl){
+  const modeButtons=[['WALKING',walk,'+도보'],['DRIVING',driving,'+택시'],['TRANSIT',transit,'+대중교통']]
+   .filter(([,entry])=>!entry)
+   .map(([mode,,label])=>`<span class="travel-mode-btn" role="button" tabindex="0" onclick="requestTravelMode(event,${Number(el.dataset.travelIndex)},'${mode}')" onkeydown="if(event.key==='Enter'||event.key===' ')requestTravelMode(event,${Number(el.dataset.travelIndex)},'${mode}')">${label}</span>`)
+   .join('');
+  if(modesEl.innerHTML!==modeButtons)modesEl.innerHTML=modeButtons;
  }
 }
 function paintTravelLines(){
@@ -5460,26 +5471,37 @@ function pumpTravelQueue(){
   });
  }
 }
+function enqueueTravelTime(day,a,b,basis,mode){
+ const key=travelCacheKey(day,a,b,mode,basis.key);
+ const cached=travelCache.get(key);
+ if(cached&&(cached.status!=='loading'||travelQueuedKeys.has(key)))return;
+ if(mode==='WALKING'&&straightDistanceKm(a,b)>TRAVEL_WALK_SKIP_DISTANCE_KM){
+  travelCache.set(key,{status:'skipped',ts:Date.now()});
+  return;
+ }
+ travelCache.set(key,{status:'loading'});
+ travelQueuedKeys.add(key);
+ travelQueue.push({key,trip:activeTrip,day,a,b,mode,departureTime:basis.departureTime});
+}
+function requestTravelMode(event,index,mode){
+ event.preventDefault();event.stopPropagation();
+ if(!mapsReady||!window.google||!google.maps||travelServiceUnavailable)return;
+ const day=daysData[current];if(!day)return;
+ const pair=travelPairAt(index,day);if(!pair)return;
+ const basis=travelBasisFor(day,current);day._travelBasisKey=basis.key;
+ enqueueTravelTime(day,pair.a,pair.b,basis,mode);
+ paintTravelLines();
+ pumpTravelQueue();
+}
 function scheduleTravelTimes(){
  updateTravelTools();
  if(!mapsReady||!window.google||!google.maps||travelServiceUnavailable){paintTravelLines();return;}
  const day=daysData[current];
  currentTravelSegments().forEach(({a,b,basis})=>{
   day._travelBasisKey=basis.key;
-  // 택시/대중교통/도보 각각 캐시한다. 순서가 바뀌어도 인접 쌍이 같으면 재사용되고,
-  // 새로 생긴 인접 쌍만 큐에 들어간다.
-  ['WALKING','DRIVING','TRANSIT'].forEach(mode=>{
-   const key=travelCacheKey(day,a,b,mode,basis.key);
-   const cached=travelCache.get(key);
-   if(cached&&(cached.status!=='loading'||travelQueuedKeys.has(key)))return;
-   if(mode==='WALKING'&&straightDistanceKm(a,b)>TRAVEL_WALK_SKIP_DISTANCE_KM){
-    travelCache.set(key,{status:'skipped',ts:Date.now()});
-    return;
-   }
-   travelCache.set(key,{status:'loading'});
-   travelQueuedKeys.add(key);
-   travelQueue.push({key,trip:activeTrip,day,a,b,mode,departureTime:basis.departureTime});
-  });
+  // 호출 절감: 기본 수단 하나만 먼저 조회한다. 다른 수단은 이동 줄의
+  // +도보/+택시/+대중교통을 눌렀을 때만 조회한다.
+  enqueueTravelTime(day,a,b,basis,defaultTravelMode(a,b));
  });
  paintTravelLines();
  pumpTravelQueue();
