@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-257';
+window.__RP_BUILD='2026-12-15-258';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -5258,7 +5258,28 @@ function travelPairAt(index,day=daysData[current]){
  if(index>=0&&index<day.places.length-1)return {a:day.places[index],b:day.places[index+1],index,label:''};
  return null;
 }
-function defaultTravelMode(a,b){return straightDistanceKm(a,b)<=1.5?'WALKING':'DRIVING';}
+const TRAVEL_TRANSIT_COUNTRIES=new Set(['호주','미국','캐나다','일본','대만','홍콩','Australia','United States','USA','Canada','Japan','Taiwan','Hong Kong','프랑스','독일','스페인','이탈리아','포르투갈','영국','아일랜드','네덜란드','벨기에','스위스','오스트리아','체코','폴란드','헝가리','크로아티아','그리스','튀르키예','터키','덴마크','스웨덴','노르웨이','핀란드','아이슬란드','룩셈부르크','모나코','안도라','리히텐슈타인','몰타','키프로스','슬로베니아','슬로바키아','루마니아','불가리아','세르비아','보스니아헤르체고비나','몬테네그로','북마케도니아','알바니아','코소보','에스토니아','라트비아','리투아니아','우크라이나','몰도바','벨라루스','조지아','아르메니아','아제르바이잔','France','Germany','Spain','Italy','Portugal','United Kingdom','Ireland','Netherlands','Belgium','Switzerland','Austria','Czechia','Czech Republic','Poland','Hungary','Croatia','Greece','Türkiye','Turkey','Denmark','Sweden','Norway','Finland','Iceland','Luxembourg','Monaco','Andorra','Liechtenstein','Malta','Cyprus','Slovenia','Slovakia','Romania','Bulgaria','Serbia','Bosnia and Herzegovina','Montenegro','North Macedonia','Albania','Kosovo','Estonia','Latvia','Lithuania','Ukraine','Moldova','Belarus','Georgia','Armenia','Azerbaijan']);
+const TRAVEL_TAXI_COUNTRIES=new Set(['태국','베트남','싱가포르','말레이시아','필리핀','인도네시아','캄보디아','라오스','미얀마','브루나이','동티모르','Thailand','Vietnam','Singapore','Malaysia','Philippines','Indonesia','Cambodia','Laos','Myanmar','Brunei','Timor-Leste']);
+function travelRegionMode(a,b){
+ try{
+  const city=dayCity(activeTrip,current);
+  const texts=[city&&city.country,city&&city.region,activeTrip&&activeTrip.country,activeTrip&&activeTrip.region,a&&a.address,b&&b.address,a&&a.meta,b&&b.meta].filter(Boolean).map(String);
+  for(const text of texts){
+   for(const country of TRAVEL_TRANSIT_COUNTRIES)if(text===country||text.includes(country))return 'TRANSIT';
+   for(const country of TRAVEL_TAXI_COUNTRIES)if(text===country||text.includes(country))return 'DRIVING';
+  }
+  const p=[a,b].find(hasCoords);if(!p)return 'DRIVING';
+  const lat=Number(p.lat),lng=Number(p.lng);
+  if(lat>=35&&lat<=72&&lng>=-25&&lng<=45)return 'TRANSIT'; // 유럽
+  if(lat>=-45&&lat<=-10&&lng>=112&&lng<=154)return 'TRANSIT'; // 호주
+  if(lat>=30&&lat<=46&&lng>=129&&lng<=146)return 'TRANSIT'; // 일본
+  if(lat>=21&&lat<=26&&lng>=119&&lng<=123)return 'TRANSIT'; // 대만
+  if(lat>=22&&lat<=23&&lng>=113&&lng<=115)return 'TRANSIT'; // 홍콩
+  if(lat>=-11&&lat<=29&&lng>=92&&lng<=142)return 'DRIVING'; // 동남아
+ }catch(e){}
+ return 'DRIVING';
+}
+function defaultTravelMode(a,b){return straightDistanceKm(a,b)<=1.5?'WALKING':travelRegionMode(a,b);}
 function travelLineHtml(day,a,b,index,label=''){
  if(!a||!b)return '';
  const settings=travelSegmentSettings(a,b);
