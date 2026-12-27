@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-254';
+window.__RP_BUILD='2026-12-15-255';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -3005,6 +3005,10 @@ function correctedPlaceTag(p,fallback='관광'){
 function correctedPlaceClass(p,fallback=''){
  return isLodgingPlace(p)?'lodging':fallback;
 }
+
+const FOOD_TYPE_LABELS={italian_restaurant:'이탈리아 음식점',japanese_restaurant:'일본 음식점',chinese_restaurant:'중국 음식점',korean_restaurant:'한국 음식점',thai_restaurant:'태국 음식점',vietnamese_restaurant:'베트남 음식점',indian_restaurant:'인도 음식점',mexican_restaurant:'멕시코 음식점',french_restaurant:'프랑스 음식점',spanish_restaurant:'스페인 음식점',mediterranean_restaurant:'지중해 음식점',american_restaurant:'미국 음식점',seafood_restaurant:'해산물 음식점',steak_house:'스테이크하우스',sushi_restaurant:'초밥집',ramen_restaurant:'라멘집',pizza_restaurant:'피자집',hamburger_restaurant:'버거집',barbecue_restaurant:'바비큐 음식점',vegetarian_restaurant:'채식 음식점',vegan_restaurant:'비건 음식점',brunch_restaurant:'브런치 카페',breakfast_restaurant:'브런치 카페',dessert_restaurant:'디저트 카페',dessert_shop:'디저트 가게',bakery:'베이커리',bar:'바',pub:'펍'};
+function foodTypeLabel(it){return placeTypesOf(it).map(t=>FOOD_TYPE_LABELS[t]).find(Boolean)||'';}
+function foodMetaLabel(it){const stars=it.rating?`★ ${Number(it.rating).toFixed(1)}${it.userRatingCount?` · 리뷰 ${Number(it.userRatingCount).toLocaleString()}개`:''}`:'';return [stars,foodTypeLabel(it)].filter(Boolean).join(' · ');}
 function placeTagFromTypes(types){
  const list=Array.isArray(types)?types:[];
  if(list.some(t=>LODGING_PLACE_TYPES.has(t)))return '숙소';
@@ -4334,7 +4338,7 @@ function renderSearchResults(title,items,note){
  if(currentPoi)closePoiCard(); // 한 번에 하나의 창만: 카드가 떠 있으면 목록으로 교체
  searchResultsData=items;
  const rows=items.map((it,i)=>{
-  const stars=it.rating?`★ ${Number(it.rating).toFixed(1)}${it.userRatingCount?` · 리뷰 ${Number(it.userRatingCount).toLocaleString()}개`:''}`:'평점 정보 없음';
+  const stars=foodMetaLabel(it);
   const meta=[stars,it.dist!=null?'지도 중심에서 '+formatDistance(it.dist):''].filter(Boolean).join(' · ');
   const mapUrl=googlePlaceUrl({name:it.name,placeId:it.placeId,address:it.address,lat:it.lat,lng:it.lng,cityName:dayCity().name});
   return `<div class="sr-item"><span class="sr-num">${i+1}</span><button class="sr-main" type="button" onclick="previewSearchResult(${i})"><b>${esc(it.name)}</b><div class="sr-meta">${esc(meta)} <span class="sr-open" id="sr-open-${i}"></span></div>${it.address?`<div class="sr-addr">${esc(it.address)}</div>`:''}</button><a class="sr-map-link" href="${esc(mapUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">구글지도에서 보기 ↗</a></div>`;
@@ -7343,8 +7347,8 @@ function renderFoodSection(loadIfNeeded){
  const dayOptions=daysData.map((d,i)=>`<option value="${i}" ${i===foodTargetDay?'selected':''}>${esc(d.label)} · ${esc(dayCity(activeTrip,i).name)}</option>`).join('');
  const savedCards=(Array.isArray(activeTrip.savedFoodPlaces)?activeTrip.savedFoodPlaces:[]).map((it,si)=>({it,si})).filter(x=>x.it.kind===foodKind).map(({it,si})=>{
   const added=foodAlreadyInDay(it,foodTargetDay);
-  const stars=it.rating?`★ ${Number(it.rating).toFixed(1)}${it.userRatingCount?` · 리뷰 ${Number(it.userRatingCount).toLocaleString()}개`:''}`:'평점 정보 없음';
-  return `<article class="food-card"><button class="food-card-main" type="button" onclick="previewSavedFoodPlace(${si})"><h3>${foodKindIcon()} ${esc(it.name)}</h3><div class="food-meta">${esc(stars)}</div>${it.address?`<div class="food-addr">${esc(it.address)}</div>`:''}</button><div class="food-actions"><button class="food-map" type="button" onclick="previewSavedFoodPlace(${si})">지도에서 보기</button><button class="food-hide" type="button" onclick="deleteSavedFoodPlace(${si})">삭제</button><button class="food-add" type="button" ${added||isSampleReadOnly()?'disabled':''} onclick="addSavedFoodPlace(${si})">${added?'이미 일정에 있어요 ✓':daysData[foodTargetDay].label+' 일정에 추가'}</button></div></article>`;
+  const stars=foodMetaLabel(it);
+  return `<article class="food-card"><button class="food-card-main" type="button" onclick="previewSavedFoodPlace(${si})"><h3>${foodKindIcon()} ${esc(it.name)}</h3>${stars?`<div class="food-meta">${esc(stars)}</div>`:``}${it.address?`<div class="food-addr">${esc(it.address)}</div>`:''}</button><div class="food-actions"><button class="food-map" type="button" onclick="previewSavedFoodPlace(${si})">지도에서 보기</button><button class="food-hide" type="button" onclick="deleteSavedFoodPlace(${si})">삭제</button><button class="food-add" type="button" ${added||isSampleReadOnly()?'disabled':''} onclick="addSavedFoodPlace(${si})">${added?'이미 일정에 있어요 ✓':daysData[foodTargetDay].label+' 일정에 추가'}</button></div></article>`;
  }).join('');
  section.innerHTML=`<div class="food-head"><div><h2>저장한 맛집·카페</h2><p>추천 목록은 없어요. 지도에서 장소를 눌러 카드의 맛집·카페 추가 버튼으로 직접 저장한 곳만 보여줘요.</p></div></div>
  <div class="food-kind" role="tablist" aria-label="맛집 카페 선택"><button type="button" class="${foodKind==='restaurant'?'active':''}" onclick="setFoodKind('restaurant')">🥄 맛집</button><button type="button" class="${foodKind==='cafe'?'active':''}" onclick="setFoodKind('cafe')">☕ 카페</button></div>
