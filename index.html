@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-259';
+window.__RP_BUILD='2026-12-15-260';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -5260,25 +5260,31 @@ function travelPairAt(index,day=daysData[current]){
 }
 const TRAVEL_TRANSIT_COUNTRIES=new Set(['호주','미국','캐나다','일본','대만','홍콩','Australia','United States','USA','Canada','Japan','Taiwan','Hong Kong','프랑스','독일','스페인','이탈리아','포르투갈','영국','아일랜드','네덜란드','벨기에','스위스','오스트리아','체코','폴란드','헝가리','크로아티아','그리스','튀르키예','터키','덴마크','스웨덴','노르웨이','핀란드','아이슬란드','룩셈부르크','모나코','안도라','리히텐슈타인','몰타','키프로스','슬로베니아','슬로바키아','루마니아','불가리아','세르비아','보스니아헤르체고비나','몬테네그로','북마케도니아','알바니아','코소보','에스토니아','라트비아','리투아니아','우크라이나','몰도바','벨라루스','조지아','아르메니아','아제르바이잔','France','Germany','Spain','Italy','Portugal','United Kingdom','Ireland','Netherlands','Belgium','Switzerland','Austria','Czechia','Czech Republic','Poland','Hungary','Croatia','Greece','Türkiye','Turkey','Denmark','Sweden','Norway','Finland','Iceland','Luxembourg','Monaco','Andorra','Liechtenstein','Malta','Cyprus','Slovenia','Slovakia','Romania','Bulgaria','Serbia','Bosnia and Herzegovina','Montenegro','North Macedonia','Albania','Kosovo','Estonia','Latvia','Lithuania','Ukraine','Moldova','Belarus','Georgia','Armenia','Azerbaijan']);
 const TRAVEL_TAXI_COUNTRIES=new Set(['태국','베트남','싱가포르','말레이시아','필리핀','인도네시아','캄보디아','라오스','미얀마','브루나이','동티모르','Thailand','Vietnam','Singapore','Malaysia','Philippines','Indonesia','Cambodia','Laos','Myanmar','Brunei','Timor-Leste']);
-function travelRegionMode(a,b){
+function travelRegionKind(a,b){
  try{
   const city=dayCity(activeTrip,current);
   const texts=[city&&city.country,city&&city.region,activeTrip&&activeTrip.country,activeTrip&&activeTrip.region,a&&a.address,b&&b.address,a&&a.meta,b&&b.meta].filter(Boolean).map(String);
   for(const text of texts){
-   for(const country of TRAVEL_TRANSIT_COUNTRIES)if(text===country||text.includes(country))return 'TRANSIT';
-   for(const country of TRAVEL_TAXI_COUNTRIES)if(text===country||text.includes(country))return 'DRIVING';
+   for(const country of TRAVEL_TRANSIT_COUNTRIES)if(text===country||text.includes(country))return 'transit';
+   for(const country of TRAVEL_TAXI_COUNTRIES)if(text===country||text.includes(country))return 'southeast';
   }
-  const p=[a,b].find(hasCoords);if(!p)return 'DRIVING';
+  const p=[a,b].find(hasCoords);if(!p)return 'taxi';
   const lat=Number(p.lat),lng=Number(p.lng);
-  if(lat>=35&&lat<=72&&lng>=-25&&lng<=45)return 'TRANSIT'; // 유럽
-  if(lat>=-45&&lat<=-10&&lng>=112&&lng<=154)return 'TRANSIT'; // 호주
-  if(lat>=30&&lat<=46&&lng>=129&&lng<=146)return 'TRANSIT'; // 일본
-  if(lat>=21&&lat<=26&&lng>=119&&lng<=123)return 'TRANSIT'; // 대만
-  if(lat>=22&&lat<=23&&lng>=113&&lng<=115)return 'TRANSIT'; // 홍콩
-  if(lat>=-11&&lat<=29&&lng>=92&&lng<=142)return 'DRIVING'; // 동남아
+  if(lat>=35&&lat<=72&&lng>=-25&&lng<=45)return 'transit'; // 유럽
+  if(lat>=-45&&lat<=-10&&lng>=112&&lng<=154)return 'transit'; // 호주
+  if(lat>=30&&lat<=46&&lng>=129&&lng<=146)return 'transit'; // 일본
+  if(lat>=21&&lat<=26&&lng>=119&&lng<=123)return 'transit'; // 대만
+  if(lat>=22&&lat<=23&&lng>=113&&lng<=115)return 'transit'; // 홍콩
+  if(lat>=24&&lat<=50&&lng>=-125&&lng<=-66)return 'transit'; // 미국
+  if(lat>=42&&lat<=72&&lng>=-141&&lng<=-52)return 'transit'; // 캐나다
+  if(lat>=-11&&lat<=29&&lng>=92&&lng<=142)return 'southeast'; // 동남아
  }catch(e){}
- return 'DRIVING';
+ return 'taxi';
 }
+function travelRegionMode(a,b){return travelRegionKind(a,b)==='transit'?'TRANSIT':'DRIVING';}
+// 도보를 먼저 조회한 구간은 지역별 기준을 넘을 때만 기본 수단을 바꾼다.
+// 동남아는 도보 15분 초과 시 택시, 대중교통 지역은 도보 20분 초과 시 대중교통.
+function travelWalkThresholdMinutes(a,b){return travelRegionKind(a,b)==='southeast'?15:20;}
 function defaultTravelMode(a,b){return straightDistanceKm(a,b)<=1.5?'WALKING':travelRegionMode(a,b);}
 function travelLineHtml(day,a,b,index,label=''){
  if(!a||!b)return '';
@@ -5295,7 +5301,7 @@ function travelLineHtml(day,a,b,index,label=''){
  const directionsMode=manual?TRAVEL_MANUAL_MODES[settings.mode].directions:'transit';
  const labelText=label?esc(label)+' · ':'';
  const text=labelText+(manual?esc(manualTravelText(settings))+' <span class="travel-manual-badge">(직접 입력)</span>':'이동 시간 계산 중…');
- return `<div class="travel-line-wrap"><a class="travel-line" href="${esc(googleDirectionsUrl(a,b,directionsMode))}" target="_blank" rel="noopener" data-manual="${manual?'1':''}" data-travel-index="${index}" data-travel-default="${defaultTravelMode(a,b)}" data-travel-label="${esc(label)}" data-travel-walk="${esc(walkKey)}" data-travel-transit="${esc(transitKey)}" data-travel-driving="${esc(drivingKey)}" data-directions-transit="${esc(googleDirectionsUrl(a,b,'transit'))}" data-directions-walking="${esc(googleDirectionsUrl(a,b,'walking'))}" data-directions-driving="${esc(googleDirectionsUrl(a,b,'driving'))}" title="구글지도에서 길찾기 열기"><span data-travel-text>${text}</span><span data-travel-modes></span><span class="travel-arrow">›</span></a>${isSampleReadOnly()?'':`<button class="travel-edit" type="button" onclick="openSegmentModal(${index})" title="이동수단 직접 입력" aria-label="${esc(a.name)}에서 ${esc(b.name)} 이동수단 편집">✎</button>`}</div>`;
+ return `<div class="travel-line-wrap"><a class="travel-line" href="${esc(googleDirectionsUrl(a,b,directionsMode))}" target="_blank" rel="noopener" data-manual="${manual?'1':''}" data-travel-index="${index}" data-travel-default="${defaultTravelMode(a,b)}" data-travel-region="${travelRegionMode(a,b)}" data-travel-walk-threshold="${travelWalkThresholdMinutes(a,b)}" data-travel-label="${esc(label)}" data-travel-walk="${esc(walkKey)}" data-travel-transit="${esc(transitKey)}" data-travel-driving="${esc(drivingKey)}" data-directions-transit="${esc(googleDirectionsUrl(a,b,'transit'))}" data-directions-walking="${esc(googleDirectionsUrl(a,b,'walking'))}" data-directions-driving="${esc(googleDirectionsUrl(a,b,'driving'))}" title="구글지도에서 길찾기 열기"><span data-travel-text>${text}</span><span data-travel-modes></span><span class="travel-arrow">›</span></a>${isSampleReadOnly()?'':`<button class="travel-edit" type="button" onclick="openSegmentModal(${index})" title="이동수단 직접 입력" aria-label="${esc(a.name)}에서 ${esc(b.name)} 이동수단 편집">✎</button>`}</div>`;
 }
 let editingSegmentIndex=null;
 function openSegmentModal(index){
@@ -5404,8 +5410,12 @@ function paintTravelLine(el){
  }
  const walkOk=walk&&walk.status==='ok',transitOk=transit&&transit.status==='ok';
  const drivingOk=driving&&driving.status==='ok';
- // 택시는 항상 표시하고, 도보는 60분 미만일 때만 추가한다. 60분 이상이면 도보는 숨긴다.
- const showWalk=walkOk&&walk.minutes<60;
+ // 도보를 먼저 조회한 구간에서 기준(동남아 15분, 그 외 20분)을 넘으면
+ // 지역 기본 수단(동남아 택시, 대중교통 지역 대중교통)을 기본으로 보여준다.
+ // 도보는 +도보를 눌렀을 때만 함께 보여준다.
+ const walkThreshold=Number(el.dataset.travelWalkThreshold)||20;
+ const walkOverThreshold=el.dataset.travelDefault==='WALKING'&&walkOk&&walk.minutes>walkThreshold;
+ const showWalk=walkOk&&walk.minutes<60&&(!walkOverThreshold||el.dataset.travelWalkRevealed==='1');
  // 길찾기 링크는 표시되는 수단 중 가장 빠른 기준으로 연다.
  const candidates=[];
  if(showWalk)candidates.push({minutes:walk.minutes,href:el.dataset.directionsWalking});
@@ -5433,7 +5443,7 @@ function paintTravelLine(el){
  const modesEl=el.querySelector('[data-travel-modes]');
  if(modesEl){
   const modeButtons=[['WALKING',walk,'+도보'],['DRIVING',driving,'+택시'],['TRANSIT',transit,'+대중교통']]
-   .filter(([,entry])=>!entry)
+   .filter(([mode,entry])=>!entry||(mode==='WALKING'&&walkOverThreshold&&el.dataset.travelWalkRevealed!=='1'))
    .map(([mode,,label])=>`<span class="travel-mode-btn" role="button" tabindex="0" onclick="requestTravelMode(event,${Number(el.dataset.travelIndex)},'${mode}')" onkeydown="if(event.key==='Enter'||event.key===' ')requestTravelMode(event,${Number(el.dataset.travelIndex)},'${mode}')">${label}</span>`)
    .join('');
   if(modesEl.innerHTML!==modeButtons)modesEl.innerHTML=modeButtons;
@@ -5450,7 +5460,17 @@ function paintTravelLines(){
   const missing=[...document.querySelectorAll('.travel-line')].some(el=>{
    if(el.dataset.manual)return false;
    const key=el.dataset.travelDefault==='WALKING'?el.dataset.travelWalk:el.dataset.travelDefault==='TRANSIT'?el.dataset.travelTransit:el.dataset.travelDriving;
-   return key&&!travelCache.has(key);
+   if(key&&!travelCache.has(key))return true;
+   // 도보가 기준을 넘었는데 지역 기본 수단 조회 기록이 없으면 한 번만 예약한다.
+   if(el.dataset.travelDefault==='WALKING'){
+    const walk=travelCache.get(el.dataset.travelWalk);
+    const threshold=Number(el.dataset.travelWalkThreshold)||20;
+    if(walk&&walk.status==='ok'&&walk.minutes>threshold){
+     const regionKey=el.dataset.travelRegion==='TRANSIT'?el.dataset.travelTransit:el.dataset.travelDriving;
+     return !!(regionKey&&!travelCache.has(regionKey));
+    }
+   }
+   return false;
   });
   if(missing){
    travelReschedulePending=true;
@@ -5556,6 +5576,10 @@ function requestTravelMode(event,index,mode){
  const day=daysData[current];if(!day)return;
  const pair=travelPairAt(index,day);if(!pair)return;
  const basis=travelBasisFor(day,current);day._travelBasisKey=basis.key;
+ if(mode==='WALKING'){
+  const el=document.querySelector(`.travel-line[data-travel-index="${index}"]`);
+  if(el)el.dataset.travelWalkRevealed='1';
+ }
  enqueueTravelTime(day,pair.a,pair.b,basis,mode);
  paintTravelLines();
  pumpTravelQueue();
@@ -5567,8 +5591,18 @@ function scheduleTravelTimes(){
  currentTravelSegments().forEach(({a,b,basis})=>{
   day._travelBasisKey=basis.key;
   // 호출 절감: 기본 수단 하나만 먼저 조회한다. 다른 수단은 이동 줄의
-  // +도보/+택시/+대중교통을 눌렀을 때만 조회한다.
-  enqueueTravelTime(day,a,b,basis,defaultTravelMode(a,b));
+  // +도보/+택시/+대중교통을 눌렀을 때만 조회한다. 단, 도보를 먼저 조회한
+  // 구간이 지역별 기준(동남아 15분, 그 외 20분)을 넘으면 지역 기본 수단을
+  // 한 번만 추가 조회해 기본으로 보여준다.
+  const mode=defaultTravelMode(a,b);
+  if(mode==='WALKING'){
+   const walk=travelCache.get(travelCacheKey(day,a,b,'WALKING',basis.key));
+   if(walk&&walk.status==='ok'&&walk.minutes>travelWalkThresholdMinutes(a,b)){
+    enqueueTravelTime(day,a,b,basis,travelRegionMode(a,b));
+    return;
+   }
+  }
+  enqueueTravelTime(day,a,b,basis,mode);
  });
  paintTravelLines();
  pumpTravelQueue();
