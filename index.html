@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-251';
+window.__RP_BUILD='2026-12-15-252';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -1240,6 +1240,12 @@ setTimeout(function(){
   .import-preview label{display:flex;gap:8px;align-items:flex-start;margin:7px 0}
   .import-preview .import-select-all{align-items:center;font-weight:800;border-bottom:1px solid var(--line);padding-bottom:9px;margin-bottom:9px}
   .import-preview .import-select-count{margin-left:auto;color:var(--muted);font-size:12px;font-weight:700}
+
+  /* 새 여행 만들기: PC에서는 화면 전체가 스크롤 영역이라 휠·스크롤바가 어디서든 동작한다 */
+  @media(min-width:761px){
+    #screen-create.active{display:block;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable}
+    #screen-create .create{height:auto;min-height:100%;margin-top:0;padding-top:34px;overflow:visible}
+  }
 </style>
 <meta name="naver-site-verification" content="1094296b0c33284ce25d268f209f5fb87667bad9" />
 <meta name="google-site-verification" content="4UPfnXZNHjHCRDmcfX4v88FIP2kTafuS_kGYsK9a81U" />
@@ -3172,7 +3178,8 @@ function startLogin(provider){
   return;
  }
  setAuthStatus('');
- window.location.href=API_BASE+'/api/auth/'+provider+'/start';
+ const returnTo=window.location.origin+window.location.pathname;
+ window.location.href=API_BASE+'/api/auth/'+provider+'/start?return_to='+encodeURIComponent(returnTo);
 }
 let currentUserPromise=null;
 async function ensureCurrentUser(){
@@ -8899,7 +8906,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
 }
 async function runAiFillDay(options={}){
  if(aiFillRunning)return;
- if(!currentUser&&sessionToken){setAiStatus('로그인 정보를 확인하고 있어요…');await ensureCurrentUser();refreshAiModalState();}
+ if(!currentUser&&sessionToken){setAiStatus('로그인 정보를 확인하고 있어요…');await ensureCurrentUser();if(!currentUser&&sessionToken){await new Promise(r=>setTimeout(r,800));await ensureCurrentUser();}refreshAiModalState();}
  if(!currentUser){closeAiModal();showScreen('login');return;}
  if(activeTrip.sample)return; // 예시는 보기 전용이라 AI 채우기도 막는다.
  if(aiFillScope==='all'&&!options.rebuildMode)return runAiFillAllDays();
