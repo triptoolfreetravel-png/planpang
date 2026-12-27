@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-258';
+window.__RP_BUILD='2026-12-15-259';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -5426,7 +5426,9 @@ function paintTravelLine(el){
  }else if(loading){
   textEl.textContent=labelPrefix+'이동 시간 계산 중…';
  }else{
-  textEl.textContent=labelPrefix+'이동 시간 계산 불가';
+  // 기본 수단 조회가 실패해도 다른 수단으로 자동 대체하지 않는다.
+  // 실패 문구 대신 중립 표기만 남기고, 다른 수단은 +버튼으로 고른다.
+  textEl.textContent=labelPrefix+'이동 시간';
  }
  const modesEl=el.querySelector('[data-travel-modes]');
  if(modesEl){
@@ -5437,10 +5439,24 @@ function paintTravelLine(el){
   if(modesEl.innerHTML!==modeButtons)modesEl.innerHTML=modeButtons;
  }
 }
+let travelReschedulePending=false;
 function paintTravelLines(){
  document.querySelectorAll('.travel-line').forEach(paintTravelLine);
  updateTravelTools();
  updatePlaceTimes();
+ // 지도 준비 전에 그려졌거나 큐에서 빠진 줄은 기본 수단 조회 기록이 없다.
+ // 그 경우에만 기본 수단 하나를 다시 예약한다(+버튼 절감 구조 유지).
+ if(mapsReady&&window.google&&google.maps&&!travelServiceUnavailable&&!travelReschedulePending){
+  const missing=[...document.querySelectorAll('.travel-line')].some(el=>{
+   if(el.dataset.manual)return false;
+   const key=el.dataset.travelDefault==='WALKING'?el.dataset.travelWalk:el.dataset.travelDefault==='TRANSIT'?el.dataset.travelTransit:el.dataset.travelDriving;
+   return key&&!travelCache.has(key);
+  });
+  if(missing){
+   travelReschedulePending=true;
+   setTimeout(()=>{travelReschedulePending=false;scheduleTravelTimes();},0);
+  }
+ }
 }
 function currentTravelSegments(){
  const day=daysData[current];
@@ -5463,6 +5479,9 @@ function updateTravelTools(){
  if(basis)basis.textContent=travelBasisFor(daysData[current],current).label;
 }
 function directionsEndpoint(p){
+ // 좌표가 있으면 좌표로 조회한다. AI 일정 장소는 장소 번호가 있어도
+ // Directions가 그 번호를 못 찾는 경우가 있어, 저장된 좌표가 더 확실하다.
+ if(hasCoords(p))return {lat:Number(p.lat),lng:Number(p.lng)};
  return p.placeId?{placeId:p.placeId}:{lat:Number(p.lat),lng:Number(p.lng)};
 }
 function requestTravelTime(a,b,mode,departureTime){
