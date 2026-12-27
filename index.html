@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-253';
+window.__RP_BUILD='2026-12-15-254';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -4238,6 +4238,28 @@ function predictionName(pred){return formattableText(pred&&pred.mainText)||forma
 const SEARCH_BASIC_FIELDS=['displayName','formattedAddress','location','id','utcOffsetMinutes','types','primaryType'];
 const SEARCH_RATED_FIELDS=[...SEARCH_BASIC_FIELDS,'rating','userRatingCount'];
 const SEARCH_LIST_FIELDS=SEARCH_BASIC_FIELDS;
+// AI·사진·영상 후보 확인은 장소 번호만 먼저 찾는다. IDs Only 검색은 무료 등급이고,
+// 평점·리뷰 수·영업시간은 실제로 검사할 후보의 Place Details 한 번에만 요청한다.
+const SEARCH_IDS_ONLY_FIELDS=['id'];
+const CANDIDATE_DETAIL_FIELDS=[...SEARCH_BASIC_FIELDS,'rating','userRatingCount','regularOpeningHours','businessStatus'];
+const CANDIDATE_DETAIL_MAX=6;
+async function searchCandidatePlaceIds(Place,request){
+ const {places}=await Place.searchByText({...request,fields:SEARCH_IDS_ONLY_FIELDS});
+ return (places||[]).filter(place=>place&&place.id);
+}
+async function fetchCandidatePlaceDetails(place){
+ if(place&&typeof place.fetchFields==='function'){
+  await place.fetchFields({fields:CANDIDATE_DETAIL_FIELDS});
+ }
+ return place;
+}
+function candidateClosedWeekdays(place){
+ const periods=place&&place.regularOpeningHours&&place.regularOpeningHours.periods;
+ if(!Array.isArray(periods)||!periods.length)return null;
+ const openDays=new Set(periods.map(period=>period&&period.open&&period.open.day).filter(day=>Number.isInteger(day)&&day>=0&&day<=6));
+ if(!openDays.size)return null;
+ return [0,1,2,3,4,5,6].filter(day=>!openDays.has(day));
+}
 let searchResultsData=[],searchResultPlaces=[];
 let searchPanelSuspended=false; // 장소 카드가 떠 있는 동안 목록 패널만 숨긴다 (핀/데이터 유지)
 function searchCenter(){
@@ -5742,45 +5764,48 @@ async function verifyImportedCandidate(cand,city){
  const center=city&&city.center?city.center:cityCenterOf(city||{name:cityName});
  const {Place}=await google.maps.importLibrary('places');
  if(!Place||!Place.searchByText)return null;
- let best=null;
+ // 검색어 변형은 무료 IDs Only로만 돌리고, 같은 장소 번호는 한 번만 상세 확인한다.
+ const idPlaces=[];const seenPlaceIds=new Set();
  for(const query of queries){
-  const {places}=await Place.searchByText({
+  const places=await searchCandidatePlaceIds(Place,{
    textQuery:query,
-   fields:SEARCH_RATED_FIELDS,
    locationBias:center?{center:{lat:center.lat,lng:center.lng},radius:50000}:undefined,
    language:'ko',
    maxResultCount:5
   });
-  for(const found of (places||[])){
-   if(!found||!found.location)continue;
-   const types=[found.primaryType,...(found.types||[])].filter(Boolean);
-   if(types.some(t=>['locality','administrative_area_level_1','administrative_area_level_2','country'].includes(t)))continue;
-   if(typeof isNonItineraryPlaceName==='function'&&(isNonItineraryPlaceName(found.displayName)||isNonItineraryPlaceName(found.formattedAddress)))continue;
-   const normalized={
-    name:found.displayName||'',address:found.formattedAddress||'',
-    lat:found.location.lat(),lng:found.location.lng(),placeId:found.id||'',
-    rating:Number.isFinite(found.rating)?found.rating:null,
-    userRatingCount:Number.isFinite(found.userRatingCount)?found.userRatingCount:null,
-    types:Array.isArray(found.types)?found.types:[],primaryType:found.primaryType||'',
-    utcOffsetMinutes:Number.isFinite(found.utcOffsetMinutes)?found.utcOffsetMinutes:null,
-    _place:found
-   };
-   const match=scoreImportedPlaceMatch(cand,normalized,city);
-   if(match.accepted&&(!best||match.score>best.match.score))best={place:normalized,match};
+  for(const place of places){
+   if(seenPlaceIds.has(place.id))continue;
+   seenPlaceIds.add(place.id);idPlaces.push(place);
   }
-  if(best&&best.match.score>=70)break;
+  // 첫 검색어에서 후보가 충분히 모이면 뒤 검색어까지 무료 호출도 늘리지 않는다.
+  if(idPlaces.length>=CANDIDATE_DETAIL_MAX)break;
  }
- if(!best)return null;
- const found=best.place;
- if((!Number.isFinite(found.rating)||!Number.isFinite(found.userRatingCount))&&found._place&&typeof found._place.fetchFields==='function'){
-  try{
-   await found._place.fetchFields({fields:['rating','userRatingCount']});
-   found.rating=Number.isFinite(found._place.rating)?found._place.rating:found.rating;
-   found.userRatingCount=Number.isFinite(found._place.userRatingCount)?found._place.userRatingCount:found.userRatingCount;
-  }catch(e){}
+ let best=null;let detailAttempts=0;
+ for(const idPlace of idPlaces){
+  if(detailAttempts>=CANDIDATE_DETAIL_MAX)break;
+  detailAttempts++;
+  let found=null;
+  try{found=await fetchCandidatePlaceDetails(idPlace);}catch(e){continue;}
+  if(!found||!found.location)continue;
+  const types=[found.primaryType,...(found.types||[])].filter(Boolean);
+  if(types.some(t=>['locality','administrative_area_level_1','administrative_area_level_2','country'].includes(t)))continue;
+  if(found.businessStatus==='CLOSED_PERMANENTLY')continue;
+  if(typeof isNonItineraryPlaceName==='function'&&(isNonItineraryPlaceName(found.displayName)||isNonItineraryPlaceName(found.formattedAddress)))continue;
+  const normalized={
+   name:found.displayName||'',address:found.formattedAddress||'',
+   lat:found.location.lat(),lng:found.location.lng(),placeId:found.id||'',
+   rating:Number.isFinite(found.rating)?found.rating:null,
+   userRatingCount:Number.isFinite(found.userRatingCount)?found.userRatingCount:null,
+   types:Array.isArray(found.types)?found.types:[],primaryType:found.primaryType||'',
+   utcOffsetMinutes:Number.isFinite(found.utcOffsetMinutes)?found.utcOffsetMinutes:null,
+   businessStatus:found.businessStatus||'',closedWeekdays:candidateClosedWeekdays(found)
+  };
+  const match=scoreImportedPlaceMatch(cand,normalized,city);
+  if(match.accepted&&(!best||match.score>best.match.score))best={place:normalized,match};
+  // 확실한 후보를 찾으면 남은 후보의 유료 상세 확인을 하지 않는다.
+  if(best&&best.match.score>=70&&detailAttempts>=3)break;
  }
- delete found._place;
- return found;
+ return best?best.place:null;
 }
 function makeImportedCandidatePlace(cand,verified,cityName){
  const base={
@@ -5805,6 +5830,7 @@ function makeImportedCandidatePlace(cand,verified,cityName){
    rating:verified.rating??null,userRatingCount:verified.userRatingCount??null,
    types:verified.types||[],primaryType:verified.primaryType||'',
    utcOffsetMinutes:Number.isFinite(verified.utcOffsetMinutes)?verified.utcOffsetMinutes:null,
+   businessStatus:verified.businessStatus||'',closedWeekdays:Array.isArray(verified.closedWeekdays)?verified.closedWeekdays:null,
    googleName:verified.name||'',importVerified:true,importUnresolved:false
   };
  }
@@ -8489,16 +8515,24 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
   }
   const queries=aiPlaceQueries(candidate,city);
   let place=null,farDistanceKm=null;
+  const seenPlaceIds=new Set();let detailAttempts=0;
   for(const query of queries){
-   const {places}=await Place.searchByText({
+   if(place||detailAttempts>=CANDIDATE_DETAIL_MAX)break;
+   // 검색어 변형은 무료 IDs Only로 찾고, 같은 장소는 상세 확인을 반복하지 않는다.
+   const idPlaces=await searchCandidatePlaceIds(Place,{
     textQuery:query,
-    fields:SEARCH_RATED_FIELDS,
     locationBias:{center:{lat:center.lat,lng:center.lng},radius:30000},
     language:'ko',
     maxResultCount:3
    });
-   for(const found of (places||[])){
+   for(const idPlace of idPlaces){
+    if(detailAttempts>=CANDIDATE_DETAIL_MAX)break;
+    if(seenPlaceIds.has(idPlace.id))continue;
+    seenPlaceIds.add(idPlace.id);detailAttempts++;
+    let found=null;
+    try{found=await fetchCandidatePlaceDetails(idPlace);}catch(e){continue;}
     if(!found||!found.location)continue;
+    if(found.businessStatus==='CLOSED_PERMANENTLY')continue;
     // 투어 모임장소·집합장소·여행사 사무실은 일정에 넣지 않는다.
     if(isNonItineraryPlaceName(found.displayName)||isNonItineraryPlaceName(found.formattedAddress))continue;
     // 도시·행정구역 자체는 일정 장소가 아니다. 실제 좌표 거리로 다른 도시인지도 아래에서 본다.
@@ -8520,18 +8554,14 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
     }
     place=found;break;
    }
-   if(place)break;
   }
   if(!place){
    const miss=farDistanceKm!==null?{farPlace:true,distanceKm:farDistanceKm}:null;
    if(cacheItem)rpSharedPlaceCacheSet(cacheItem,miss);
    return miss;
   }
-  // 평점·리뷰 필드 누락과 명시된 낮은 값을 분리한다. 누락이면 상세
-  // 필드를 한 번만 보완하고, 그래도 없으면 null로 서버에 보내 표시한다.
-  if((!Number.isFinite(place.rating)||!Number.isFinite(place.userRatingCount))&&typeof place.fetchFields==='function'){
-   try{await place.fetchFields({fields:['rating','userRatingCount']});}catch(e){}
-  }
+  // 평점·리뷰 수·영업시간은 위 Place Details 한 번으로 이미 받았다.
+  // 값이 없으면 명시된 낮은 값과 구분해 null로 서버에 보낸다.
   const verified={
    name:place.displayName||candidate.name,
    meta:place.formattedAddress||'AI가 추천한 장소',
@@ -8540,7 +8570,8 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
    rating:Number.isFinite(place.rating)?place.rating:null,
    userRatingCount:Number.isFinite(place.userRatingCount)?place.userRatingCount:null,
    types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',
-   utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null
+   utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null,
+   businessStatus:place.businessStatus||'',closedWeekdays:candidateClosedWeekdays(place)
   };
   if(cacheItem){
    const aliases=[candidate.name,candidate.localName,candidate.searchName,verified.name]
