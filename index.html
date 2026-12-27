@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-255';
+window.__RP_BUILD='2026-12-15-256';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -3006,8 +3006,9 @@ function correctedPlaceClass(p,fallback=''){
  return isLodgingPlace(p)?'lodging':fallback;
 }
 
-const FOOD_TYPE_LABELS={italian_restaurant:'이탈리아 음식점',japanese_restaurant:'일본 음식점',chinese_restaurant:'중국 음식점',korean_restaurant:'한국 음식점',thai_restaurant:'태국 음식점',vietnamese_restaurant:'베트남 음식점',indian_restaurant:'인도 음식점',mexican_restaurant:'멕시코 음식점',french_restaurant:'프랑스 음식점',spanish_restaurant:'스페인 음식점',mediterranean_restaurant:'지중해 음식점',american_restaurant:'미국 음식점',seafood_restaurant:'해산물 음식점',steak_house:'스테이크하우스',sushi_restaurant:'초밥집',ramen_restaurant:'라멘집',pizza_restaurant:'피자집',hamburger_restaurant:'버거집',barbecue_restaurant:'바비큐 음식점',vegetarian_restaurant:'채식 음식점',vegan_restaurant:'비건 음식점',brunch_restaurant:'브런치 카페',breakfast_restaurant:'브런치 카페',dessert_restaurant:'디저트 카페',dessert_shop:'디저트 가게',bakery:'베이커리',bar:'바',pub:'펍'};
-function foodTypeLabel(it){return placeTypesOf(it).map(t=>FOOD_TYPE_LABELS[t]).find(Boolean)||'';}
+const FOOD_TYPE_LABELS={european_restaurant:'유럽(현대식) 레스토랑',italian_restaurant:'이탈리아 음식점',japanese_restaurant:'일본 음식점',chinese_restaurant:'중국 음식점',korean_restaurant:'한국 음식점',thai_restaurant:'태국 음식점',vietnamese_restaurant:'베트남 음식점',indian_restaurant:'인도 음식점',mexican_restaurant:'멕시코 음식점',french_restaurant:'프랑스 음식점',spanish_restaurant:'스페인 음식점',mediterranean_restaurant:'지중해 음식점',american_restaurant:'미국 음식점',seafood_restaurant:'해산물 음식점',steak_house:'스테이크하우스',sushi_restaurant:'초밥집',ramen_restaurant:'라멘집',pizza_restaurant:'피자집',hamburger_restaurant:'버거집',barbecue_restaurant:'바비큐 음식점',vegetarian_restaurant:'채식 음식점',vegan_restaurant:'비건 음식점',brunch_restaurant:'브런치 카페',breakfast_restaurant:'브런치 카페',dessert_restaurant:'디저트 카페',dessert_shop:'디저트 가게',bakery:'베이커리',bar:'바',pub:'펍'};
+function placeTypeDisplayNameOf(it){const v=it&&it.primaryTypeDisplayName;return typeof v==='string'?v:String((v&&v.text)||'').trim();}
+function foodTypeLabel(it){return placeTypeDisplayNameOf(it)||placeTypesOf(it).map(t=>FOOD_TYPE_LABELS[t]).find(Boolean)||'';}
 function foodMetaLabel(it){const stars=it.rating?`★ ${Number(it.rating).toFixed(1)}${it.userRatingCount?` · 리뷰 ${Number(it.userRatingCount).toLocaleString()}개`:''}`:'';return [stars,foodTypeLabel(it)].filter(Boolean).join(' · ');}
 function placeTagFromTypes(types){
  const list=Array.isArray(types)?types:[];
@@ -4130,7 +4131,7 @@ function openSavedPlaceCard(dayIndex,i){
  if(!place)return;
  // 일정 카드로 이동해 보여주면서, 저장 안 된 장소와 같은 장소 카드도 함께 연다.
  focusPlaceInList(dayIndex,i);
- const seed={name:place.name||'선택한 장소',address:place.address||place.meta||'',rating:place.rating||null,userRatingCount:place.userRatingCount||null,photoUrl:place.photoUrl||'',reviews:[],todayHours:'',placeId:place.placeId||'',types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null,lat:place.lat,lng:place.lng};
+ const seed={name:place.name||'선택한 장소',address:place.address||place.meta||'',rating:place.rating||null,userRatingCount:place.userRatingCount||null,photoUrl:place.photoUrl||'',reviews:[],todayHours:'',placeId:place.placeId||'',types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',primaryTypeDisplayName:placeTypeDisplayNameOf(place),utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null,lat:place.lat,lng:place.lng};
  if(place.placeId)openPoiCard(place.placeId,{lat:()=>place.lat,lng:()=>place.lng},seed);
  else renderPoiCard(seed);
 }
@@ -4239,7 +4240,7 @@ const CATEGORY_SEARCH=[
 // 맛집·카페처럼 품질 판정에 꼭 필요한 검색과 장소 카드 클릭 때만 비싼 필드를 요청한다.
 const AUTOCOMPLETE_ESSENTIAL_FIELDS=['formattedAddress','location','id','types','addressComponents'];
 function predictionName(pred){return formattableText(pred&&pred.mainText)||formattableText(pred&&pred.text)||'선택한 장소';}
-const SEARCH_BASIC_FIELDS=['displayName','formattedAddress','location','id','utcOffsetMinutes','types','primaryType'];
+const SEARCH_BASIC_FIELDS=['displayName','formattedAddress','location','id','utcOffsetMinutes','types','primaryType','primaryTypeDisplayName'];
 const SEARCH_RATED_FIELDS=[...SEARCH_BASIC_FIELDS,'rating','userRatingCount'];
 const SEARCH_LIST_FIELDS=SEARCH_BASIC_FIELDS;
 // AI·사진·영상 후보 확인은 장소 번호만 먼저 찾는다. IDs Only 검색은 무료 등급이고,
@@ -4328,7 +4329,7 @@ function normalizeSearchPlace(place,center){
   address:place.formattedAddress||'',
   rating:place.rating||null,userRatingCount:place.userRatingCount||null,
   placeId:place.id||'',lat,lng,
-  types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',
+  types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',primaryTypeDisplayName:placeTypeDisplayNameOf(place),
   dist:haversineMeters(center,{lat,lng}),
   utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null
  };
@@ -4370,7 +4371,7 @@ function previewSearchResult(i){
  previewPlace(it.placeId,it.lat,it.lng,{
   name:it.name,address:it.address,rating:it.rating,userRatingCount:it.userRatingCount,
   photoUrl:'',reviews:[],todayHours:'',placeId:it.placeId,lat:it.lat,lng:it.lng,
-  types:it.types||[],primaryType:it.primaryType||'',
+  types:it.types||[],primaryType:it.primaryType||'',primaryTypeDisplayName:placeTypeDisplayNameOf(it),
   utcOffsetMinutes:it.utcOffsetMinutes
  },{keepSearchResults:true});
 }
@@ -4522,7 +4523,7 @@ function addPoiToItinerary(force=false,poiOverride=null,dayIndexOverride=null){
  if(alreadyAdded&&!force){openDuplicatePlaceModal(poi,dayIndex);return;}
  const wasEmpty=daysData[dayIndex].places.length===0;
  const poiTypes=placeTypesOf(poi),poiTag=placeTagFromTypes(poiTypes);
- const newPlace={name:poi.name,meta:poi.address||'지도에서 저장한 장소',tag:poiTag,cls:poiTag==='숙소'?'lodging':(poiTag==='관광지'?'view':(poiTag==='맛집'||poiTag==='카페'?'food':'')),lat:poi.lat,lng:poi.lng,placeId:poi.placeId||'',address:poi.address||'',rating:poi.rating||null,userRatingCount:poi.userRatingCount||null,types:poiTypes,primaryType:poi.primaryType||poiTypes[0]||'',cityName:dayCity(activeTrip,dayIndex).name,utcOffsetMinutes:Number.isFinite(poi.utcOffsetMinutes)?poi.utcOffsetMinutes:null};
+ const newPlace={name:poi.name,meta:poi.address||'지도에서 저장한 장소',tag:poiTag,cls:poiTag==='숙소'?'lodging':(poiTag==='관광지'?'view':(poiTag==='맛집'||poiTag==='카페'?'food':'')),lat:poi.lat,lng:poi.lng,placeId:poi.placeId||'',address:poi.address||'',rating:poi.rating||null,userRatingCount:poi.userRatingCount||null,types:poiTypes,primaryType:poi.primaryType||poiTypes[0]||'',primaryTypeDisplayName:placeTypeDisplayNameOf(poi),cityName:dayCity(activeTrip,dayIndex).name,utcOffsetMinutes:Number.isFinite(poi.utcOffsetMinutes)?poi.utcOffsetMinutes:null};
  if(typeof pushItineraryUndo==='function')pushItineraryUndo('장소 추가');
  daysData[dayIndex].places.push(newPlace);
  if(dayIndex===current)render({focusPlace:newPlace,firstPlace:wasEmpty});
@@ -4536,7 +4537,7 @@ function addPoiToFood(kind){
  const poi=currentPoi;
  const exists=activeTrip.savedFoodPlaces.some(x=>x.kind===kind&&((poi.placeId&&x.placeId===poi.placeId)||(x.name===poi.name&&Math.abs((x.lat||0)-poi.lat)<1e-6&&Math.abs((x.lng||0)-poi.lng)<1e-6)));
  if(exists)return;
- activeTrip.savedFoodPlaces.push({kind,name:poi.name,address:poi.address||'',rating:poi.rating||null,userRatingCount:poi.userRatingCount||null,lat:poi.lat,lng:poi.lng,placeId:poi.placeId||'',types:placeTypesOf(poi),primaryType:poi.primaryType||'',utcOffsetMinutes:Number.isFinite(poi.utcOffsetMinutes)?poi.utcOffsetMinutes:null});
+ activeTrip.savedFoodPlaces.push({kind,name:poi.name,address:poi.address||'',rating:poi.rating||null,userRatingCount:poi.userRatingCount||null,lat:poi.lat,lng:poi.lng,placeId:poi.placeId||'',types:placeTypesOf(poi),primaryType:poi.primaryType||'',primaryTypeDisplayName:placeTypeDisplayNameOf(poi),utcOffsetMinutes:Number.isFinite(poi.utcOffsetMinutes)?poi.utcOffsetMinutes:null});
  schedulePersistActiveTrip();
  showAppToast(poi.name+'을(를) '+(kind==='cafe'?'카페':'맛집')+'에 추가했어요. 맛집·카페 탭에서 볼 수 있어요.');
  renderPoiCard(poi);
@@ -4545,7 +4546,7 @@ function addPoiToFood(kind){
 async function openPoiCard(placeId,latLng,seed=null){
  const aside=document.querySelector('#screen-planner aside');
  if(aside)aside.classList.remove('searching');
- const fallback={name:(seed&&seed.name)||'선택한 장소',address:(seed&&seed.address)||'',rating:(seed&&seed.rating)||null,userRatingCount:(seed&&seed.userRatingCount)||null,todayHours:(seed&&seed.todayHours)||'',placeId,types:(seed&&seed.types)||[],primaryType:(seed&&seed.primaryType)||'',utcOffsetMinutes:seed&&Number.isFinite(seed.utcOffsetMinutes)?seed.utcOffsetMinutes:null,lat:latLng?latLng.lat():tripCenter(activeTrip).lat,lng:latLng?latLng.lng():tripCenter(activeTrip).lng};
+ const fallback={name:(seed&&seed.name)||'선택한 장소',address:(seed&&seed.address)||'',rating:(seed&&seed.rating)||null,userRatingCount:(seed&&seed.userRatingCount)||null,todayHours:(seed&&seed.todayHours)||'',placeId,types:(seed&&seed.types)||[],primaryType:(seed&&seed.primaryType)||'',primaryTypeDisplayName:placeTypeDisplayNameOf(seed),utcOffsetMinutes:seed&&Number.isFinite(seed.utcOffsetMinutes)?seed.utcOffsetMinutes:null,lat:latLng?latLng.lat():tripCenter(activeTrip).lat,lng:latLng?latLng.lng():tripCenter(activeTrip).lng};
  if(poiCache.has(placeId)){const hit=poiCache.get(placeId);if(Date.now()-(hit._cachedAt||0)<10*60*1000){renderPoiCard({...hit,...fallback,rating:fallback.rating||hit.rating,userRatingCount:fallback.userRatingCount||hit.userRatingCount});return;}poiCache.delete(placeId);}
  // 검색·자동완성·저장 장소에서 이미 받은 값이 있으면 그대로 쓴다.
  // 사진·리뷰·평점·영업시간을 얻으려고 비싼 상세 호출을 하지 않는다.
@@ -4560,14 +4561,14 @@ async function openPoiCard(placeId,latLng,seed=null){
   const {Place}=await google.maps.importLibrary('places');
   const place=new Place({id:placeId});
   // 지도 핀을 직접 눌러 이름·주소가 없을 때만 가벼운 기본 필드를 조회한다.
-  await place.fetchFields({fields:['displayName','formattedAddress','location','id','types','primaryType','utcOffsetMinutes']});
+  await place.fetchFields({fields:['displayName','formattedAddress','location','id','types','primaryType','primaryTypeDisplayName','utcOffsetMinutes']});
   const poi={
    name:place.displayName||fallback.name,
    address:place.formattedAddress||'',
    rating:null,
    userRatingCount:null,
    todayHours:'',
-   placeId:place.id||placeId,types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null,
+   placeId:place.id||placeId,types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',primaryTypeDisplayName:placeTypeDisplayNameOf(place),utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null,
    lat:place.location?place.location.lat():fallback.lat,
    lng:place.location?place.location.lng():fallback.lng
   };
@@ -7360,13 +7361,13 @@ function setFoodKind(kind){if(foodKind===kind)return;foodKind=kind;foodStatus=''
 function setFoodTargetDay(v){const d=Number(v);foodTargetDay=d;if(d!==current&&daysData[d]){selectDay(d);}else renderFoodSection(false);}
 function previewSavedFoodPlace(si){
  const it=(activeTrip.savedFoodPlaces||[])[si];if(!it)return;
- previewPlace(it.placeId,it.lat,it.lng,{name:it.name,address:it.address,rating:it.rating,userRatingCount:it.userRatingCount,photoUrl:'',reviews:[],todayHours:'',placeId:it.placeId,lat:it.lat,lng:it.lng,types:it.types||[],primaryType:it.primaryType||'',utcOffsetMinutes:it.utcOffsetMinutes},{keepSearchResults:true});
+ previewPlace(it.placeId,it.lat,it.lng,{name:it.name,address:it.address,rating:it.rating,userRatingCount:it.userRatingCount,photoUrl:'',reviews:[],todayHours:'',placeId:it.placeId,lat:it.lat,lng:it.lng,types:it.types||[],primaryType:it.primaryType||'',primaryTypeDisplayName:placeTypeDisplayNameOf(it),utcOffsetMinutes:it.utcOffsetMinutes},{keepSearchResults:true});
 }
 function addSavedFoodPlace(si){
  if(isSampleReadOnly())return;
  const it=(activeTrip.savedFoodPlaces||[])[si];if(!it||foodAlreadyInDay(it,foodTargetDay))return;
  const label=correctedPlaceTag(it,it.kind==='cafe'?'카페':'맛집');
- daysData[foodTargetDay].places.push({name:it.name,meta:it.address||label,tag:label,cls:label==='숙소'?'lodging':'food',lat:it.lat,lng:it.lng,placeId:it.placeId||'',address:it.address||'',rating:it.rating||null,userRatingCount:it.userRatingCount||null,types:it.types||[],primaryType:it.primaryType||'',cityName:dayCity(activeTrip,foodTargetDay).name,utcOffsetMinutes:Number.isFinite(it.utcOffsetMinutes)?it.utcOffsetMinutes:null,stayMinutes:it.kind==='cafe'?60:75});
+ daysData[foodTargetDay].places.push({name:it.name,meta:it.address||label,tag:label,cls:label==='숙소'?'lodging':'food',lat:it.lat,lng:it.lng,placeId:it.placeId||'',address:it.address||'',rating:it.rating||null,userRatingCount:it.userRatingCount||null,types:it.types||[],primaryType:it.primaryType||'',primaryTypeDisplayName:placeTypeDisplayNameOf(it),cityName:dayCity(activeTrip,foodTargetDay).name,utcOffsetMinutes:Number.isFinite(it.utcOffsetMinutes)?it.utcOffsetMinutes:null,stayMinutes:it.kind==='cafe'?60:75});
  showAppToast('장소가 추가되었어요');
  if(foodTargetDay===current)render();else{schedulePersistActiveTrip();renderTripList();}
  renderFoodSection(false);if(mapsReady&&gmap)renderMap();
@@ -8573,7 +8574,7 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
    placeId:place.id||'',address:place.formattedAddress||'',
    rating:Number.isFinite(place.rating)?place.rating:null,
    userRatingCount:Number.isFinite(place.userRatingCount)?place.userRatingCount:null,
-   types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',
+   types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',primaryTypeDisplayName:placeTypeDisplayNameOf(place),
    utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null,
    businessStatus:place.businessStatus||'',closedWeekdays:candidateClosedWeekdays(place)
   };
