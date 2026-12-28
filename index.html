@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-283';
+window.__RP_BUILD='2026-12-15-284';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -5995,6 +5995,45 @@ function importedCandidateSearchName(cand){
  replacements.forEach(([from,to])=>{name=name.split(from).join(to);});
  return name.replace(/([\uac00-\ud7a3])([A-Za-z])/g,'$1 $2').replace(/([A-Za-z])([\uac00-\ud7a3])/g,'$1 $2').replace(/\s+/g,' ').trim();
 }
+// 간판·랜드마크·전망 대상은 구글 장소로 안 잡힐 수 있어, 실제로 가서 볼 수 있는
+// 대표 공식 장소명으로 바꿔 검색한다. 예: 츠텐카쿠→츠텐카쿠 전망대/Tsutenkaku Tower,
+// 글리코 러닝맨 간판→글리코 사인/Glico Sign Dotonbori. 특정 도시 전용이 아닌 일반 규칙이다.
+const LANDMARK_OFFICIAL_ALIASES={
+ '츠텐카쿠':['츠텐카쿠 전망대','Tsutenkaku Tower'],
+ 'tsutenkaku':['츠텐카쿠 전망대','Tsutenkaku Tower'],
+ '글리코':['글리코 사인','Glico Sign Dotonbori','Glico Sign'],
+ 'glico':['글리코 사인','Glico Sign Dotonbori','Glico Sign']
+};
+function landmarkSearchVariants(cand){
+ const out=[];const push=v=>{v=String(v||'').replace(/\s+/g,' ').trim();if(v&&!out.includes(v))out.push(v);};
+ const raws=[cand&&cand.name,cand&&cand.localName,cand&&cand.searchName].filter(Boolean)
+  .map(v=>String(v).replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean);
+ raws.forEach(raw=>{
+  const key=raw.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+  Object.entries(LANDMARK_OFFICIAL_ALIASES).forEach(([k,vals])=>{
+   if(key.includes(k.replace(/[^\p{L}\p{N}]+/gu,'')))vals.forEach(push);
+  });
+  if(/간판|전광판|네온사인|signboard|billboard|neon sign/i.test(raw)){
+   const core=raw.replace(/러닝\s*맨|running\s*man/gi,' ').replace(/간판|전광판|네온사인|signboard|billboard|neon sign/gi,' ')
+    .replace(/\s+/g,' ').trim();
+   if(core){
+    const first=core.split(/\s+/)[0];
+    if(/[가-힣]/.test(core)){push(first+' 사인');push(core+' 사인');}
+    else{push(core+' Sign');push(first+' Sign');}
+   }
+  }
+ });
+ // 관광 랜드마크 단독 명칭은 전망대·타워 공식명으로 한 번 더 찾는다.
+ const type=String((cand&&cand.type)||'').trim();
+ if(!type||type==='관광'||type==='custom'){
+  raws.forEach(raw=>{
+   if(/전망대|타워|박물관|미술관|공원|시장|사원|신사|성당|대성당|궁전|해변|거리|광장|tower|observatory|museum|park|market|temple|shrine|cathedral|palace|beach|sign/i.test(raw))return;
+   if(/^[가-힣]{2,8}$/.test(raw))push(raw+' 전망대');
+   else if(/^[A-Za-z][A-Za-z'’.-]*( [A-Za-z][A-Za-z'’.-]*){0,2}$/.test(raw))push(raw+' Tower');
+  });
+ }
+ return out.filter(v=>!raws.includes(v)).slice(0,6);
+}
 function importedCandidateNorm(v){return String(v||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');}
 function importedCandidateTokens(v){
  return String(v||'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -6017,8 +6056,9 @@ function scoreImportedPlaceMatch(cand,found,city){
  const cityTokens=new Set([...importedCandidateTokens(cityName),...importedCandidateTokens(citySearchName)].map(importedCandidateNorm));
  const addressHasCity=[cityName,citySearchName].some(v=>v&&foundNorm.includes(importedCandidateNorm(v)));
  if(distanceKm!==null&&distanceKm>50&&!(distanceKm<=100&&addressHasCity))return {score:-100,accepted:false,reason:'different-city',distanceKm};
- const generic=new Set(['전망','전망대','스카이라인','산책로','남측','북측','리버사이드','역','터미널','공항','선착장','정류장','view','viewpoint','skyline','walk','riverside','south','north','bank','station','terminal','airport','pier','stop','the','of','등','주변','근처']);
- const wantedPhrases=[cand.localName,cand.searchName,importedCandidateSearchName(cand),String(cand.name||'').replace(/\([^)]*\)/g,' ').trim()]
+ const generic=new Set(['간판','전광판','네온사인','러닝맨','사인','sign','전망','전망대','스카이라인','산책로','남측','북측','리버사이드','역','터미널','공항','선착장','정류장','view','viewpoint','skyline','walk','riverside','south','north','bank','station','terminal','airport','pier','stop','the','of','등','주변','근처']);
+ const landmarkVariants=landmarkSearchVariants(cand);
+ const wantedPhrases=[...landmarkVariants,cand.localName,cand.searchName,importedCandidateSearchName(cand),String(cand.name||'').replace(/\([^)]*\)/g,' ').trim()]
   .map(v=>String(v||'').trim()).filter((v,i,a)=>v&&a.indexOf(v)===i);
  let score=0,exactInName=false,exactInText=false;
  wantedPhrases.forEach(phrase=>{
@@ -6049,7 +6089,8 @@ function scoreImportedPlaceMatch(cand,found,city){
   return toks.length>=2&&toks.every(t=>foundNorm.includes(importedCandidateNorm(t)));
  });
  const accepted=exactInName||exactInText&&score>=50||matchedInName>=2&&score>=48||matchedInName>=1&&score>=46||(viewpointWanted&&viewpointName&&addressHasCity&&(distanceKm===null||distanceKm<=30)&&score>=38)||(viewpointWanted&&viewpointFound&&anchorMatched&&score>=38);
- return {score,accepted,exactInName,exactInText,matchedInName,matchedInText,distinctive,distanceKm,viewpointWanted,viewpointFound};
+ const landmarkExact=landmarkVariants.some(v=>foundNameNorm.includes(importedCandidateNorm(v)));
+ return {score,accepted,exactInName,exactInText,matchedInName,matchedInText,distinctive,distanceKm,viewpointWanted,viewpointFound,landmarkExact};
 }
 async function verifyImportedCandidate(cand,city){
  if(!mapsReady||!window.google||!google.maps||!cand||!cand.name)return null;
@@ -6059,10 +6100,11 @@ async function verifyImportedCandidate(cand,city){
  const stripped=String(cand.name||'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();
  const queries=[...new Set([
   [cand.localName,citySearchName].filter(Boolean).join(' '),
+  ...landmarkSearchVariants(cand).map(v=>[v,citySearchName].filter(Boolean).join(' ')),
   [searchName,citySearchName].filter(Boolean).join(' '),
   [stripped,cityName].filter(Boolean).join(' '),
   [cand.name,cityName].filter(Boolean).join(' ')
- ].filter(Boolean))].slice(0,4);
+ ].filter(Boolean))].slice(0,6);
  const center=city&&city.center?city.center:cityCenterOf(city||{name:cityName});
  const {Place}=await google.maps.importLibrary('places');
  if(!Place||!Place.searchByText)return null;
@@ -6103,6 +6145,7 @@ async function verifyImportedCandidate(cand,city){
    businessStatus:found.businessStatus||'',closedWeekdays:candidateClosedWeekdays(found)
   };
   const match=scoreImportedPlaceMatch(cand,normalized,city);
+  normalized.landmarkOfficial=!!match.landmarkExact;
   if(match.accepted&&(!best||match.score>best.match.score))best={place:normalized,match};
   // 확실한 후보를 찾으면 남은 후보의 유료 상세 확인을 하지 않는다.
   if(best&&best.match.score>=70&&detailAttempts>=3)break;
@@ -6111,7 +6154,7 @@ async function verifyImportedCandidate(cand,city){
 }
 function makeImportedCandidatePlace(cand,verified,cityName){
  const base={
-  name:cand.name,
+  name:(verified&&verified.landmarkOfficial&&verified.name)?verified.name:cand.name,
   tag:(cand.type&&cand.type!=='custom'?cand.type:'관광'),cls:(cand.type==='맛집'||cand.type==='카페'?'food':''),
   cityName:cand.city||cityName||'',
   stayMinutes:cand.stayMinutes||90,
@@ -8550,6 +8593,7 @@ function aiPlaceQueries(candidate,city){
  const out=[];
  const push=n=>{if(n&&!out.includes(n))out.push(n);};
  names.forEach(n=>push([n,city.name].join(' ')));
+ landmarkSearchVariants(candidate).forEach(v=>push([v,city.name].join(' ')));
  names.forEach(n=>{
   const key=normPlaceText(n);
   Object.entries(AI_PLACE_ALIASES).forEach(([k,vals])=>{if(key.includes(normPlaceText(k)))vals.forEach(v=>push([v,city.name].join(' ')));});
@@ -8560,7 +8604,7 @@ function aiPlaceQueries(candidate,city){
   });
  });
  names.forEach(n=>push(n)); // 도시명 없는 검색은 마지막: 다른 도시 장소인지 확인용
- return out.slice(0,5);
+ return out.slice(0,6);
 }
 function parseMustVisitItems(text){
  const raw=String(text||'').trim();if(!raw)return[];
@@ -8925,7 +8969,7 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
     if(strictName){
      // 링크 추출 장소는 이름이 실제로 맞는 결과만 확정한다. 엉뚱한 대표장소로 바꾸지 않는다.
      const norm=v=>String(v||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
-     const wanted=[candidate.localName,candidate.name].map(norm).filter(v=>v.length>=3);
+     const wanted=[candidate.localName,candidate.name,...landmarkSearchVariants(candidate)].map(norm).filter(v=>v.length>=3);
      const foundText=norm((found.displayName||'')+' '+(found.formattedAddress||''));
      const tokens=[candidate.localName,candidate.name].join(' ').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(t=>t.length>=3);
      const matched=wanted.some(w=>foundText.includes(w))||tokens.some(t=>foundText.includes(norm(t)));
