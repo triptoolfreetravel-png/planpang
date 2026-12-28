@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-264';
+window.__RP_BUILD='2026-12-15-265';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -4451,6 +4451,28 @@ function previewSearchResult(i){
   utcOffsetMinutes:it.utcOffsetMinutes
  },{keepSearchResults:true});
 }
+function isFoodCategoryPlace(item,label){
+ const types=[item.primaryType,...(item.types||[])].filter(Boolean);
+ if(label==='맛집')return types.some(t=>t==='restaurant'||t.endsWith('_restaurant')||['fast_food_restaurant','meal_takeaway','meal_delivery','food_court'].includes(t));
+ if(label==='카페')return types.some(t=>['cafe','coffee_shop','bakery','tea_house'].includes(t));
+ return true;
+}
+function filterFoodCategoryPairs(pairs,label){
+ const typed=pairs.filter(x=>isFoodCategoryPlace(x.item,label));
+ const steps=[{minReviews:50,minRating:4.3},{minReviews:30,minRating:4.2},{minReviews:10,minRating:4.0}];
+ let chosen=[],relaxed=false;
+ for(let i=0;i<steps.length;i++){
+  const s=steps[i];
+  chosen=typed.filter(x=>(x.item.userRatingCount||0)>=s.minReviews&&(x.item.rating||0)>=s.minRating);
+  relaxed=i>0;
+  if(chosen.length>=3||i===steps.length-1)break;
+ }
+ chosen.sort((a,b)=>{
+  const score=x=>Math.log10((x.item.userRatingCount||0)+1)*2+(x.item.rating||0)*1.5-Math.min(x.item.dist||0,3000)/1500;
+  return score(b)-score(a);
+ });
+ return{pairs:chosen,relaxed:relaxed&&chosen.length>0};
+}
 async function runCategorySearch(cat){
  if(!mapsReady||!window.google||!google.maps){
   searchResultPlaces=[];
@@ -4466,17 +4488,24 @@ async function runCategorySearch(cat){
    fields:(cat.label==='맛집'||cat.label==='카페')?SEARCH_RATED_FIELDS:SEARCH_BASIC_FIELDS,
    locationRestriction:{center,radius:(cat.label==='병원'||cat.label==='약국')?5000:3000},
    includedPrimaryTypes:cat.types,
-   maxResultCount:10,
+   maxResultCount:(cat.label==='맛집'||cat.label==='카페')?20:10,
    language:'ko'
   };
   if(SearchNearbyRankPreference)req.rankPreference=SearchNearbyRankPreference.DISTANCE;
   const {places}=await Place.searchNearby(req);
-  const pairs=(places||[]).map(p=>({place:p,item:normalizeSearchPlace(p,center)})).filter(x=>x.item);
-  pairs.sort((a,b)=>a.item.dist-b.item.dist);
+  let pairs=(places||[]).map(p=>({place:p,item:normalizeSearchPlace(p,center)})).filter(x=>x.item);
+  let note='';
+  if(cat.label==='맛집'||cat.label==='카페'){
+   const filtered=filterFoodCategoryPairs(pairs,cat.label);
+   pairs=filtered.pairs;
+   if(filtered.relaxed)note='조건에 맞는 곳이 적어 기준을 조금 낮춰 보여줘요. 리뷰 10개 미만은 제외했어요.';
+  }else{
+   pairs.sort((a,b)=>a.item.dist-b.item.dist);
+  }
   const top=pairs.slice(0,10);
   searchResultPlaces=top.map(x=>x.place);
   renderSearchResults('지도 중심 근처 '+cat.label,top.map(x=>x.item),
-   top.length?'':'주변에서 찾지 못했어요. 지도를 옮긴 뒤 다시 눌러보세요.');
+   top.length?note:'주변에서 찾지 못했어요. 지도를 옮긴 뒤 다시 눌러보세요.');
  }catch(e){
   console.warn('[routepang] 카테고리 주변 검색 실패 — 텍스트 검색으로 대체',e);
   runTextSearch(cat.label);
