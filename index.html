@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-301';
+window.__RP_BUILD='2026-12-15-302';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -541,7 +541,7 @@ setTimeout(function(){
   .community-card b,.profile-card b{display:block;font-size:16px;margin-bottom:6px}
   .community-card p,.profile-card p{margin:0;color:var(--muted);line-height:1.6;font-size:13px}
   .profile-head{display:flex;align-items:center;gap:14px;margin:24px 0 18px}
-  .profile-avatar{width:58px;height:58px;border-radius:50%;background:#dbeafe;color:var(--blue);display:grid;place-items:center;font-size:22px;font-weight:900;flex:0 0 auto}
+  .profile-avatar{overflow:hidden}.profile-avatar img,.avatar img,.community-author img{width:100%;height:100%;object-fit:cover;border-radius:50%}.community-author img{width:18px;height:18px}.avatar{overflow:hidden;padding:0}.profile-avatar{width:58px;height:58px;border-radius:50%;background:#dbeafe;color:var(--blue);display:grid;place-items:center;font-size:22px;font-weight:900;flex:0 0 auto}
   .profile-head h1{margin:0 0 4px}.profile-head p{margin:0;color:var(--muted);line-height:1.5;word-break:break-all}
   .profile-row{display:flex;justify-content:space-between;gap:16px;padding:13px 0;border-top:1px solid var(--line);font-size:13px}
   .profile-row:first-of-type{border-top:0}.profile-row span{color:var(--muted);font-weight:800}.profile-row strong{text-align:right;word-break:break-all}
@@ -3236,7 +3236,7 @@ function setAuthStatus(text){const el=document.querySelector('#authStatus');if(e
 function renderAccountBar(){
  const bar=document.querySelector('#accountBar');
  const avatarText=currentUser?((currentUser.nickname||currentUser.email||'나').trim().slice(0,1)||'나'):null;
- document.querySelectorAll('#accountAvatar,[data-account-avatar]').forEach(avatar=>{if(avatarText)avatar.textContent=avatarText;else avatar.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 3.8-6 8-6s7.2 2 8 6"/></svg>';});
+ document.querySelectorAll('#accountAvatar,[data-account-avatar]').forEach(avatar=>{if(currentUser&&currentUser.avatarUrl)avatar.innerHTML='<img src="'+esc(currentUser.avatarUrl)+'" alt="">';else if(avatarText)avatar.textContent=avatarText;else avatar.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 3.8-6 8-6s7.2 2 8 6"/></svg>';});
  if(!bar)return;
  if(currentUser){
   bar.innerHTML='<div><b>'+esc(currentUser.nickname||'트립툴 사용자')+'님</b><span>'+esc(currentUser.provider==='kakao'?'카카오':'Google')+' 로그인 중'+(currentUser.email?' · '+esc(currentUser.email):'')+'</span></div><button class="account-btn" type="button" onclick="logout()">로그아웃</button>';
@@ -3254,8 +3254,8 @@ function renderProfile(){
  const nickname=currentUser.nickname||'트립툴 사용자';
  const joined=currentUser.createdAt?new Date(currentUser.createdAt):null;
  const joinedText=joined&&Number.isFinite(joined.getTime())?joined.getFullYear()+'년 '+(joined.getMonth()+1)+'월 '+joined.getDate()+'일':'';
- wrap.innerHTML='<div class="profile-head"><div class="profile-avatar">'+esc((nickname.trim().slice(0,1)||'나'))+'</div><div><h1>'+esc(nickname)+'님</h1><p>'+esc(providerLabel(currentUser.provider))+' 계정으로 로그인 중'+(currentUser.email?' · '+esc(currentUser.email):'')+'</p></div></div>'
-  +'<div class="profile-layout"><section class="profile-card"><b>프로필</b><form class="profile-form" onsubmit="saveNickname(event)"><label for="nicknameInput">닉네임</label><input class="text-input" id="nicknameInput" maxlength="30" value="'+esc(currentUser.nickname||'')+'" placeholder="닉네임을 입력해주세요" autocomplete="nickname"><div class="profile-status" id="profileStatus" aria-live="polite"></div><button class="primary create-submit" id="nicknameSaveBtn" type="submit">닉네임 저장</button></form></section>'
+ wrap.innerHTML='<div class="profile-head"><div class="profile-avatar">'+(currentUser.avatarUrl?'<img src="'+esc(currentUser.avatarUrl)+'" alt="프로필 사진">':esc((nickname.trim().slice(0,1)||'나')))+'</div><div><h1>'+esc(nickname)+'님</h1><p>'+esc(providerLabel(currentUser.provider))+' 계정으로 로그인 중'+(currentUser.email?' · '+esc(currentUser.email):'')+'</p></div></div>'
+  +'<div class="profile-layout"><section class="profile-card"><b>프로필</b><div class="profile-form" style="margin-bottom:14px"><label>프로필 사진</label><input type="file" id="avatarInput" accept="image/jpeg,image/png,image/webp" onchange="saveAvatar(this)"><div class="profile-status" id="avatarStatus" aria-live="polite"></div>'+(currentUser.avatarUrl?'<button class="ghost create-submit" type="button" onclick="removeAvatar()">사진 지우기</button>':'')+'</div>'+'<form class="profile-form" onsubmit="saveNickname(event)"><label for="nicknameInput">닉네임</label><input class="text-input" id="nicknameInput" maxlength="30" value="'+esc(currentUser.nickname||'')+'" placeholder="닉네임을 입력해주세요" autocomplete="nickname"><div class="profile-status" id="profileStatus" aria-live="polite"></div><button class="primary create-submit" id="nicknameSaveBtn" type="submit">닉네임 저장</button></form></section>'
   +'<section class="profile-card"><b>계정 정보</b><div class="profile-row"><span>로그인 방식</span><strong>'+esc(providerLabel(currentUser.provider))+'</strong></div><div class="profile-row"><span>이메일</span><strong>'+esc(currentUser.email||'등록된 이메일 없음')+'</strong></div>'+(joinedText?'<div class="profile-row"><span>가입일</span><strong>'+esc(joinedText)+'</strong></div>':'')+'<button class="ghost create-submit" type="button" style="margin-top:16px" onclick="logout()">로그아웃</button></section></div>';
 }
 async function saveNickname(event){
@@ -3279,6 +3279,25 @@ async function saveNickname(event){
   if(status){status.textContent='닉네임을 저장하지 못했어요. 잠시 후 다시 시도해주세요.';status.classList.add('error');}
  }finally{if(btn)btn.disabled=false;}
 }
+
+async function postAvatar(avatarUrl){
+ const {res,payload}=await apiFetchJsonTimeout(API_BASE+'/api/auth/profile',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({avatarUrl})},15000);
+ if(!res.ok)throw new Error(payload.error||'avatar '+res.status);
+ currentUser={...currentUser,...(payload.user||{}),avatarUrl:(payload.user&&payload.user.avatarUrl)||avatarUrl};
+ renderAccountBar();renderProfile();
+ const st=document.querySelector('#avatarStatus');if(st)st.textContent=avatarUrl?'프로필 사진을 저장했어요.':'프로필 사진을 지웠어요.';
+}
+async function saveAvatar(input){
+ const file=input&&input.files&&input.files[0];if(!file)return;
+ const st=document.querySelector('#avatarStatus');if(st)st.textContent='사진을 올리는 중이에요…';
+ try{
+  const bmp=await createImageBitmap(file);
+  const size=Math.min(bmp.width,bmp.height),canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+  canvas.getContext('2d').drawImage(bmp,(bmp.width-size)/2,(bmp.height-size)/2,size,size,0,0,256,256);
+  await postAvatar(canvas.toDataURL('image/jpeg',0.85));
+ }catch(e){console.warn('[routepang] 프로필 사진 저장 실패',e);if(st){st.textContent='사진을 저장하지 못했어요. 다른 사진으로 해주세요.';st.classList.add('error');}}
+}
+async function removeAvatar(){try{await postAvatar('');}catch(e){const st=document.querySelector('#avatarStatus');if(st)st.textContent='사진을 지우지 못했어요.';}}
 function openAccount(){renderAccountBar();renderProfile();showScreen('my');}
 let serverConfigPromise=null;
 function loadServerConfig(){
@@ -10152,7 +10171,7 @@ async function loadCommunityTrips(){
    const title=tripDisplayTitle(t);
    const sub=[fmtRange(t),t.group].filter(Boolean).join(' · ');
    const id=esc(row.id);
-   return '<article class="community-trip"><span class="community-author">'+esc(row.authorNickname||'여행자')+'님의 여행</span><b>'+esc(title)+'</b><p>'+esc(sub||'공개된 여행 동선')+'</p>'
+   return '<article class="community-trip"><span class="community-author">'+(row.authorAvatarUrl?'<img src="'+esc(row.authorAvatarUrl)+'" alt="">':'')+esc(row.authorNickname||'여행자')+'님의 여행</span><b>'+esc(title)+'</b><p>'+esc(sub||'공개된 여행 동선')+'</p>'
     +'<div class="trip-meta"><span>장소 '+total+'곳</span><span>'+t.days.length+'일</span><span>댓글 '+Number(row.commentCount||0)+'개</span><span>'+(row.permission==='edit'?'편집 가능':(row.permission==='owner'?'내 여행':'보기 전용'))+'</span></div>'
     +'<div class="card-actions"><button type="button" class="primary-action" onclick="openCommunityTrip(\''+id+'\')">일정 보기</button>'
     +'<button type="button" onclick="openCommentModal(\''+id+'\')">댓글</button>'
