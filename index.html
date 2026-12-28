@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-286';
+window.__RP_BUILD='2026-12-15-287';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -6043,6 +6043,84 @@ function landmarkSearchVariants(cand){
  }
  return out.filter(v=>!raws.includes(v)).slice(0,6);
 }
+
+// 일본 상호명은 한국어 표기가 갈릴 수 있다(가와치야/카와치야, 어순 신세카이 본점).
+// 구글 이름이 일본어(新世界 かわち屋 本店)로 돌아오면 한국어 토큰이 하나도 안 맞아
+// 핀을 못 찾던 문제라, 표기 변형 검색어와 지역·지점 일본어 대조를 함께 쓴다.
+const JP_AREA_NAMES={'신세카이':'新世界','도톤보리':'道頓堀','난바':'難波','우메다':'梅田','신사이바시':'心斎橋','덴노지':'天王寺','아사쿠사':'浅草','시부야':'渋谷','신주쿠':'新宿','이케부쿠로':'池袋','긴자':'銀座','우에노':'上野','아키하바라':'秋葉原','하라주쿠':'原宿','롯폰기':'六本木','오다이바':'お台場','기온':'祇園','아라시야마':'嵐山','후시미':'伏見','하카타':'博多','텐진':'天神','스스키노':'すすきの','오사카':'大阪','도쿄':'東京','교토':'京都','후쿠오카':'福岡','삿포로':'札幌','나고야':'名古屋','고베':'神戸','나라':'奈良','히로시마':'広島','오키나와':'沖縄'};
+function koreanInitialVariant(token){
+ const t=String(token||'');if(!t)return '';
+ const code=t.charCodeAt(0)-0xAC00;if(code<0||code>11171)return '';
+ const initial=Math.floor(code/588),rest=code%588;
+ const swap={0:15,15:0,3:16,16:3,7:17,17:7,12:14,14:12};
+ if(!(initial in swap))return '';
+ return String.fromCharCode(0xAC00+swap[initial]*588+rest)+t.slice(1);
+}
+function japaneseNameParts(cand){
+ const raws=[cand&&cand.name,cand&&cand.localName,cand&&cand.searchName].filter(Boolean)
+  .map(v=>String(v).replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim());
+ const tokens=[...new Set(raws.flatMap(v=>v.split(/\s+/)).filter(Boolean))];
+ const areas=tokens.filter(t=>JP_AREA_NAMES[t]);
+ const branch=tokens.find(t=>/^(본점|지점|분점)$/.test(t))||'';
+ const cityTokens=new Set([cand&&cand.city].filter(Boolean));
+ const generic=new Set(['맛집','카페','식당','레스토랑','본점','지점','분점',...areas,...cityTokens]);
+ const core=tokens.filter(t=>!generic.has(t)&&!/^(오사카|도쿄|교토|후쿠오카|삿포로|나고야|고베|나라|히로시마|오키나와)$/.test(t));
+ return {raws,tokens,areas,branch,core};
+}
+function japaneseSearchVariants(cand,cityName){
+ const {areas,branch,core}=japaneseNameParts(cand);
+ if(!core.length)return [];
+ const out=[];const push=v=>{v=String(v||'').replace(/\s+/g,' ').trim();if(v&&!out.includes(v))out.push(v);};
+ const coreText=core.join(' ');
+ const variantCore=core.map((t,i)=>i===0?(koreanInitialVariant(t)||t):t).join(' ');
+ const area=areas[0]||'';
+ const jpArea=area?JP_AREA_NAMES[area]:'';
+ const jpBranch=branch==='본점'?'本店':(branch?'支店':'');
+ // 어순을 바꾼 표기와 자음 변형, 일본어 지역·지점 표기를 함께 찾는다.
+ if(area&&branch){push(variantCore+' '+area+' '+branch);push(area+' '+variantCore+' '+branch);push(coreText+' '+area+' '+branch);}
+ if(jpArea||jpBranch){push(variantCore+' '+jpArea+' '+jpBranch);push(coreText+' '+jpArea+' '+jpBranch);}
+ push(variantCore+' '+(cityName||''));push(coreText+' '+(cityName||''));
+ if(area)push(variantCore+' '+area);
+ return out.slice(0,6);
+}
+// 같은 이름+같은 도시 중복은 추출·AI·직접 추가 어느 경로로 들어왔든 하나로 합친다.
+function placeIdentityKeys(p,cityName){
+ const keys=new Set();if(!p)return keys;
+ if(p.placeId)keys.add('id:'+p.placeId);
+ const city=importedCandidateNorm(p.cityName||p.city||cityName||'');
+ [p.name,p.localName,p.googleName,p.searchName].forEach(v=>{
+  const n=importedCandidateNorm(v);if(n.length>=2)keys.add('name:'+n+'|'+city);
+ });
+ return keys;
+}
+function isDuplicatePlacePair(a,b,cityName){
+ if(!a||!b)return false;
+ if(a.lodgingMove||b.lodgingMove)return false;
+ const hub=/역$|공항|터미널|station|airport|terminal/i;
+ if(hub.test(String(a.name||''))&&hub.test(String(b.name||'')))return false; // 이동 거점은 출발·복귀 두 번 허용
+ const aCustom=a.custom===true||a.type==='custom',bCustom=b.custom===true||b.type==='custom';
+ if(aCustom&&bCustom&&!a.importCandidate&&!b.importCandidate)return false; // 자유 일정 반복은 사용자 의도일 수 있다
+ const aVerified=Number.isFinite(a.lat)&&a.placeId,bVerified=Number.isFinite(b.lat)&&b.placeId;
+ if(aVerified&&bVerified&&!a.importCandidate&&!b.importCandidate&&!a.aiGenerated&&!b.aiGenerated)return false; // 직접 추가에서 확인 후 넣은 중복은 유지
+ const ka=placeIdentityKeys(a,cityName),kb=placeIdentityKeys(b,cityName);
+ return [...ka].some(k=>kb.has(k));
+}
+function dedupeDayPlaces(day,cityName){
+ if(!day||!Array.isArray(day.places))return 0;
+ let removed=0;
+ for(let i=0;i<day.places.length;i++){
+  for(let j=day.places.length-1;j>i;j--){
+   const a=day.places[i],b=day.places[j];
+   if(!isDuplicatePlacePair(a,b,cityName))continue;
+   const aScore=(Number.isFinite(a.lat)?2:0)+(a.placeId?1:0),bScore=(Number.isFinite(b.lat)?2:0)+(b.placeId?1:0);
+   const keep=bScore>aScore?{...b,memo:a.memo||b.memo||'',id:a.id||b.id,routeFixed:a.routeFixed||b.routeFixed,voucher:a.voucher||b.voucher}
+    :{...a,memo:a.memo||b.memo||'',routeFixed:a.routeFixed||b.routeFixed,voucher:a.voucher||b.voucher};
+   if(!keep.id)delete keep.id;if(!keep.voucher)delete keep.voucher;
+   day.places[i]=keep;day.places.splice(j,1);removed++;
+  }
+ }
+ return removed;
+}
 function importedCandidateNorm(v){return String(v||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');}
 function importedCandidateTokens(v){
  return String(v||'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -6098,6 +6176,20 @@ function scoreImportedPlaceMatch(cand,found,city){
   return toks.length>=2&&toks.every(t=>foundNorm.includes(importedCandidateNorm(t)));
  });
  const accepted=exactInName||exactInText&&score>=50||matchedInName>=2&&score>=48||matchedInName>=1&&score>=46||(viewpointWanted&&viewpointName&&addressHasCity&&(distanceKm===null||distanceKm<=30)&&score>=38)||(viewpointWanted&&viewpointFound&&anchorMatched&&score>=38);
+ // 일본 상호: 구글 이름이 일본어라 한국어 토큰이 안 맞아도, 지역(신세카이/新世界)과
+ // 지점(본점/本店)이 함께 맞고 종류가 같으면 같은 가게로 본다.
+ const jpParts=japaneseNameParts(cand);
+ const jpAreaHit=jpParts.areas.some(a=>foundText.includes(a)||foundText.includes(JP_AREA_NAMES[a]));
+ const jpBranchHit=!jpParts.branch||foundText.includes(jpParts.branch)||foundText.includes(jpParts.branch==='본점'?'本店':'支店');
+ const jpCoreVariantHit=jpParts.core.some(t=>{const v=koreanInitialVariant(t);return v&&foundNameNorm.includes(importedCandidateNorm(v));});
+ const candType=String(cand.type||cand.tag||'');
+ const foundTypes=[found.primaryType,...(found.types||[])].filter(Boolean);
+ const jpCategoryHit=candType==='맛집'?foundTypes.some(t=>t==='restaurant'||/_restaurant$/.test(t))
+  :candType==='카페'?foundTypes.some(t=>['cafe','coffee_shop','bakery','tea_house'].includes(t)):false;
+ const jpAreaInName=jpParts.areas.some(a=>foundName.includes(a)||foundName.includes(JP_AREA_NAMES[a]));
+ const jpBranchInName=!jpParts.branch||foundName.includes(jpParts.branch)||foundName.includes(jpParts.branch==='본점'?'本店':'支店');
+ const jpAccepted=jpParts.core.length>0&&(jpCoreVariantHit||(jpAreaInName&&jpBranchInName))&&jpBranchHit&&jpCategoryHit
+  &&(distanceKm===null||distanceKm<=30);
  const landmarkVariantExact=landmarkVariants.some(v=>foundNameNorm.includes(importedCandidateNorm(v)));
  // 구글 이름이 '츠텐카쿠'처럼 핵심 명칭만으로 돌아오면 공식명 전체와는 안 맞아도
  // 같은 랜드마크이므로 공식 표시명으로 바꾼다. 예: 츠텐카쿠→츠텐카쿠 전망대.
@@ -6105,7 +6197,7 @@ function scoreImportedPlaceMatch(cand,found,city){
  const landmarkCoreExact=!!(landmarkAlias&&foundNameNorm.includes(landmarkAlias.key));
  const landmarkExact=landmarkVariantExact||landmarkCoreExact;
  const landmarkDisplayName=landmarkVariantExact?foundName:(landmarkCoreExact?landmarkAlias.vals[0]:'');
- return {score,accepted,exactInName,exactInText,matchedInName,matchedInText,distinctive,distanceKm,viewpointWanted,viewpointFound,landmarkExact,landmarkDisplayName};
+ return {score:jpAccepted?Math.max(score,62):score,accepted:accepted||jpAccepted,exactInName,exactInText,matchedInName,matchedInText,distinctive,distanceKm,viewpointWanted,viewpointFound,landmarkExact,landmarkDisplayName};
 }
 async function verifyImportedCandidate(cand,city){
  if(!mapsReady||!window.google||!google.maps||!cand||!cand.name)return null;
@@ -6115,6 +6207,7 @@ async function verifyImportedCandidate(cand,city){
  const stripped=String(cand.name||'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();
  const queries=[...new Set([
   [cand.localName,citySearchName].filter(Boolean).join(' '),
+  ...japaneseSearchVariants(cand,cityName),
   ...landmarkSearchVariants(cand).map(v=>[v,citySearchName].filter(Boolean).join(' ')),
   [searchName,citySearchName].filter(Boolean).join(' '),
   [stripped,cityName].filter(Boolean).join(' '),
@@ -6209,6 +6302,9 @@ async function repairImportedCandidates(){
  const trip=activeTrip,dayIndex=current,day=daysData[dayIndex];
  if(!day||!Array.isArray(day.places))return;
  const city=dayCity(trip,dayIndex);
+ // 같은 이름+같은 도시 카드가 두 개면 하나로 합친다(추출·AI·직접 추가 경로 무관).
+ let dedupedCount=0;
+ (trip.days||[]).forEach((d,di)=>{dedupedCount+=dedupeDayPlaces(d,dayCity(trip,di).name);});
  // 이미 핀이 찍힌 기존 카드도 단독 랜드마크 명칭이면 공식 표시명으로 바꾼다.
  // 구글 호출 없이 이름만 바꾸므로 비용이 들지 않는다. 예: 츠텐카쿠→츠텐카쿠 전망대.
  let renamed=false;
@@ -6223,11 +6319,11 @@ async function repairImportedCandidates(){
  const targets=day.places.filter(p=>isImportedCandidatePlace(p)&&(!Number.isFinite(p.lat)||!Number.isFinite(p.lng))
   &&!importedCandidateRepairChecked.has((window.__RP_BUILD||'')+':'+trip.id+':'+dayIndex+':'+p.name+':'+(p.cityName||p.meta||city.name)));
  if(!targets.length){
-  if(renamed){render();renderTripList();schedulePersistActiveTrip();}
+  if(renamed||dedupedCount){render();renderTripList();schedulePersistActiveTrip();}
   return;
  }
  importedCandidateRepairing=true;
- let verifiedCount=0,changed=renamed;
+ let verifiedCount=0,changed=renamed||dedupedCount>0;
  try{
   for(const target of targets){
    const key=(window.__RP_BUILD||'')+':'+trip.id+':'+dayIndex+':'+target.name+':'+(target.cityName||target.meta||city.name);
@@ -7751,7 +7847,7 @@ function foodCityKey(){
  return [activeTrip&&activeTrip.id,current,ctx.city&&ctx.city.name,foodKind,anchorKey||'city-center'].join('|');
 }
 function foodAlreadyInDay(it,dayIndex){
- return (daysData[dayIndex]&&daysData[dayIndex].places||[]).some(p=>(it.placeId&&p.placeId===it.placeId)||(p.name===it.name&&Math.abs((p.lat||0)-it.lat)<1e-6&&Math.abs((p.lng||0)-it.lng)<1e-6));
+ return (daysData[dayIndex]&&daysData[dayIndex].places||[]).some(p=>(it.placeId&&p.placeId===it.placeId)||(p.name===it.name&&Math.abs((p.lat||0)-it.lat)<1e-6&&Math.abs((p.lng||0)-it.lng)<1e-6)||isDuplicatePlacePair(p,it,''));
 }
 function renderFoodMarkers(){
  gfoodMarkers.forEach(m=>m.setMap(null));gfoodMarkers=[];
@@ -8623,6 +8719,7 @@ function aiPlaceQueries(candidate,city){
  const push=n=>{if(n&&!out.includes(n))out.push(n);};
  names.forEach(n=>push([n,city.name].join(' ')));
  landmarkSearchVariants(candidate).forEach(v=>push([v,city.name].join(' ')));
+ japaneseSearchVariants(candidate,city.name).forEach(v=>push(v));
  names.forEach(n=>{
   const key=normPlaceText(n);
   Object.entries(AI_PLACE_ALIASES).forEach(([k,vals])=>{if(key.includes(normPlaceText(k)))vals.forEach(v=>push([v,city.name].join(' ')));});
@@ -9245,14 +9342,14 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    if(dupOtherDay&&!userRequestedPlace){
     skipped++;continue; // 다른 날짜와 같은 장소는 반복하지 않는다. 사용자 명시 요청·이동 거점만 예외.
    }
-   if(!transitHub&&((verified.placeId&&existingIds.has(verified.placeId))||existingNames.has(verified.name))){
+   if(!transitHub&&((verified.placeId&&existingIds.has(verified.placeId))||existingNames.has(verified.name)||day.places.some(pl=>isDuplicatePlacePair(pl,verified,city.name)))){
     // 이미 일정에 있는 같은 장소면 표기가 달라도 반영으로 표시한다.
     const dup=day.places.find(pl=>(verified.placeId&&pl.placeId===verified.placeId)||pl.name===verified.name);
     const dupItem=mustItems.find(item=>mustItemRepresented(item,[verified],city));
     if(dup&&dupItem&&!dup.mustVisitFor)dup.mustVisitFor=dupItem;
     skipped++;continue;
    }
-   if(!transitHub&&verifiedCandidates.some(v=>(verified.placeId&&v.place.placeId===verified.placeId)||v.place.name===verified.name)){skipped++;continue;}
+   if(!transitHub&&verifiedCandidates.some(v=>(verified.placeId&&v.place.placeId===verified.placeId)||v.place.name===verified.name||isDuplicatePlacePair(v.place,verified,city.name))){skipped++;continue;}
    if(!verified.mustVisitFor){
     const matched=mustItems.find(item=>mustItemRepresented(item,[verified],city));
     if(matched)verified.mustVisitFor=matched;
@@ -10840,7 +10937,7 @@ function saveExplorePlace(){
   trip=makeTripFromRoute(route,[place]);
  }else{
   const day=trip.days[Math.min(dayIndex,trip.days.length-1)];
-  if(day.places.some(item=>item.name===place.name)){
+  if(day.places.some(item=>isDuplicatePlacePair(item,place,''))){
    setExploreSaveStatus('이미 그 날짜에 담겨 있어요.',true);
    return;
   }
@@ -11274,12 +11371,19 @@ function importPlaceStatusLabel(pl){return isCameraPlaceCandidate(pl)?'촬영 �
 function importCandidateKind(pl){return pl&&pl.candidateKind==='area'?'area':(pl&&(pl.similarCandidate||pl.candidateKind==='similar')?'similar':'exact');}
 function importAmbiguityGroup(pl){return String((pl&&pl.ambiguityGroup)||'').trim();}
 function dedupeImportSelection(places,selection){
- const seenGroups=new Set();
+ const seenGroups=new Set();const seenKeys=new Set();
  return (selection||[]).filter(idx=>{
-  const group=importAmbiguityGroup(places&&places[idx]);
-  if(!group)return true;
-  if(seenGroups.has(group))return false;
-  seenGroups.add(group);return true;
+  const pl=places&&places[idx];
+  const group=importAmbiguityGroup(pl);
+  if(group){
+   if(seenGroups.has(group))return false;
+   seenGroups.add(group);
+  }
+  // 같은 이름+같은 도시 후보가 표기만 달리 두 번 뽑혀도 하나만 넣는다.
+  const keys=placeIdentityKeys(pl,pl&&pl.city);
+  if([...keys].some(k=>seenKeys.has(k)))return false;
+  keys.forEach(k=>seenKeys.add(k));
+  return true;
  });
 }
 function handleImportPlaceChange(cb){
@@ -11463,7 +11567,7 @@ async function applyLinkImport(existingTrip=null,selection=null,targetDayIndex=n
  const inserted=[];
  for(const idx of placeIdx){
   const cand=d.places[idx];if(!cand)continue;
-  if(trip.days[dayIndex].places.some(p=>p.name===cand.name))continue;
+  if(trip.days[dayIndex].places.some(p=>isDuplicatePlacePair(p,{...cand,importCandidate:true},city.name)))continue;
   const place=makeImportedCandidatePlace(cand,null,city.name);
   trip.days[dayIndex].places.push(place);
   inserted.push({cand,place});
