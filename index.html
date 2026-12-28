@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-330';
+window.__RP_BUILD='2026-12-15-331';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -4765,10 +4765,12 @@ async function initAuthAndTrips(){
   // 실패해도 마이로 보내지 않는다. 로그인 화면에 머물러 바로 다시 누를 수 있게 하고,
   // 저장해 둔 AI 요청은 그대로 둬서 성공하면 원래 여행으로 돌아간다.
   showScreen('login');
+  const loginDetail=hash.get('login_detail')||'';
   const msg=loginError.endsWith('_not_ready')?'해당 로그인은 준비 중이에요. 다른 로그인으로 해주세요.'
    :loginError.endsWith('_cancelled')?'로그인이 취소됐어요. 아래에서 다시 눌러주세요.'
    :loginError.endsWith('_state_invalid')?'로그인 시간이 지나 끊겼어요. 아래에서 다시 눌러주세요.'
-   :'로그인을 마치지 못했어요. 아래에서 다시 눌러주세요. 성공하면 아까 여행으로 돌아가요.';
+   :loginDetail==='KOE010'?'카카오 로그인 설정 문제로 막혔어요. Google로 시작해주세요. (KOE010)'
+   :'로그인을 마치지 못했어요. 아래에서 다시 눌러주세요. 성공하면 아까 여행으로 돌아가요.'+(loginDetail?' ('+loginDetail+')':'');
   setAuthStatus(msg);
   return;
  }
