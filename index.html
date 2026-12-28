@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-274';
+window.__RP_BUILD='2026-12-15-276';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -9113,6 +9113,8 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   const hadExisting=day.places.length>0;
   let added=0,skipped=0;const mustExcluded=[];const mustRemoved=[];const addedThisRun=[];
   const mustCount=()=>mustItems.filter(item=>mustItemRepresented(item,day.places,city)).length;
+  // 요청 장소가 많으면 속도 골격을 넘어서라도 우선 반영할 자리를 연다.
+  const dayPlaceCap=()=>Math.max(7,Math.min(11,Math.max(mustItems.length,verifiedCandidates.filter(v=>v.must).length)+4));
   // 먼저 전부 검증한 뒤 우선순위를 정한다. 시내 꼭 가고 싶은 곳이
   // 원거리 장소나 비필수 장소에 밀려 빠지지 않게 하기 위해서다.
   const verifiedCandidates=[];
@@ -9198,9 +9200,9 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
     if(matchedItem)mustExcluded.push(matchedItem);
     continue;
    }
-   if(entry.must&&!entry.lodgingMove&&mustCount()>=5){mustExcluded.push(matchedItem||verified.name);continue;}
+   if(entry.must&&!entry.lodgingMove&&mustCount()>=10){mustExcluded.push(matchedItem||verified.name);continue;}
    const entryPlaces=entry.places||[verified];
-   if(day.places.length+entryPlaces.length>7){if(matchedItem)mustExcluded.push(matchedItem);continue;}
+   if(day.places.length+entryPlaces.length>dayPlaceCap()){if(matchedItem)mustExcluded.push(matchedItem);continue;}
    entryPlaces.forEach(place=>{
     day.places.push(place);addedThisRun.push({place,must:entry.must});
     if(place.placeId&&!entry.lodgingMove)existingIds.add(place.placeId);
@@ -9230,7 +9232,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   for(const entry of missingEntries){
    const {item,verified}=entry;
    if(mustItemRepresented(item,day.places,city))continue;
-   if(mustCount()>=5){mustExcluded.push(item);continue;}
+   if(mustCount()>=10){mustExcluded.push(item);continue;}
    if(!verified){mustMissed.push(item);continue;}
    // 다른 도시(50km 초과) 장소는 못 찾은 게 아니라 제외로 안내한다.
    if(verified.farPlace){mustExcluded.push(item);continue;}
@@ -9247,7 +9249,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    }
    if(!entry.remote&&minDist>25){mustExcluded.push(item);continue;}
    // 하루가 꽉 찼으면 AI가 넣은 비필수 장소를 빼서 꼭 가고 싶은 곳 자리를 만든다.
-   while(day.places.length>=7){
+   while(day.places.length>=dayPlaceCap()){
     const idx=addedThisRun.map((a,i)=>a.must?-1:i).filter(i=>i>=0).pop();
     if(idx===undefined)break;
     const removed=addedThisRun.splice(idx,1)[0].place;
@@ -9256,7 +9258,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
     if(removed.placeId)existingIds.delete(removed.placeId);
     existingNames.delete(removed.name);added--;
    }
-   if(day.places.length>=7){mustExcluded.push(item);continue;}
+   if(day.places.length>=dayPlaceCap()){mustExcluded.push(item);continue;}
    if(!(verified.placeId&&existingIds.has(verified.placeId))&&!existingNames.has(verified.name)){
     const transferPlace=day.places.find(isLodgingMovePlace);
     if(transferPlace&&Number.isFinite(transferPlace.aiOrderIndex)){
@@ -9311,7 +9313,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    // 이번 실행에서 들어갔다 빠진 장소가 남지 않게 되돌리고 실패로 안내한다.
    const addedSet=new Set(addedThisRun.map(a=>a.place));
    day.places=day.places.filter(p=>!addedSet.has(p));
-   const fullDay=day.places.length>=7;
+   const fullDay=day.places.length>=dayPlaceCap();
    const emptyError=new Error(fullDay
     ?'이 날짜 일정이 이미 가득 차서 AI 장소를 넣지 못했어요.'
     :'AI가 고른 장소를 일정에 넣지 못했어요. 다시 시도해주세요.');
@@ -9323,7 +9325,8 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   const resultHtml='<p><b>'+added+'곳</b>을 '+esc(day.label)+' 일정에 넣었어요.</p>'
    +(mustItems.length?'<p>꼭 가고 싶은 곳 '+mustDone+'/'+mustItems.length+'곳 반영했어요.'
      +(mustReflected.length?'<br>반영: '+esc(mustReflected.join(', ')):'')+'</p>':'')
-   +(mustExcludedFinal.length?'<p>제외: <b>'+esc(mustExcludedFinal.join(', '))+'</b><br>하루에 다 넣기 어려워 제외했어요. 다른 날짜에 넣어보세요.</p>':'')
+   +(mustExcludedFinal.length?'<p>제외: <b>'+esc(mustExcludedFinal.join(', '))+'</b><br>그날 동선에서 너무 멀거나 하루에 다 넣기 어려워 제외했어요. 다른 날짜로 옮겨 넣어보세요.</p>':'')
+   +((()=>{const paceName=(inputs&&inputs.pace)||selectedPace;const skelSights={'여유롭게':2,'적당히':3,'알차게':5}[paceName]??3;const sightCount=day.places.filter(p=>p.tag==='관광'||p.tag==='쇼핑').length;return mustDone>0&&sightCount>skelSights?'<p>요청한 곳을 우선 넣어서 이동이 빡빡한 날이에요. 힘들면 한 곳을 다른 날짜로 옮겨보세요.</p>':'';})())
    +(mustMissedFinal.length?'<p>찾지 못한 곳: <b>'+esc(mustMissedFinal.join(', '))+'</b></p>':'')
    +(skipped?'<p>확인되지 않은 '+skipped+'곳은 제외했어요.</p>':'');
   return {added,skipped,resultHtml,dayLabel:day.label,cityName:city.name};
