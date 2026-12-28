@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-282';
+window.__RP_BUILD='2026-12-15-283';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -7113,8 +7113,7 @@ function render(options={}){
   const memo=String(p.memo||'').trim();
   const shownTag=displayPlaceTag(p);
   const shownTagClass=shownTag==='숙소'?'lodging':(p.tag==='후보'?'':(p.cls||''));
-  const hideAiRating=!!(p.aiGenerated||String(p.aiReason||'').trim());
-  const mainInner=`<h3>${esc(p.name)}</h3>${timeDisplayOn()?(isSampleReadOnly()?`<div class="place-time" data-place-time="${i}">${esc(placeTimeText(timeRanges[i]))}</div>`:`<button type="button" class="place-time" data-place-time="${i}" title="체류시간 수정" aria-label="${esc(p.name)} 체류시간 수정" onclick="event.preventDefault();event.stopPropagation();openStayModal(${i})">${esc(placeTimeText(timeRanges[i]))} ✎</button>`):''}<div class="meta">${esc(p.meta||'')}</div>${p.rating&&!hideAiRating?`<div class="place-rating">★ ${Number(p.rating).toFixed(1)}${p.userRatingCount?` · 리뷰 ${Number(p.userRatingCount).toLocaleString()}개`:''}</div>`:''}${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}${isImportedCandidatePlace(p)?`<div class="ai-reason">${esc(importCandidateCardLabel(p))}</div>`:''}${p.importReason?`<div class="meta">${esc(p.importReason)}</div>`:''}${memo?`<div class="place-memo"><b>메모</b>${esc(memo)}</div>`:''}${shownTag?`<span class="tag ${esc(shownTagClass)}">${esc(shownTag)}</span>`:''}${p.routeFixed?'<span class="route-fixed-badge">📌 고정</span>':''}`;
+  const mainInner=`<h3>${esc(p.name)}</h3>${timeDisplayOn()?(isSampleReadOnly()?`<div class="place-time" data-place-time="${i}">${esc(placeTimeText(timeRanges[i]))}</div>`:`<button type="button" class="place-time" data-place-time="${i}" title="체류시간 수정" aria-label="${esc(p.name)} 체류시간 수정" onclick="event.preventDefault();event.stopPropagation();openStayModal(${i})">${esc(placeTimeText(timeRanges[i]))} ✎</button>`):''}<div class="meta">${esc(p.meta||'')}</div>${p.aiReason?`<div class="ai-reason">✦ AI 추천 · ${esc(p.aiReason)}</div>`:''}${isImportedCandidatePlace(p)?`<div class="ai-reason">${esc(importCandidateCardLabel(p))}</div>`:''}${p.importReason?`<div class="meta">${esc(p.importReason)}</div>`:''}${memo?`<div class="place-memo"><b>메모</b>${esc(memo)}</div>`:''}${shownTag?`<span class="tag ${esc(shownTagClass)}">${esc(shownTag)}</span>`:''}${p.routeFixed?'<span class="route-fixed-badge">📌 고정</span>':''}`;
   const main=custom
    ?`<div class="place-main">${mainInner}</div>`
    :`<a class="place-main" href="${esc(googlePlaceUrl({...p,cityName:p.cityName||city.name}))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기">${mainInner}</a>`;
