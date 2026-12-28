@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-281';
+window.__RP_BUILD='2026-12-15-282';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -11340,6 +11340,8 @@ function ensureImportTrip(data){
 function applyScreenshotImport(existingTrip=null,selection=null){
  if(!importResult)return;
  const d=importResult.data||{};
+ const checkedCount=selection?((selection.flights||[]).length+(selection.lodgings||[]).length+(selection.items||[]).length):document.querySelectorAll('[data-import-flight]:checked,[data-import-lodging]:checked,[data-import-item]:checked').length;
+ if(!checkedCount){showAppToast('넣을 내용을 먼저 골라주세요.');return;}
  if(!existingTrip&&!importTargetTrip()){openCreateForImport({kind:'shot',selection:{flights:[...document.querySelectorAll('[data-import-flight]:checked')].map(cb=>Number(cb.dataset.importFlight)),lodgings:[...document.querySelectorAll('[data-import-lodging]:checked')].map(cb=>Number(cb.dataset.importLodging)),items:[...document.querySelectorAll('[data-import-item]:checked')].map(cb=>Number(cb.dataset.importItem))}});return;}
  const trip=existingTrip||ensureImportTrip(d);
  const flightIdx=selection?selection.flights:[...document.querySelectorAll('[data-import-flight]:checked')].map(cb=>Number(cb.dataset.importFlight));
@@ -11369,30 +11371,63 @@ function applyScreenshotImport(existingTrip=null,selection=null){
 async function applyLinkImport(existingTrip=null,selection=null,targetDayIndex=null){
  if(!importResult)return;
  const d=importResult.data||{};
- if(!existingTrip&&!importTargetTrip()){openCreateForImport({kind:'link',selection:[...document.querySelectorAll('[data-import-place]:checked')].map(cb=>Number(cb.dataset.importPlace))});return;}
+ const checkedSelection=selection||[...document.querySelectorAll('[data-import-place]:checked')].map(cb=>Number(cb.dataset.importPlace));
+ if(!checkedSelection.length){
+  const status=document.querySelector('#importStatus');
+  if(status)status.textContent='넣을 장소를 먼저 골라주세요. 모두 선택을 누르면 찾은 장소를 한 번에 넣을 수 있어요.';
+  showAppToast('넣을 장소를 먼저 골라주세요.');
+  return;
+ }
+ if(!existingTrip&&!importTargetTrip()){openCreateForImport({kind:'link',selection:checkedSelection});return;}
  const trip=existingTrip||ensureImportTrip(d);
- const placeIdx=dedupeImportSelection(d.places||[],selection||[...document.querySelectorAll('[data-import-place]:checked')].map(cb=>Number(cb.dataset.importPlace)));
+ const placeIdx=dedupeImportSelection(d.places||[],checkedSelection);
  const requestedDay=targetDayIndex!==null?targetDayIndex:(existingTrip?0:Number(document.querySelector('#importDaySelect')?.value||0));
+ const dayIndex=Math.max(0,Math.min(Number.isInteger(requestedDay)?requestedDay:0,trip.days.length-1));
  openTrip(trip.id);
- current=Math.max(0,Math.min(Number.isInteger(requestedDay)?requestedDay:0,daysData.length-1));
- const city=dayCity(trip,current);
- let added=0,verifiedCount=0,unresolvedCount=0;
+ current=dayIndex;
+ const city=dayCity(trip,dayIndex);
+ // 장소 확인(구글 조회)이 오래 걸려도 먼저 카드로 넣어둔다.
+ // 확인이 끝나기 전에 화면을 옮기거나 목록 동기화가 끼어들어도 장소가 사라지지 않는다.
+ const inserted=[];
  for(const idx of placeIdx){
   const cand=d.places[idx];if(!cand)continue;
-  if(daysData[current].places.some(p=>p.name===cand.name))continue;
+  if(trip.days[dayIndex].places.some(p=>p.name===cand.name))continue;
+  const place=makeImportedCandidatePlace(cand,null,city.name);
+  trip.days[dayIndex].places.push(place);
+  inserted.push({cand,place});
+ }
+ closeImportModal();
+ if(activeTrip&&activeTrip.id===trip.id){daysData=trip.days;current=dayIndex;render();}
+ renderTripList();schedulePersistActiveTrip();
+ if(!inserted.length){showAppToast('이미 일정에 있는 장소예요.');return;}
+ showAppToast(inserted.length+'곳을 '+trip.days[dayIndex].label+' 일정에 넣었어요. 지도 위치를 확인하고 있어요.');
+ let verifiedCount=0,unresolvedCount=0;
+ for(const {cand,place} of inserted){
   const candidateCity=cand.city&&cand.city!==city.name
    ?{...city,name:cand.city,center:CITY_CENTERS[cand.city]||city.center}
    :city;
   let verified=null;
   try{verified=await verifyImportedCandidate(cand,candidateCity);}catch(e){console.warn('[routepang] 가져온 후보 장소 확인 실패',cand.name,e);}
-  if(verified&&verified.placeId&&daysData[current].places.some(p=>p.placeId===verified.placeId))continue;
-  const place=makeImportedCandidatePlace(cand,verified,city.name);
-  daysData[current].places.push(place);
-  if(place.importVerified)verifiedCount++;else unresolvedCount++;
-  added++;
+  // 목록 동기화로 여행 객체가 교체됐어도 현재 목록의 같은 여행·같은 카드에 반영한다.
+  const liveTrip=myTrips.find(t=>t.id===trip.id)||trip;
+  const liveDay=liveTrip.days[dayIndex];
+  if(!liveDay)continue;
+  let index=liveDay.places.indexOf(place);
+  if(index<0)index=liveDay.places.findIndex(p=>p.name===place.name&&p.importCandidate);
+  if(index<0)continue;
+  if(verified&&verified.placeId&&liveDay.places.some((p,i)=>i!==index&&p.placeId===verified.placeId)){
+   liveDay.places.splice(index,1);continue;
+  }
+  if(verified){
+   liveDay.places[index]={...liveDay.places[index],...makeImportedCandidatePlace(cand,verified,city.name)};
+   delete liveDay.places[index].custom;delete liveDay.places[index].type;
+   verifiedCount++;
+  }else unresolvedCount++;
+  if(activeTrip&&activeTrip.id===trip.id){activeTrip=liveTrip;daysData=liveTrip.days;render();}
+  schedulePersistActiveTrip();
  }
- closeImportModal();render();renderTripList();schedulePersistActiveTrip();
- showAppToast(added?added+'곳을 '+daysData[current].label+' 일정에 넣었어요. 지도 위치 '+verifiedCount+'곳 확인'+(unresolvedCount?', '+unresolvedCount+'곳은 정확한 장소를 찾지 못해 핀 없이 넣었어요.':'.'):'이미 일정에 있는 장소예요.');
+ renderTripList();schedulePersistActiveTrip();
+ showAppToast(inserted.length+'곳을 '+trip.days[dayIndex].label+' 일정에 넣었어요. 지도 위치 '+verifiedCount+'곳 확인'+(unresolvedCount?', '+unresolvedCount+'곳은 정확한 장소를 찾지 못해 핀 없이 넣었어요.':'.'));
 }
 
 
