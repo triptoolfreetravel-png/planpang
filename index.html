@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-284';
+window.__RP_BUILD='2026-12-15-285';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -6004,6 +6004,15 @@ const LANDMARK_OFFICIAL_ALIASES={
  '글리코':['글리코 사인','Glico Sign Dotonbori','Glico Sign'],
  'glico':['글리코 사인','Glico Sign Dotonbori','Glico Sign']
 };
+function landmarkAliasFor(cand){
+ const raws=[cand&&cand.name,cand&&cand.localName,cand&&cand.searchName].filter(Boolean)
+  .map(v=>String(v).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,''));
+ for(const [k,vals] of Object.entries(LANDMARK_OFFICIAL_ALIASES)){
+  const key=k.replace(/[^\p{L}\p{N}]+/gu,'');
+  if(raws.some(r=>r.includes(key)))return {key,vals};
+ }
+ return null;
+}
 function landmarkSearchVariants(cand){
  const out=[];const push=v=>{v=String(v||'').replace(/\s+/g,' ').trim();if(v&&!out.includes(v))out.push(v);};
  const raws=[cand&&cand.name,cand&&cand.localName,cand&&cand.searchName].filter(Boolean)
@@ -6089,8 +6098,14 @@ function scoreImportedPlaceMatch(cand,found,city){
   return toks.length>=2&&toks.every(t=>foundNorm.includes(importedCandidateNorm(t)));
  });
  const accepted=exactInName||exactInText&&score>=50||matchedInName>=2&&score>=48||matchedInName>=1&&score>=46||(viewpointWanted&&viewpointName&&addressHasCity&&(distanceKm===null||distanceKm<=30)&&score>=38)||(viewpointWanted&&viewpointFound&&anchorMatched&&score>=38);
- const landmarkExact=landmarkVariants.some(v=>foundNameNorm.includes(importedCandidateNorm(v)));
- return {score,accepted,exactInName,exactInText,matchedInName,matchedInText,distinctive,distanceKm,viewpointWanted,viewpointFound,landmarkExact};
+ const landmarkVariantExact=landmarkVariants.some(v=>foundNameNorm.includes(importedCandidateNorm(v)));
+ // 구글 이름이 '츠텐카쿠'처럼 핵심 명칭만으로 돌아오면 공식명 전체와는 안 맞아도
+ // 같은 랜드마크이므로 공식 표시명으로 바꾼다. 예: 츠텐카쿠→츠텐카쿠 전망대.
+ const landmarkAlias=landmarkAliasFor(cand);
+ const landmarkCoreExact=!!(landmarkAlias&&foundNameNorm.includes(landmarkAlias.key));
+ const landmarkExact=landmarkVariantExact||landmarkCoreExact;
+ const landmarkDisplayName=landmarkVariantExact?foundName:(landmarkCoreExact?landmarkAlias.vals[0]:'');
+ return {score,accepted,exactInName,exactInText,matchedInName,matchedInText,distinctive,distanceKm,viewpointWanted,viewpointFound,landmarkExact,landmarkDisplayName};
 }
 async function verifyImportedCandidate(cand,city){
  if(!mapsReady||!window.google||!google.maps||!cand||!cand.name)return null;
@@ -6146,6 +6161,7 @@ async function verifyImportedCandidate(cand,city){
   };
   const match=scoreImportedPlaceMatch(cand,normalized,city);
   normalized.landmarkOfficial=!!match.landmarkExact;
+  normalized.landmarkDisplayName=match.landmarkDisplayName||'';
   if(match.accepted&&(!best||match.score>best.match.score))best={place:normalized,match};
   // 확실한 후보를 찾으면 남은 후보의 유료 상세 확인을 하지 않는다.
   if(best&&best.match.score>=70&&detailAttempts>=3)break;
@@ -6154,7 +6170,7 @@ async function verifyImportedCandidate(cand,city){
 }
 function makeImportedCandidatePlace(cand,verified,cityName){
  const base={
-  name:(verified&&verified.landmarkOfficial&&verified.name)?verified.name:cand.name,
+  name:(verified&&verified.landmarkDisplayName)?verified.landmarkDisplayName:((verified&&verified.landmarkOfficial&&verified.name)?verified.name:cand.name),
   tag:(cand.type&&cand.type!=='custom'?cand.type:'관광'),cls:(cand.type==='맛집'||cand.type==='카페'?'food':''),
   cityName:cand.city||cityName||'',
   stayMinutes:cand.stayMinutes||90,
@@ -6193,11 +6209,25 @@ async function repairImportedCandidates(){
  const trip=activeTrip,dayIndex=current,day=daysData[dayIndex];
  if(!day||!Array.isArray(day.places))return;
  const city=dayCity(trip,dayIndex);
+ // 이미 핀이 찍힌 기존 카드도 단독 랜드마크 명칭이면 공식 표시명으로 바꾼다.
+ // 구글 호출 없이 이름만 바꾸므로 비용이 들지 않는다. 예: 츠텐카쿠→츠텐카쿠 전망대.
+ let renamed=false;
+ day.places.forEach(p=>{
+  const alias=landmarkAliasFor(p);
+  if(!alias)return;
+  const nameNorm=String(p.name||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+  if(nameNorm===alias.key&&nameNorm!==alias.vals[0].toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')){
+   p.name=alias.vals[0];renamed=true;
+  }
+ });
  const targets=day.places.filter(p=>isImportedCandidatePlace(p)&&(!Number.isFinite(p.lat)||!Number.isFinite(p.lng))
   &&!importedCandidateRepairChecked.has((window.__RP_BUILD||'')+':'+trip.id+':'+dayIndex+':'+p.name+':'+(p.cityName||p.meta||city.name)));
- if(!targets.length)return;
+ if(!targets.length){
+  if(renamed){render();renderTripList();schedulePersistActiveTrip();}
+  return;
+ }
  importedCandidateRepairing=true;
- let verifiedCount=0,changed=false;
+ let verifiedCount=0,changed=renamed;
  try{
   for(const target of targets){
    const key=(window.__RP_BUILD||'')+':'+trip.id+':'+dayIndex+':'+target.name+':'+(target.cityName||target.meta||city.name);
