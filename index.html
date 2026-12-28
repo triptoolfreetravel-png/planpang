@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-263';
+window.__RP_BUILD='2026-12-15-264';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -2332,7 +2332,7 @@ function renderWorldMap(){
  worldMapRetries=0;
  if(!worldMap){
   worldMap=new google.maps.Map(el,{
-   center:{lat:22,lng:18},zoom:2,minZoom:2,maxZoom:10,
+   center:{lat:22,lng:18},zoom:2,minZoom:2,maxZoom:18,
    mapTypeControl:false,streetViewControl:false,fullscreenControl:false,
    zoomControl:true,zoomControlOptions:{position:google.maps.ControlPosition.RIGHT_TOP},
    gestureHandling:'cooperative'
@@ -4050,9 +4050,12 @@ function ensureGoogleMap(){
    center:{lat:tripCenter(activeTrip).lat,lng:tripCenter(activeTrip).lng},zoom:tripCenter(activeTrip).zoom||12,
    mapTypeControl:false,streetViewControl:false,fullscreenControl:false,
    zoomControl:true,zoomControlOptions:{position:google.maps.ControlPosition.LEFT_TOP},
-   gestureHandling:'greedy',maxZoom:20,
-   styles:[{featureType:'poi.business',elementType:'labels',stylers:[{visibility:'off'}]}]
+   gestureHandling:'greedy',maxZoom:20
   });
+  // 전체 보기처럼 멀리서 볼 때만 구글 상점 라벨을 숨겨 번호 핀과 겹치지 않게 하고,
+  // 스크롤로 확대하면(줌 15 이상) 맛집·카페 라벨이 다시 뜨게 한다.
+  const syncPoiLabels=()=>{const z=gmap.getZoom()||12;gmap.setOptions({styles:z>=15?[]:[{featureType:'poi.business',elementType:'labels',stylers:[{visibility:'off'}]}]});};
+  gmap.addListener('zoom_changed',syncPoiLabels);syncPoiLabels();
   ginfo=new google.maps.InfoWindow();
   gmap.addListener('click',e=>{
    if(!e.placeId){closePoiCard();closeSearchResults();return;} // 지도 빈 곳 클릭 시 열린 장소 카드/검색 목록 닫기 (X 버튼도 그대로 유지)
@@ -7535,9 +7538,10 @@ function renderFoodMarkers(){
  syncFoodPinToggle();
  if(!showFoodPins||!mapsReady||!gmap||!activeTrip)return;
  (Array.isArray(activeTrip.savedFoodPlaces)?activeTrip.savedFoodPlaces:[]).forEach((it,si)=>{
-  if(!Number.isFinite(it.lat)||!Number.isFinite(it.lng))return;
+  const lat=Number(it.lat),lng=Number(it.lng);
+  if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
   const isCafe=it.kind==='cafe';
-  const marker=new google.maps.Marker({position:{lat:it.lat,lng:it.lng},map:gmap,title:(isCafe?'카페 · ':'맛집 · ')+it.name,zIndex:900+si,label:{text:isCafe?'☕':'🥄',fontSize:'15px'},icon:{path:google.maps.SymbolPath.CIRCLE,scale:18,fillColor:isCafe?'#92400e':'#f97316',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});
+  const marker=new google.maps.Marker({position:{lat,lng},map:gmap,title:(isCafe?'카페 · ':'맛집 · ')+it.name,zIndex:900+si,label:{text:isCafe?'☕':'🥄',fontSize:'15px'},icon:{path:google.maps.SymbolPath.CIRCLE,scale:18,fillColor:isCafe?'#92400e':'#f97316',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});
   marker.addListener('click',()=>previewSavedFoodPlace(si));
   gfoodMarkers.push(marker);
  });
