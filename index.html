@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-324';
+window.__RP_BUILD='2026-12-15-325';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -403,10 +403,10 @@ setTimeout(function(){
   .pin-emoji-picker{margin-top:2px}
   .pin-emoji-picker[hidden]{display:none}
   .trip-menu{max-height:calc(100dvh - 110px);overflow-y:auto;overscroll-behavior:contain}
-  .trip-menu-head{position:sticky;top:-6px;z-index:3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;background:#fff;padding:6px 0 4px;margin:-6px 0 0}
-  .trip-menu-head>button{text-align:center;padding:9px 4px}
-  .trip-menu-head .pin-select-toggle{grid-column:1/-1;margin-top:2px}
-  @media(max-width:760px){.trip-menu{position:fixed;right:14px;top:auto;bottom:calc(88px + env(safe-area-inset-bottom));z-index:1300;width:min(300px,calc(100vw - 24px));max-height:calc(100svh - 100px);overflow-y:auto;overscroll-behavior:contain;padding:4px 6px}.trip-menu button{padding:7px 10px}.trip-menu-head{top:-4px;padding:4px 0 3px;margin:-4px 0 0}.trip-menu-head>button{padding:7px 2px}.trip-menu .pin-select-toggle{padding:8px 12px}.pin-shape-label{padding:4px 12px 0}.pin-shape-grid{grid-template-rows:repeat(2,40px);gap:2px}.trip-menu .pin-shape-btn{height:40px;padding:2px 0;font-size:10.5px}.trip-menu .pin-shape-btn .trip-pin-ico{width:18px;height:18px;margin-right:0}.pin-emoji-search-wrap{padding:1px 6px 2px}.trip-menu .pin-emoji-search{height:30px}.pin-emoji-nav{padding:1px 6px}.trip-menu .pin-emoji-arrow{height:26px}.trip-menu .pin-emoji-btn{height:28px;font-size:15px}.pin-emoji-page{grid-template-rows:repeat(4,28px);gap:1px}}
+  .trip-menu-head{position:sticky;top:-6px;z-index:3;display:flex;flex-direction:column;gap:2px;background:#fff;padding:6px 0 4px;margin:-6px 0 0}
+  .trip-menu-head>button{width:100%;box-sizing:border-box;text-align:left;padding:9px 12px}
+  .trip-menu-head .pin-select-toggle{margin-top:2px}
+  @media(max-width:760px){.trip-menu{position:fixed;right:14px;top:auto;bottom:calc(88px + env(safe-area-inset-bottom));z-index:1300;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 100px);overflow-y:auto;overscroll-behavior:contain;padding:4px 6px}.trip-menu button{padding:7px 10px}.trip-menu-head{top:-4px;padding:4px 0 3px;margin:-4px 0 0}.trip-menu-head>button{padding:8px 10px}.trip-menu .pin-select-toggle{padding:8px 12px}.pin-shape-label{padding:4px 12px 0}.pin-shape-grid{grid-template-rows:repeat(2,40px);gap:2px}.trip-menu .pin-shape-btn{height:40px;padding:2px 0;font-size:10.5px}.trip-menu .pin-shape-btn .trip-pin-ico{width:18px;height:18px;margin-right:0}.pin-emoji-search-wrap{padding:1px 6px 2px}.trip-menu .pin-emoji-search{height:30px}.pin-emoji-nav{padding:1px 6px}.trip-menu .pin-emoji-arrow{height:26px}.trip-menu .pin-emoji-btn{height:28px;font-size:15px}.pin-emoji-page{grid-template-rows:repeat(4,28px);gap:1px}}
 
   .trip-pin-ico{vertical-align:-5px;margin-right:6px}
   .trip-card.is-hidden-trip{opacity:.55}
@@ -3536,7 +3536,7 @@ function renderTripList(){
    wrap.querySelectorAll('[data-trip-menu-panel]').forEach(x=>{x.hidden=true;});
    wrap.querySelectorAll('[data-trip-menu]').forEach(x=>x.setAttribute('aria-expanded','false'));
    wrap.querySelectorAll('.trip-card.menu-open').forEach(x=>x.classList.remove('menu-open'));
-   if(panel&&willOpen){const picker=panel.querySelector('[data-pin-picker]');if(picker)picker.hidden=true;const pinToggle=panel.querySelector('[data-pin-select-toggle]');if(pinToggle)pinToggle.setAttribute('aria-expanded','false');panel.hidden=false;panel.scrollTop=0;requestAnimationFrame(()=>{panel.scrollTop=0;});btn.setAttribute('aria-expanded','true');const card=btn.closest('.trip-card');if(card)card.classList.add('menu-open');}
+   if(panel&&willOpen){const picker=panel.querySelector('[data-pin-picker]');if(picker)picker.hidden=true;const pinToggle=panel.querySelector('[data-pin-select-toggle]');if(pinToggle)pinToggle.setAttribute('aria-expanded','false');panel.style.top='';panel.style.bottom='';panel.hidden=false;panel.scrollTop=0;requestAnimationFrame(()=>{panel.scrollTop=0;});btn.setAttribute('aria-expanded','true');const card=btn.closest('.trip-card');if(card)card.classList.add('menu-open');}
   });
  });
  wrap.querySelectorAll('[data-trip-action]').forEach(btn=>{
@@ -3571,7 +3571,24 @@ function renderTripList(){
    const picker=wrap.querySelector('[data-pin-picker="'+CSS.escape(btn.dataset.pinSelectToggle)+'"]');
    if(!picker)return;
    const willOpen=picker.hidden;
-   picker.hidden=!willOpen;const panelEl=btn.closest('[data-trip-menu-panel]');if(panelEl){panelEl.scrollTop=0;requestAnimationFrame(()=>{panelEl.scrollTop=0;});}
+   const panelEl=btn.closest('[data-trip-menu-panel]');
+   // 모바일: 메뉴는 아래쪽에 붙어 있어 펼치면 위로 자라며 복제·삭제가 잘린다.
+   // 펼치는 순간 위쪽 위치를 고정해 이모지 칸이 아래로 늘어나게 하고,
+   // 화면에 다 들어오도록 위 위치만 필요한 만큼 올린다.
+   const anchorPanel=()=>{
+    if(!panelEl||window.innerWidth>760||picker.hidden)return;
+    const vh=window.innerHeight||document.documentElement.clientHeight;
+    const h=Math.min(panelEl.scrollHeight,Math.max(200,vh-100));
+    const cur=panelEl.getBoundingClientRect().top;
+    panelEl.style.top=Math.max(8,Math.min(cur,vh-88-h))+'px';
+    panelEl.style.bottom='auto';
+   };
+   picker.hidden=!willOpen;
+   if(panelEl){
+    if(willOpen){anchorPanel();requestAnimationFrame(()=>{anchorPanel();panelEl.scrollTop=0;});}
+    else{panelEl.style.top='';panelEl.style.bottom='';}
+    panelEl.scrollTop=0;
+   }
    btn.setAttribute('aria-expanded',willOpen?'true':'false');
    if(willOpen){
     const scroll=picker.querySelector('[data-pin-emoji-scroll]');
