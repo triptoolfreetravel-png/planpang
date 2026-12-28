@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-278';
+window.__RP_BUILD='2026-12-15-279';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -6115,14 +6115,15 @@ function makeImportedCandidatePlace(cand,verified,cityName){
   tag:(cand.type&&cand.type!=='custom'?cand.type:'관광'),cls:(cand.type==='맛집'||cand.type==='카페'?'food':''),
   cityName:cand.city||cityName||'',
   stayMinutes:cand.stayMinutes||90,
-  memo:cand.memo||'',
+  // 추출 출처·근거는 후보 선택 화면에서만 보여주고, 일정 카드 메모로 남기지 않는다.
+  memo:'',
   importCandidate:true,
   importConfidence:cand.confidence||cand.importConfidence||'',
   placeRole:cand.placeRole||'subject',
   localName:cand.localName||'',
   searchName:importedCandidateSearchName(cand),
-  importReason:cand.reason||cand.importReason||'',
-  importEvidence:cand.evidence||cand.importEvidence||''
+  importReason:'',
+  importEvidence:''
  };
  if(verified&&Number.isFinite(verified.lat)&&Number.isFinite(verified.lng)){
   const verifiedPlace={name:verified.name||cand.name,types:verified.types||[],primaryType:verified.primaryType||''};
@@ -6171,7 +6172,7 @@ async function repairImportedCandidates(){
    if(index<0)continue;
    if(verified){
     const replacement={...target,...makeImportedCandidatePlace(cand,verified,city.name),
-     id:target.id,memo:target.memo||'',stayMinutes:target.stayMinutes||90,routeFixed:target.routeFixed,voucher:target.voucher};
+     id:target.id,memo:target.memo||'',importReason:target.importReason||'',importEvidence:target.importEvidence||'',stayMinutes:target.stayMinutes||90,routeFixed:target.routeFixed,voucher:target.voucher};
     delete replacement.custom;delete replacement.type;
     if(!replacement.id)delete replacement.id;
     if(!replacement.voucher)delete replacement.voucher;
