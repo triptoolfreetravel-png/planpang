@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-288';
+window.__RP_BUILD='2026-12-15-289';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -6076,9 +6076,10 @@ function japaneseSearchVariants(cand,cityName){
  const area=areas[0]||'';
  const jpArea=area?JP_AREA_NAMES[area]:'';
  const jpBranch=branch==='본점'?'本店':(branch?'支店':'');
- // 일본어 지역·지점 표기를 먼저 찾는다. 구글 이름이 일본어인 가게는 이 검색이 가장 정확하다.
+ // 한국어 공식 표기(지역+상호+본점)를 먼저 찾는다. 한국어·일본어 혼합 검색어는
+ // 엉뚱한 후보를 먼저 모아 상세 확인 상한을 써버릴 수 있어 뒤로 보낸다.
+ if(area&&branch){push(area+' '+variantCore+' '+branch);push(variantCore+' '+area+' '+branch);push(area+' '+coreText+' '+branch);push(coreText+' '+area+' '+branch);}
  if(jpArea||jpBranch){push(variantCore+' '+jpArea+' '+jpBranch);push(coreText+' '+jpArea+' '+jpBranch);}
- if(area&&branch){push(variantCore+' '+area+' '+branch);push(area+' '+variantCore+' '+branch);push(coreText+' '+area+' '+branch);}
  push(variantCore+' '+(cityName||''));push(coreText+' '+(cityName||''));
  if(area)push(variantCore+' '+area);
  return out.slice(0,6);
@@ -6125,7 +6126,7 @@ function importedCandidateNorm(v){return String(v||'').toLowerCase().replace(/[^
 function importedCandidateTokens(v){
  return String(v||'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 }
-function scoreImportedPlaceMatch(cand,found,city){
+function scoreImportedPlaceMatch(cand,found,city,queryInfo){
  if(!cand||!found||!found.name)return {score:-999,accepted:false,reason:'no-place'};
  const cityName=String((cand.city||(city&&city.name)||'')).trim();
  const citySearchName=(typeof AGODA_CITY_SEARCH_NAMES!=='undefined'&&AGODA_CITY_SEARCH_NAMES[cityName.replace(/\s+/g,'')])||cityName;
@@ -6143,7 +6144,7 @@ function scoreImportedPlaceMatch(cand,found,city){
  const cityTokens=new Set([...importedCandidateTokens(cityName),...importedCandidateTokens(citySearchName)].map(importedCandidateNorm));
  const addressHasCity=[cityName,citySearchName].some(v=>v&&foundNorm.includes(importedCandidateNorm(v)));
  if(distanceKm!==null&&distanceKm>50&&!(distanceKm<=100&&addressHasCity))return {score:-100,accepted:false,reason:'different-city',distanceKm};
- const generic=new Set(['간판','전광판','네온사인','러닝맨','사인','sign','전망','전망대','스카이라인','산책로','남측','북측','리버사이드','역','터미널','공항','선착장','정류장','view','viewpoint','skyline','walk','riverside','south','north','bank','station','terminal','airport','pier','stop','the','of','등','주변','근처']);
+ const generic=new Set(['본점','지점','분점','총본점',...Object.keys(JP_AREA_NAMES),...Object.values(JP_AREA_NAMES),'간판','전광판','네온사인','러닝맨','사인','sign','전망','전망대','스카이라인','산책로','남측','북측','리버사이드','역','터미널','공항','선착장','정류장','view','viewpoint','skyline','walk','riverside','south','north','bank','station','terminal','airport','pier','stop','the','of','등','주변','근처']);
  const landmarkVariants=landmarkSearchVariants(cand);
  const wantedPhrases=[...landmarkVariants,cand.localName,cand.searchName,importedCandidateSearchName(cand),String(cand.name||'').replace(/\([^)]*\)/g,' ').trim()]
   .map(v=>String(v||'').trim()).filter((v,i,a)=>v&&a.indexOf(v)===i);
@@ -6184,11 +6185,14 @@ function scoreImportedPlaceMatch(cand,found,city){
  const jpCoreVariantHit=jpParts.core.some(t=>{const v=koreanInitialVariant(t);return v&&foundNameNorm.includes(importedCandidateNorm(v));});
  const candType=String((cand.type&&cand.type!=='custom'?cand.type:'')||cand.tag||'');
  const foundTypes=[found.primaryType,...(found.types||[])].filter(Boolean);
- const jpCategoryHit=candType==='맛집'?foundTypes.some(t=>t==='restaurant'||/_restaurant$/.test(t))
+ const jpCategoryHit=candType==='맛집'?foundTypes.some(t=>t==='restaurant'||/_restaurant$/.test(t)||t==='bar'||t==='food')
   :candType==='카페'?foundTypes.some(t=>['cafe','coffee_shop','bakery','tea_house'].includes(t)):false;
  const jpAreaInName=jpParts.areas.some(a=>foundName.includes(a)||foundName.includes(JP_AREA_NAMES[a]));
  const jpBranchInName=!jpParts.branch||foundName.includes(jpParts.branch)||foundName.includes(jpParts.branch==='본점'?'本店':'支店');
- const jpAccepted=jpParts.core.length>0&&(jpCoreVariantHit||(jpAreaInName&&jpBranchInName))&&jpBranchHit&&jpCategoryHit
+ // 지역+지점만으로는 같은 동네 다른 본점 가게까지 통과하므로, 상호 핵심어가
+ // 이름에 있거나 그 상호를 넣은 검색어의 첫 결과일 때만 같은 가게로 본다.
+ const jpQueryTopHit=!!(queryInfo&&queryInfo.rank===0&&jpParts.core.some(t=>String(queryInfo.query||'').includes(t)||String(queryInfo.query||'').includes(koreanInitialVariant(t)||t)));
+ const jpAccepted=jpParts.core.length>0&&(jpCoreVariantHit||jpQueryTopHit)&&jpAreaInName&&jpBranchInName&&jpBranchHit&&jpCategoryHit
   &&(distanceKm===null||distanceKm<=30);
  const landmarkVariantExact=landmarkVariants.some(v=>foundNameNorm.includes(importedCandidateNorm(v)));
  // 구글 이름이 '츠텐카쿠'처럼 핵심 명칭만으로 돌아오면 공식명 전체와는 안 맞아도
@@ -6218,23 +6222,30 @@ async function verifyImportedCandidate(cand,city){
  const {Place}=await google.maps.importLibrary('places');
  if(!Place||!Place.searchByText)return null;
  // 검색어 변형은 무료 IDs Only로만 돌리고, 같은 장소 번호는 한 번만 상세 확인한다.
- const idPlaces=[];const seenPlaceIds=new Set();
- for(const query of queries){
-  const places=await searchCandidatePlaceIds(Place,{
-   textQuery:query,
-   locationBias:center?{center:{lat:center.lat,lng:center.lng},radius:50000}:undefined,
-   language:'ko',
-   maxResultCount:5
+ const idPlaces=[];const seenPlaceIds=new Set();const debugQueries=[];
+ for(let qi=0;qi<queries.length;qi++){
+  const query=queries[qi];
+  let places=[];
+  try{
+   places=await searchCandidatePlaceIds(Place,{
+    textQuery:query,
+    locationBias:center?{center:{lat:center.lat,lng:center.lng},radius:50000}:undefined,
+    language:'ko',
+    maxResultCount:5
+   });
+  }catch(e){debugQueries.push({query,error:String(e&&e.message||e)});continue;}
+  debugQueries.push({query,count:places.length});
+  places.forEach((place,rank)=>{
+   if(seenPlaceIds.has(place.id))return;
+   seenPlaceIds.add(place.id);idPlaces.push({place,query,rank,qi});
   });
-  for(const place of places){
-   if(seenPlaceIds.has(place.id))continue;
-   seenPlaceIds.add(place.id);idPlaces.push(place);
-  }
-  // 첫 검색어에서 후보가 충분히 모이면 뒤 검색어까지 무료 호출도 늘리지 않는다.
-  if(idPlaces.length>=CANDIDATE_DETAIL_MAX)break;
  }
- let best=null;let detailAttempts=0;
- for(const idPlace of idPlaces){
+ // 상세 확인 상한(6곳)을 첫 검색어 후보가 다 써버리지 않게, 각 검색어의
+ // 첫 결과를 먼저 확인하고 그다음 순위 결과를 확인한다.
+ idPlaces.sort((a,b)=>a.rank-b.rank||a.qi-b.qi);
+ let best=null;let detailAttempts=0;const debugResults=[];
+ for(const entry of idPlaces){
+  const idPlace=entry.place;
   if(detailAttempts>=CANDIDATE_DETAIL_MAX)break;
   detailAttempts++;
   let found=null;
@@ -6253,13 +6264,16 @@ async function verifyImportedCandidate(cand,city){
    utcOffsetMinutes:Number.isFinite(found.utcOffsetMinutes)?found.utcOffsetMinutes:null,
    businessStatus:found.businessStatus||'',closedWeekdays:candidateClosedWeekdays(found)
   };
-  const match=scoreImportedPlaceMatch(cand,normalized,city);
+  const match=scoreImportedPlaceMatch(cand,normalized,city,entry);
+  debugResults.push({query:entry.query,rank:entry.rank,foundName:normalized.name,types:normalized.types,primaryType:normalized.primaryType,score:match.score,accepted:match.accepted});
   normalized.landmarkOfficial=!!match.landmarkExact;
   normalized.landmarkDisplayName=match.landmarkDisplayName||'';
   if(match.accepted&&(!best||match.score>best.match.score))best={place:normalized,match};
   // 확실한 후보를 찾으면 남은 후보의 유료 상세 확인을 하지 않는다.
   if(best&&best.match.score>=70&&detailAttempts>=3)break;
  }
+ // 다음 실패 때 검색어·구글 응답·탈락 이유를 바로 볼 수 있게 남긴다.
+ try{window.__rpLastCandidateDebug={name:cand.name,city:cityName,queries:debugQueries,results:debugResults,accepted:best?best.place.name:null};console.info('[routepang] 후보 확인',window.__rpLastCandidateDebug);}catch(e){}
  return best?best.place:null;
 }
 function makeImportedCandidatePlace(cand,verified,cityName){
@@ -6296,7 +6310,7 @@ function makeImportedCandidatePlace(cand,verified,cityName){
  };
 }
 // IMPORT_CANDIDATE_END
-const importedCandidateRepairChecked=new Set();
+const importedCandidateRepairChecked=new Map(); // key -> {count,last} 실패해도 세션 안에서 재시도한다
 let importedCandidateRepairing=false;
 async function repairImportedCandidates(){
  if(importedCandidateRepairing||!mapsReady||!activeTrip||isSampleReadOnly())return;
@@ -6317,8 +6331,11 @@ async function repairImportedCandidates(){
    p.name=alias.vals[0];renamed=true;
   }
  });
- const targets=day.places.filter(p=>isImportedCandidatePlace(p)&&(!Number.isFinite(p.lat)||!Number.isFinite(p.lng))
-  &&!importedCandidateRepairChecked.has((window.__RP_BUILD||'')+':'+trip.id+':'+dayIndex+':'+p.name+':'+(p.cityName||p.meta||city.name)));
+ const targets=day.places.filter(p=>{
+  if(!isImportedCandidatePlace(p)||(Number.isFinite(p.lat)&&Number.isFinite(p.lng)))return false;
+  const rec=importedCandidateRepairChecked.get((window.__RP_BUILD||'')+':'+trip.id+':'+dayIndex+':'+p.name+':'+(p.cityName||p.meta||city.name));
+  return !rec||(rec.count<3&&Date.now()-rec.last>90000);
+ });
  if(!targets.length){
   if(renamed||dedupedCount){render();renderTripList();schedulePersistActiveTrip();}
   return;
@@ -6328,7 +6345,8 @@ async function repairImportedCandidates(){
  try{
   for(const target of targets){
    const key=(window.__RP_BUILD||'')+':'+trip.id+':'+dayIndex+':'+target.name+':'+(target.cityName||target.meta||city.name);
-   importedCandidateRepairChecked.add(key);
+   const prevRec=importedCandidateRepairChecked.get(key);
+   importedCandidateRepairChecked.set(key,{count:(prevRec?prevRec.count:0)+1,last:Date.now()});
    const cand={
     name:target.name,localName:target.localName||'',searchName:target.searchName||'',
     city:target.cityName||target.meta||city.name,type:(target.type&&target.type!=='custom'?target.type:'')||target.tag||'관광',tag:target.tag||'',
@@ -6348,10 +6366,14 @@ async function repairImportedCandidates(){
     if(!replacement.voucher)delete replacement.voucher;
     day.places[index]=replacement;
     verifiedCount++;changed=true;
-   }else if(!target.importCandidate||!target.importUnresolved){
+   }else{
+    // 실패가 캐시처럼 굳지 않게 95초 뒤 한 번 더 확인한다(최대 3회).
+    setTimeout(()=>{try{repairImportedCandidates();}catch(e){}},95000);
+    if(!target.importCandidate||!target.importUnresolved){
     target.importCandidate=true;target.importUnresolved=true;target.importVerified=false;
     target.placeRole=target.placeRole||'subject';target.importConfidence=target.importConfidence||'low';
     changed=true;
+    }
    }
   }
   if(changed&&activeTrip===trip){
