@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-267';
+window.__RP_BUILD='2026-12-15-268';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -352,6 +352,14 @@ setTimeout(function(){
   .sample-banner button{width:100%;margin-top:10px;padding:12px;border-radius:12px;font-size:14px}
   .trip-card{position:relative;display:block;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   .trip-delete{position:absolute;right:12px;top:12px;z-index:3;min-width:56px;min-height:36px;border:1px solid #fecaca;background:rgba(255,255,255,.97);color:#dc2626;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:900;touch-action:manipulation;cursor:pointer}
+  .trip-menu-btn{position:absolute;right:10px;top:10px;z-index:4;width:38px;height:38px;border:1px solid var(--line);background:rgba(255,255,255,.97);color:var(--ink);border-radius:50%;font-size:18px;font-weight:900;line-height:1;touch-action:manipulation;cursor:pointer}
+  .trip-menu{position:absolute;right:10px;top:52px;z-index:5;min-width:132px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 34px rgba(23,32,42,.16);padding:6px;display:grid;gap:2px}
+  .trip-menu[hidden]{display:none}
+  .trip-menu button{border:0;background:transparent;text-align:left;padding:10px 12px;border-radius:10px;font:inherit;font-size:13.5px;font-weight:800;color:var(--ink);cursor:pointer}
+  .trip-menu button:hover{background:#f1f5f9}
+  .trip-menu button.danger{color:#dc2626}
+  .trip-card.is-hidden-trip{opacity:.55}
+  .hidden-trips-toggle{width:100%;margin:10px 0 2px;padding:11px;border:1px dashed var(--line);background:transparent;border-radius:14px;color:var(--muted);font:inherit;font-size:13px;font-weight:800;cursor:pointer}
 
   .confirm-modal{text-align:left}
   .confirm-modal .confirm-trip-name{font-weight:900;color:var(--ink)}
@@ -725,7 +733,7 @@ setTimeout(function(){
   .affiliate-hotel-link,.affiliate-tour-link{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#eef4ff;color:var(--blue);padding:9px 12px;font-size:12.5px;font-weight:900;text-decoration:none;flex:0 0 auto}
   .affiliate-hotel-link.info{width:100%;padding:13px 14px;border-radius:14px;font-size:14px;box-sizing:border-box}
   button.affiliate-hotel-link{border:0;font:inherit;cursor:pointer}
-  .country-info{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .country-info{display:flex;flex-wrap:nowrap;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none}.country-info::-webkit-scrollbar{display:none}.country-info button,.country-info span{white-space:nowrap;flex:0 0 auto}
   .country-info span{background:#f1f5f9;border-radius:999px;padding:5px 9px;font-size:11.5px;font-weight:800;color:#526174}
   .country-info.planner{margin:0 0 10px}
 
@@ -1932,6 +1940,11 @@ function hideSampleTrip(event){
  storageSet(SAMPLE_HIDDEN_KEY,'1');
  syncDisplayedTrips();renderTripList();
 }
+const HIDDEN_TRIPS_KEY='routepang.hiddenTrips.v1';
+let showHiddenTrips=false;
+function hiddenTripIds(){try{const v=JSON.parse(storageGet(HIDDEN_TRIPS_KEY)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[];}catch(e){return[];}}
+function isTripHidden(id){return hiddenTripIds().includes(id);}
+function setTripHidden(id,hidden){const ids=new Set(hiddenTripIds());if(hidden)ids.add(id);else ids.delete(id);storageSet(HIDDEN_TRIPS_KEY,JSON.stringify([...ids]));}
 function isSampleReadOnly(){return !!(activeTrip&&(activeTrip.sample||(activeTrip._shared&&activeTrip._permission==='read')));}
 function copySampleTrip(){
  if(!(activeTrip&&activeTrip.sample))return;
@@ -2278,24 +2291,67 @@ function renderTripList(){
  syncDisplayedTrips();
  const wrap=document.querySelector('#tripList');if(!wrap)return;
  const note=sampleHidden()?'':(myTrips.length?'<p class="sample-note">아래 예시는 동선 보기 전용이에요. 복사하면 내 여행으로 만들어 수정할 수 있어요.</p>':'<p class="sample-note">아직 만든 여행이 없어 오사카 예시를 보여드려요. 동선만 둘러보고, 마음에 들면 복사해서 내 여행으로 만들어보세요.</p>');
- wrap.innerHTML=note+trips.map(t=>{
+ const hiddenIds=new Set(hiddenTripIds());
+ const visibleTrips=trips.filter(t=>showHiddenTrips||!hiddenIds.has(t.id));
+ const hiddenCount=trips.filter(t=>hiddenIds.has(t.id)).length;
+ wrap.innerHTML=note+visibleTrips.map(t=>{
   const total=t.days.reduce((n,d)=>n+d.places.length,0);
   ensureTripCities(t);const title=tripDisplayTitle(t);
   const sub=t.subOverride||[fmtRange(t),t.group].filter(Boolean).join(' · ');
   const meta=['장소 '+total+'곳'];
-  const badge=t._shared?('공유받음 · '+(t._permission==='edit'?'편집 가능':'보기 전용')):(t.sample?'예시':'');
-  return `<article class="trip-card" role="button" tabindex="0" data-open-trip="${esc(t.id)}">${t.sample?`<button class="trip-hide" type="button" data-hide-sample aria-label="예시 숨기기">숨기기</button><button class="trip-delete" type="button" data-hide-sample aria-label="예시 삭제">삭제</button>`:''}${(t.sample||t._shared)?'':`<button class="trip-delete" type="button" data-delete-trip="${esc(t.id)}" aria-label="${esc(title)} 삭제">삭제</button>`}<div class="trip-body">${badge?`<span class="badge">${esc(badge)}</span>`:''}<h3>${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div>${countryInfoHtml(t.cities[0])}</div></article>`;
- }).join('');
+  const isHidden=hiddenIds.has(t.id);
+  const badge=isHidden?'숨김':(t._shared?('공유받음 · '+(t._permission==='edit'?'편집 가능':'보기 전용')):(t.sample?'예시':''));
+  const menuItems=[
+   `<button type="button" role="menuitem" data-trip-action="duplicate" data-trip-id="${esc(t.id)}">복제</button>`,
+   t._shared?'':`<button type="button" role="menuitem" class="danger" data-trip-action="delete" data-trip-id="${esc(t.id)}">삭제</button>`,
+   `<button type="button" role="menuitem" data-trip-action="${isHidden?'unhide':'hide'}" data-trip-id="${esc(t.id)}">${isHidden?'다시 보이기':'숨기기'}</button>`
+  ].join('');
+  return `<article class="trip-card${isHidden?' is-hidden-trip':''}" role="button" tabindex="0" data-open-trip="${esc(t.id)}"><button class="trip-menu-btn" type="button" data-trip-menu="${esc(t.id)}" aria-label="${esc(title)} 메뉴" aria-haspopup="menu" aria-expanded="false">···</button><div class="trip-menu" role="menu" data-trip-menu-panel="${esc(t.id)}" hidden>${menuItems}</div><div class="trip-body">${badge?`<span class="badge">${esc(badge)}</span>`:''}<h3>${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div>${countryInfoHtml(t.cities[0])}</div></article>`;
+ }).join('')+(hiddenCount?`<button class="hidden-trips-toggle" type="button" data-toggle-hidden>${showHiddenTrips?'숨긴 여행 접기':'숨긴 여행 '+hiddenCount+'개 보기'}</button>`:'');
  hydrateCountryInfo(wrap);
  bindTripListOpen(wrap);
- wrap.querySelectorAll('[data-delete-trip]').forEach(btn=>{
-  btn.addEventListener('click',e=>requestDeleteTrip(btn.dataset.deleteTrip,e));
+ wrap.querySelectorAll('[data-trip-menu]').forEach(btn=>{
+  btn.addEventListener('click',e=>{
+   e.preventDefault();e.stopPropagation();
+   const panel=wrap.querySelector('[data-trip-menu-panel="'+CSS.escape(btn.dataset.tripMenu)+'"]');
+   const willOpen=panel&&panel.hidden;
+   wrap.querySelectorAll('[data-trip-menu-panel]').forEach(x=>{x.hidden=true;});
+   wrap.querySelectorAll('[data-trip-menu]').forEach(x=>x.setAttribute('aria-expanded','false'));
+   if(panel&&willOpen){panel.hidden=false;btn.setAttribute('aria-expanded','true');}
+  });
  });
- wrap.querySelectorAll('[data-hide-sample]').forEach(btn=>{
-  btn.addEventListener('click',e=>hideSampleTrip(e));
+ wrap.querySelectorAll('[data-trip-action]').forEach(btn=>{
+  btn.addEventListener('click',e=>{
+   e.preventDefault();e.stopPropagation();
+   const id=btn.dataset.tripId,action=btn.dataset.tripAction;
+   const trip=trips.find(t=>t.id===id);
+   if(action==='duplicate'&&trip){
+    const copy=cloneTripToMine(trip,' 복사본');copy.hidden=false;setTripHidden(copy.id,false);
+    persistTripCopy(copy);showAppToast('여행을 복제했어요.');
+   }else if(action==='delete'){
+    if(trip&&trip.sample)hideSampleTrip(e);else requestDeleteTrip(id,e);
+    return;
+   }else if(action==='hide'){
+    if(trip&&trip.sample)hideSampleTrip(e);else{setTripHidden(id,true);showAppToast('목록에서 숨겼어요. 아래 숨긴 여행 보기에서 다시 볼 수 있어요.');}
+   }else if(action==='unhide'){
+    setTripHidden(id,false);showAppToast('다시 보이게 했어요.');
+   }
+   renderTripList();
+  });
  });
+ const hiddenToggle=wrap.querySelector('[data-toggle-hidden]');
+ if(hiddenToggle)hiddenToggle.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();showHiddenTrips=!showHiddenTrips;renderTripList();});
  try{renderWorldMap();}catch(e){console.warn('[routepang] 내 여행 지도 렌더 실패',e);}
 }
+document.addEventListener('click',e=>{
+ if(e.target&&e.target.closest&&e.target.closest('[data-trip-menu],[data-trip-menu-panel]'))return;
+ document.querySelectorAll('[data-trip-menu-panel]').forEach(x=>{x.hidden=true;});
+ document.querySelectorAll('[data-trip-menu]').forEach(x=>x.setAttribute('aria-expanded','false'));
+});
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape')return;
+ document.querySelectorAll('[data-trip-menu-panel]').forEach(x=>{x.hidden=true;});
+});
 let worldMap=null,worldMarkers=[],worldInfo=null,worldMapSignature='',worldMapRetryTimer=null,worldMapRetries=0;
 function worldTripCities(){
  const byKey=new Map();
@@ -3728,6 +3784,13 @@ function convertSampleToMyTrip(sample){
  ensureTripCities(copy);
  renderTripList();updatePlannerHeader();
  return copy;
+}
+function persistTripCopy(trip){
+ if(!trip||trip.sample)return;
+ trip._updatedAt=new Date().toISOString();if(!trip._createdAt)trip._createdAt=trip._updatedAt;
+ lastSeenSnapshots.set(trip.id,tripSnapshot(trip));dirtyTripIds.add(trip.id);writeTripsBackup();
+ if(!authInitialized)return;
+ clearTimeout(saveTimers.get(trip.id));saveTimers.set(trip.id,setTimeout(()=>saveTripToServer(trip.id),800));
 }
 function schedulePersistActiveTrip(){
  let trip=activeTrip;
