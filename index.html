@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-321';
+window.__RP_BUILD='2026-12-15-322';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -3506,7 +3506,7 @@ function renderTripList(){
    wrap.querySelectorAll('[data-trip-menu-panel]').forEach(x=>{x.hidden=true;});
    wrap.querySelectorAll('[data-trip-menu]').forEach(x=>x.setAttribute('aria-expanded','false'));
    wrap.querySelectorAll('.trip-card.menu-open').forEach(x=>x.classList.remove('menu-open'));
-   if(panel&&willOpen){panel.hidden=false;panel.scrollTop=0;btn.setAttribute('aria-expanded','true');const card=btn.closest('.trip-card');if(card)card.classList.add('menu-open');}
+   if(panel&&willOpen){const picker=panel.querySelector('[data-pin-picker]');if(picker)picker.hidden=true;const pinToggle=panel.querySelector('[data-pin-select-toggle]');if(pinToggle)pinToggle.setAttribute('aria-expanded','false');panel.hidden=false;panel.scrollTop=0;requestAnimationFrame(()=>{panel.scrollTop=0;});btn.setAttribute('aria-expanded','true');const card=btn.closest('.trip-card');if(card)card.classList.add('menu-open');}
   });
  });
  wrap.querySelectorAll('[data-trip-action]').forEach(btn=>{
@@ -3541,7 +3541,7 @@ function renderTripList(){
    const picker=wrap.querySelector('[data-pin-picker="'+CSS.escape(btn.dataset.pinSelectToggle)+'"]');
    if(!picker)return;
    const willOpen=picker.hidden;
-   picker.hidden=!willOpen;const panelEl=btn.closest('[data-trip-menu-panel]');if(panelEl&&willOpen)panelEl.scrollTop=0;
+   picker.hidden=!willOpen;const panelEl=btn.closest('[data-trip-menu-panel]');if(panelEl){panelEl.scrollTop=0;requestAnimationFrame(()=>{panelEl.scrollTop=0;});}
    btn.setAttribute('aria-expanded',willOpen?'true':'false');
    if(willOpen){
     const scroll=picker.querySelector('[data-pin-emoji-scroll]');
@@ -3578,7 +3578,8 @@ function renderTripList(){
      });
     }
     const panel=btn.closest('[data-trip-menu-panel]');
-    setTimeout(()=>{btn.scrollIntoView({block:'nearest'});if(panel)panel.scrollTop=panel.scrollHeight;},30);
+    // 이모지 칸은 아래에 두고, 복제·삭제·숨기기·핀 선택이 먼저 보이게 맨 위를 유지한다.
+    if(panel){panel.scrollTop=0;requestAnimationFrame(()=>{panel.scrollTop=0;});}
    }
   });
  });
@@ -3587,7 +3588,7 @@ function renderTripList(){
  try{renderWorldMap();}catch(e){console.warn('[routepang] 내 여행 지도 렌더 실패',e);}
 }
 function closeTripMenus(){
- document.querySelectorAll('[data-trip-menu-panel]').forEach(x=>{x.hidden=true;});
+ document.querySelectorAll('[data-trip-menu-panel]').forEach(x=>{x.hidden=true;x.scrollTop=0;const picker=x.querySelector('[data-pin-picker]');if(picker)picker.hidden=true;const pinToggle=x.querySelector('[data-pin-select-toggle]');if(pinToggle)pinToggle.setAttribute('aria-expanded','false');});
  document.querySelectorAll('[data-trip-menu]').forEach(x=>x.setAttribute('aria-expanded','false'));
  document.querySelectorAll('.trip-card.menu-open').forEach(x=>x.classList.remove('menu-open'));
  const ae=document.activeElement;
