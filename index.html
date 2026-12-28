@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-261';
+window.__RP_BUILD='2026-12-15-262';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -1169,14 +1169,19 @@ setTimeout(function(){
   button.icon:disabled,.drag-handle:disabled{opacity:.3;cursor:default}
   .poi-scroll-hint{position:sticky;bottom:-14px;margin:10px -16px -14px;padding:22px 16px 10px;background:linear-gradient(180deg,rgba(255,255,255,0),#fff 55%);color:var(--blue);font-size:12px;font-weight:900;text-align:center;pointer-events:none}
   .poi-scroll-hint[hidden]{display:none}
-  .explore-booking{margin:0 0 18px}
-  .explore-booking-group{margin-top:12px}
-  .explore-booking-group>b{display:block;font-size:13px;margin-bottom:7px}
+  .explore-booking{margin:0 0 14px;padding:12px 14px}
+  .explore-booking h2{font-size:14.5px;margin:0}
+  .explore-booking p{display:none}
+  .explore-booking-group{margin-top:8px}
+  .explore-booking-group>b{font-size:12px;margin-bottom:5px}
+  .explore-booking-link.provider{height:44px;min-height:44px;padding:5px 6px}
+  .explore-booking .affiliate-note{margin-top:7px}
+  .explore-booking-group>b{display:block}
   .explore-booking-links.providers{grid-template-columns:repeat(3,minmax(0,1fr))}
   .explore-booking-links.providers .explore-booking-link{align-items:center;text-align:center}
   .explore-booking-link.disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
 
-  .explore-booking-link.provider{align-items:center;justify-content:center;text-align:center;height:58px;min-height:58px;padding:8px 6px;box-sizing:border-box}
+  .explore-booking-link.provider{align-items:center;justify-content:center;text-align:center;box-sizing:border-box}
   .provider-name{display:inline-flex;align-items:center;justify-content:center;gap:8px}
   .provider-mark{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex:0 0 26px;border-radius:8px;color:#fff;font-size:14px;font-weight:900;line-height:1;opacity:1;box-shadow:0 2px 6px rgba(15,23,42,.16)}
   .provider-logo{width:26px;height:26px;flex:0 0 26px;border-radius:7px;object-fit:contain;background:#fff;box-shadow:0 2px 6px rgba(15,23,42,.14)}
@@ -1198,7 +1203,13 @@ setTimeout(function(){
 
   /* 겹침·잘림·여백 재수정 */
   .poi-card,.search-results{bottom:calc(var(--sheet-h,52%) + 12px);max-height:calc(100% - var(--sheet-h,52%) - 76px)}
-  #screen-planner .days{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding:4px 2px 8px;scroll-padding-inline:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  @media(max-width:760px){
+    /* 시트가 높이 올라와 있어도 장소 카드는 제목만 보이지 않게 최소 높이를 보장한다.
+       카드가 시트 위(z-index)로 겹쳐 뜨므로 추가 버튼까지 온전히 보인다. */
+    .poi-card{bottom:calc(min(var(--sheet-h,52%),52%) + 12px);max-height:calc(100% - min(var(--sheet-h,52%),52%) - 64px);min-height:min(240px,44%)}
+    .poi-card .poi-actions{position:sticky;bottom:-12px;background:rgba(255,255,255,.98);padding:8px 0 12px;margin-bottom:-12px}
+  }
+  #screen-planner .days{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding:4px 14px 8px 2px;scroll-padding-inline:2px 14px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
   #screen-planner .days::-webkit-scrollbar{display:none}
   #screen-planner .days>.day{flex:0 0 auto;width:auto;white-space:nowrap}
   .app-toast{z-index:10050;word-break:keep-all;overflow-wrap:anywhere}
@@ -4039,7 +4050,8 @@ function ensureGoogleMap(){
    center:{lat:tripCenter(activeTrip).lat,lng:tripCenter(activeTrip).lng},zoom:tripCenter(activeTrip).zoom||12,
    mapTypeControl:false,streetViewControl:false,fullscreenControl:false,
    zoomControl:true,zoomControlOptions:{position:google.maps.ControlPosition.LEFT_TOP},
-   gestureHandling:'greedy',maxZoom:20
+   gestureHandling:'greedy',maxZoom:20,
+   styles:[{featureType:'poi.business',elementType:'labels',stylers:[{visibility:'off'}]}]
   });
   ginfo=new google.maps.InfoWindow();
   gmap.addListener('click',e=>{
@@ -4055,7 +4067,13 @@ function ensureGoogleMap(){
  renderMap();
  [120,400].forEach(ms=>setTimeout(()=>{if(gmap&&document.querySelector('#screen-planner.active')){google.maps.event.trigger(gmap,'resize');renderMap();}},ms));
 }
-function fitAllPlaces(){closePoiCard();closeSearchResults();mapOverview=true;mapFitPending=true;renderMap();}
+function fitAllPlaces(){
+ closePoiCard();closeSearchResults();mapOverview=true;mapFitPending=true;
+ // 모바일에서는 일정 시트를 가장 낮은 단계로 접어 핀이 가려지지 않게 한다.
+ if(window.matchMedia&&window.matchMedia('(max-width:760px)').matches&&typeof applySheetRatio==='function')applySheetRatio(25);
+ renderMap();
+ setTimeout(()=>{if(mapOverview)renderMap();},280);
+}
 function panToPlaceVisible(p,bottomPad){
  // 핀이 하단 시트에 가려지지 않도록, 시트 높이의 절반만큼 중심을 아래로 옮겨 이동한다. 줌은 바꾸지 않는다.
  const target=new google.maps.LatLng(p.lat,p.lng);
@@ -4105,17 +4123,17 @@ function renderOverviewMap(bottomPad){
  ensureTripCities(activeTrip);
  const bounds=new google.maps.LatLngBounds();let hasPoint=false;
  const dayPoints=daysData.map(d=>d.places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)));
- // 날짜별 장소 핀(라벨=일차)과 도시 내 동선
+ // 날짜별 장소 핀(색=일차, 라벨=그날 순서)과 도시 내 동선
  const shownPins=[];
  dayPoints.forEach((places,di)=>{
-  places.forEach(p=>{
+  places.forEach((p,pi)=>{
    // 전체 보기에서 가까운 핀은 살짝 벌려 번호가 겹쳐 읽히지 않게 한다.
    let lat=p.lat,lng=p.lng,tries=0;
    while(shownPins.some(q=>Math.abs(q.lat-lat)<0.0045&&Math.abs(q.lng-lng)<0.0045)&&tries<14){
     tries++;const ang=tries*2.4;lat=p.lat+Math.sin(ang)*0.0018*tries;lng=p.lng+Math.cos(ang)*0.0018*tries;
    }
    shownPins.push({lat,lng});
-   addMapMarker({...p,lat,lng},isLodgingMovePlace(p)?'⌂':di+1,(di+1)+'일차 · '+p.name,isLodgingMovePlace(p)?'#0f766e':dayPinColor(di),11.5,()=>openSavedPlaceCard(di,daysData[di].places.indexOf(p)),100+di);
+   addMapMarker({...p,lat,lng},isLodgingMovePlace(p)?'⌂':pi+1,(di+1)+'일차 '+(pi+1)+'번째 · '+p.name,isLodgingMovePlace(p)?'#0f766e':dayPinColor(di),13.5,()=>openSavedPlaceCard(di,daysData[di].places.indexOf(p)),100+di);
    bounds.extend({lat:p.lat,lng:p.lng});hasPoint=true;
   });
   const overviewEndpoints=lodgingEndpointsForDay(activeTrip,di);
@@ -10410,7 +10428,7 @@ function makeTripFromRoute(route,places){
   id:'trip-'+(window.crypto&&crypto.randomUUID?crypto.randomUUID():newRandomId()),
   city:route.city,cities:[cityEntry(route.city,{country:route.country})],
   region:route.country,country:route.country,center:CITY_CENTERS[route.city]||null,
-  group:'친구들과',start,end:start,badge:'탐색에서 담음',photoClass:'generic',title:route.title,lodging:null,lodgings:[],flights:emptyFlights(),
+  group:'',start,end:start,badge:'탐색에서 담음',photoClass:'generic',title:route.title,lodging:null,lodgings:[],flights:emptyFlights(),
   days:[{label:'1일차',date:(date.getMonth()+1)+'월 '+date.getDate()+'일',dateISO:start,cityIndex:0,transfer:{},places:JSON.parse(JSON.stringify(places||route.places))}]
  };
  trip._createdAt=trip._updatedAt=new Date().toISOString();
