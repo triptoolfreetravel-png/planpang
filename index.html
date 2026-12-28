@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-265';
+window.__RP_BUILD='2026-12-15-266';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -386,6 +386,8 @@ setTimeout(function(){
   .sr-head b{flex:1;font-size:14px}
   .sr-sub{color:var(--muted);font-size:11.5px;font-weight:700}
   .sr-item{display:flex;align-items:flex-start;gap:10px;width:100%;border-top:1px solid var(--line);padding:10px 2px}
+  .sr-item.selected{background:#fff1f2;border-radius:14px}
+  .sr-item.selected .sr-num{background:#dc2626}
   .sr-num{flex:0 0 auto;width:26px;height:26px;margin-top:1px;border-radius:50%;background:#f97316;color:#fff;border:2px solid #fff;box-shadow:0 3px 10px rgba(249,115,22,.35);display:grid;place-items:center;font-size:11.5px;font-weight:900}
   .sr-main{flex:1;min-width:0;text-align:left;border:0;background:transparent;padding:0;cursor:pointer;color:var(--ink)}
   .sr-main b{font-size:14px}
@@ -4077,14 +4079,15 @@ function fitAllPlaces(){
  renderMap();
  setTimeout(()=>{if(mapOverview)renderMap();},280);
 }
-function panToPlaceVisible(p,bottomPad){
- // 핀이 하단 시트에 가려지지 않도록, 시트 높이의 절반만큼 중심을 아래로 옮겨 이동한다. 줌은 바꾸지 않는다.
+function panToPlaceVisible(p,bottomPad,leftPad){
+ // 핀이 하단 시트/왼쪽 카드에 가려지지 않도록 중심을 옮겨 핀을 보이는 영역 가운데에 둔다. 줌은 바꾸지 않는다.
  const target=new google.maps.LatLng(p.lat,p.lng);
  const proj=gmap.getProjection();
- if(!proj||!bottomPad){gmap.panTo(target);return;}
+ if(!proj||(!bottomPad&&!leftPad)){gmap.panTo(target);return;}
  const point=proj.fromLatLngToPoint(target);
  const scale=Math.pow(2,gmap.getZoom()||12);
- point.y+=(bottomPad/2)/scale;
+ point.y+=((bottomPad||0)/2)/scale;
+ point.x-=((leftPad||0)/2)/scale;
  gmap.panTo(proj.fromPointToLatLng(point));
 }
 function clearMapOverlays(){
@@ -4366,6 +4369,7 @@ function renderSearchMarkers(items){
  items.forEach((it,i)=>{
   if(!Number.isFinite(it.lat)||!Number.isFinite(it.lng))return;
   const marker=addMapMarker(it,i+1,(i+1)+'. '+it.name,'#f97316',15,()=>previewSearchResult(i),900+i);
+  marker.__rpSearchIndex=i;
   gsearchMarkers.push(marker);
  });
  // 핀이 목록 패널/일정 시트 뒤에 가려지지 않게 보이는 지도 영역 안으로 맞춘다.
@@ -4438,18 +4442,56 @@ function renderSearchResults(title,items,note){
   }catch(e){}
  });
 }
+function highlightSearchMarker(i){
+ // 누른 핀만 크게·빨갛게 키우고 잠깐 튀게 해서 다른 번호 핀 사이에서 바로 보이게 한다.
+ gsearchMarkers.forEach(marker=>{
+  const selected=marker.__rpSearchIndex===i;
+  marker.setIcon({path:google.maps.SymbolPath.CIRCLE,scale:selected?22:15,fillColor:selected?'#dc2626':'#f97316',fillOpacity:1,strokeColor:'#fff',strokeWeight:selected?4:3});
+  marker.setLabel({text:String((marker.__rpSearchIndex||0)+1),color:'#fff',fontWeight:'900',fontSize:selected?'15px':'13px'});
+  marker.setZIndex(selected?2000:900+(marker.__rpSearchIndex||0));
+  if(selected&&google.maps.Animation){
+   marker.setAnimation(google.maps.Animation.BOUNCE);
+   setTimeout(()=>{try{marker.setAnimation(null);}catch(e){}},1400);
+  }else if(marker.setAnimation)marker.setAnimation(null);
+ });
+ const panel=document.querySelector('#searchResults');
+ if(panel)panel.querySelectorAll('.sr-item').forEach((row,ri)=>row.classList.toggle('selected',ri===i));
+}
 function previewSearchResult(i){
  const it=searchResultsData[i];if(!it)return;
  // 한 번에 하나의 창만: 목록 패널은 숨기고 장소 카드만 보여준다.
  // 번호 핀과 목록 데이터는 유지해 카드를 닫으면 목록으로 돌아온다.
  const panel=document.querySelector('#searchResults');
  if(panel&&!panel.hidden){panel.hidden=true;searchPanelSuspended=true;}
+ highlightSearchMarker(i);
  previewPlace(it.placeId,it.lat,it.lng,{
   name:it.name,address:it.address,rating:it.rating,userRatingCount:it.userRatingCount,
   photoUrl:'',reviews:[],todayHours:'',placeId:it.placeId,lat:it.lat,lng:it.lng,
   types:it.types||[],primaryType:it.primaryType||'',primaryTypeDisplayName:placeTypeDisplayNameOf(it),
   utcOffsetMinutes:it.utcOffsetMinutes
  },{keepSearchResults:true});
+ // 카드가 뜬 뒤 카드가 가리는 영역을 빼고 핀을 보이는 영역 가운데로 다시 맞춘다.
+ requestAnimationFrame(()=>{
+  if(!gmap||!mapsReady)return;
+  const mapEl=document.querySelector('#map'),card=document.querySelector('#poiCard');
+  if(!mapEl)return;
+  const mapRect=mapEl.getBoundingClientRect();
+  let bottomPad=0,leftPad=0;
+  if(card&&!card.hidden){
+   const cardRect=card.getBoundingClientRect();
+   const overlaps=cardRect.bottom>mapRect.top&&cardRect.top<mapRect.bottom&&cardRect.right>mapRect.left&&cardRect.left<mapRect.right;
+   if(overlaps){
+    if(cardRect.width>mapRect.width*0.6)bottomPad=Math.max(0,Math.round(mapRect.bottom-cardRect.top+16));
+    else if(cardRect.left-mapRect.left<mapRect.width*0.4)leftPad=Math.max(0,Math.round(cardRect.right-mapRect.left+16));
+   }
+  }
+  if(!bottomPad){
+   const sheet=document.querySelector('#screen-planner aside');
+   if(sheet&&window.matchMedia&&window.matchMedia('(max-width:760px)').matches)bottomPad=Math.round(sheet.offsetHeight)+28;
+  }
+  if((gmap.getZoom()||12)<15)gmap.setZoom(15);
+  panToPlaceVisible(it,Math.min(bottomPad,Math.round(mapRect.height*0.82)),Math.min(leftPad,Math.round(mapRect.width*0.7)));
+ });
 }
 function isFoodCategoryPlace(item,label){
  const types=[item.primaryType,...(item.types||[])].filter(Boolean);
