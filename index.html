@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-317';
+window.__RP_BUILD='2026-12-15-318';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -420,7 +420,7 @@ setTimeout(function(){
   .sheet-handle:before{content:"";width:46px;height:5px;border-radius:999px;background:#cbd5e1;transition:background .15s ease,width .15s ease}
   .sheet-handle:hover:before,.sheet-handle:active:before,.sheet-handle:focus-visible:before{background:var(--blue);width:58px}
   .sheet-handle:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
-  .sheet-scroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .sheet-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
   .poi-card{bottom:min(calc(var(--sheet-h,52%) + 12px),40%)}
   /* 카테고리 빠른 검색 버튼 */
   .cat-bar{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding:2px 1px;scrollbar-width:none}
@@ -9494,18 +9494,21 @@ if(sheetHandle){
 }
 if(sheetScroll){
  let sheetTouch=null;
- sheetScroll.addEventListener('touchstart',e=>{const t=e.touches[0];sheetTouch={y:t.clientY,ratio:sheetRatio,atTop:sheetScroll.scrollTop<=0};},{passive:true});
+ sheetScroll.addEventListener('touchstart',e=>{const t=e.touches[0];sheetTouch={y:t.clientY,ratio:sheetRatio,atTop:sheetScroll.scrollTop<=0,dragged:false};},{passive:true});
  sheetScroll.addEventListener('touchmove',e=>{
   if(!sheetTouch||plannerAside.classList.contains('searching'))return;
   const t=e.touches[0],dy=t.clientY-sheetTouch.y;
-  // 목록 맨 위에서 아래로 끌면 시트를 낮추고, 시트가 전체가 아닐 때 위로 끌면 먼저 시트를 올린다.
-  if(sheetTouch.atTop&&((dy>8&&sheetRatio>25)||(dy<-8&&sheetRatio<85))){
+  // 목록 맨 위에서 아래로 끌 때만 시트를 낮춘다. 위로 끌면 가로채지 않아
+  // 일정카드 목록이 바로 스크롤돼 아래 카드가 끌려 내려온다.
+  // (시트를 올리는 건 위쪽 손잡이를 끌어서 한다.)
+  if(sheetTouch.atTop&&dy>8&&sheetTouch.ratio>25){
    e.preventDefault();
+   sheetTouch.dragged=true;
    const mainEl=plannerAside.closest('main');
    applySheetRatio(sheetTouch.ratio-dy/(mainEl?mainEl.clientHeight:600)*100);
   }
  },{passive:false});
- const endSheetTouch=()=>{if(sheetTouch){sheetTouch=null;snapSheetRatio();}};
+ const endSheetTouch=()=>{if(sheetTouch){const dragged=sheetTouch.dragged;sheetTouch=null;if(dragged)snapSheetRatio();}};
  sheetScroll.addEventListener('touchend',endSheetTouch,{passive:true});
  sheetScroll.addEventListener('touchcancel',endSheetTouch,{passive:true});
 }
