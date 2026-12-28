@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-303';
+window.__RP_BUILD='2026-12-15-304';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -3248,8 +3248,9 @@ function renderAccountBar(){
  document.querySelectorAll('#accountAvatar,[data-account-avatar]').forEach(avatar=>{if(currentUser&&currentUser.avatarUrl)avatar.innerHTML='<img src="'+esc(currentUser.avatarUrl)+'" alt="">';else if(avatarText)avatar.textContent=avatarText;else avatar.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 3.8-6 8-6s7.2 2 8 6"/></svg>';});
  if(!bar)return;
  if(currentUser){
-  bar.innerHTML='<div><b>'+esc(currentUser.nickname||'트립툴 사용자')+'님</b><span>'+esc(currentUser.provider==='kakao'?'카카오':'Google')+' 로그인 중'+(currentUser.email?' · '+esc(currentUser.email):'')+'</span></div><button class="account-btn" type="button" onclick="logout()">로그아웃</button>';
+  bar.innerHTML='';bar.style.display='none';
  }else{
+  bar.style.display='';
   bar.innerHTML='<div><b>둘러보기 중</b><span>로그인하면 기기가 바뀌어도 여행이 이어져요.</span></div><button class="account-btn" type="button" onclick="showScreen(\'login\')">로그인</button>';
  }
 }
