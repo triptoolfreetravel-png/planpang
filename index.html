@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-327';
+window.__RP_BUILD='2026-12-15-328';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -9545,10 +9545,26 @@ function applySheetRatio(ratio){
  document.documentElement.style.setProperty('--sheet-h',sheetRatio+'%');
  if(sheetHandle)sheetHandle.setAttribute('aria-valuenow',String(Math.round(sheetRatio)));
 }
-function snapSheetRatio(){
- const snapped=SHEET_SNAPS.reduce((best,v)=>Math.abs(v-sheetRatio)<Math.abs(best-sheetRatio)?v:best,SHEET_SNAPS[0]);
+function snapSheetRatio(startRatio,velocityY){
+ // velocityY: 위로 던지는 속도(px/ms, 양수=위). 짧게 던져도 원래 자리로
+ // 되돌아가지 않고 시작 높이에서 한 단계(하단→중앙→상단) 자석처럼 붙는다.
+ // 천천히 멀리 끌었으면 끌고 간 위치에서 가장 가까운 높이에 붙는다.
+ let snapped=SHEET_SNAPS.reduce((best,v)=>Math.abs(v-sheetRatio)<Math.abs(best-sheetRatio)?v:best,SHEET_SNAPS[0]);
+ if(Number.isFinite(startRatio)&&Number.isFinite(velocityY)&&Math.abs(velocityY)>0.3){
+  const startIdx=SHEET_SNAPS.reduce((best,v,i)=>Math.abs(v-startRatio)<Math.abs(SHEET_SNAPS[best]-startRatio)?i:best,0);
+  if(velocityY>0)snapped=Math.max(snapped,SHEET_SNAPS[Math.min(SHEET_SNAPS.length-1,startIdx+1)]);
+  else snapped=Math.min(snapped,SHEET_SNAPS[Math.max(0,startIdx-1)]);
+ }
  applySheetRatio(snapped);
  try{localStorage.setItem('rp-sheet-ratio',String(snapped));}catch(e){}
+}
+function sheetFlickVelocity(samples,endY,endT){
+ if(!samples||!samples.length)return 0;
+ const recent=samples.filter(p=>endT-p.t<=120);
+ const first=recent.length?recent[0]:samples[samples.length-1];
+ const dt=endT-first.t;
+ if(dt<16)return 0;
+ return (first.y-endY)/dt;
 }
 applySheetRatio(sheetRatio);
 if(sheetHandle){
@@ -9557,20 +9573,23 @@ if(sheetHandle){
   const mainEl=plannerAside.closest('main');
   if(!mainEl||plannerAside.classList.contains('searching'))return;
   e.preventDefault();
-  sheetDrag={id:e.pointerId,startY:e.clientY,startRatio:plannerAside.offsetHeight/mainEl.clientHeight*100,mainHeight:mainEl.clientHeight};
+  sheetDrag={id:e.pointerId,startY:e.clientY,startRatio:plannerAside.offsetHeight/mainEl.clientHeight*100,startSnap:sheetRatio,mainHeight:mainEl.clientHeight,samples:[{y:e.clientY,t:e.timeStamp}]};
   plannerAside.classList.add('sheet-dragging');
   try{sheetHandle.setPointerCapture(e.pointerId);}catch(err){}
  });
  sheetHandle.addEventListener('pointermove',e=>{
   if(!sheetDrag||e.pointerId!==sheetDrag.id)return;
   e.preventDefault();
+  sheetDrag.samples.push({y:e.clientY,t:e.timeStamp});
+  if(sheetDrag.samples.length>12)sheetDrag.samples.shift();
   applySheetRatio(sheetDrag.startRatio+(sheetDrag.startY-e.clientY)/sheetDrag.mainHeight*100);
  });
  const endSheetDrag=e=>{
   if(!sheetDrag||e.pointerId!==sheetDrag.id)return;
-  sheetDrag=null;
+  const drag=sheetDrag;sheetDrag=null;
   plannerAside.classList.remove('sheet-dragging');
-  snapSheetRatio();
+  const moved=Math.abs(e.clientY-drag.startY);
+  snapSheetRatio(drag.startSnap,moved>10?sheetFlickVelocity(drag.samples,e.clientY,e.timeStamp):0);
  };
  sheetHandle.addEventListener('pointerup',endSheetDrag);
  sheetHandle.addEventListener('pointercancel',endSheetDrag);
@@ -9584,13 +9603,15 @@ if(sheetHandle){
 }
 if(sheetScroll){
  let sheetTouch=null;
- sheetScroll.addEventListener('touchstart',e=>{const t=e.touches[0];sheetTouch={y:t.clientY,ratio:sheetRatio,atTop:sheetScroll.scrollTop<=0,dragged:false};},{passive:true});
+ sheetScroll.addEventListener('touchstart',e=>{const t=e.touches[0];sheetTouch={y:t.clientY,ratio:sheetRatio,atTop:sheetScroll.scrollTop<=0,dragged:false,samples:[{y:t.clientY,t:e.timeStamp}]};},{passive:true});
  sheetScroll.addEventListener('touchmove',e=>{
   if(!sheetTouch||plannerAside.classList.contains('searching'))return;
   const t=e.touches[0],dy=t.clientY-sheetTouch.y;
   // 목록 맨 위에서 아래로 끌 때만 시트를 낮춘다. 위로 끌면 가로채지 않아
   // 일정카드 목록이 바로 스크롤돼 아래 카드가 끌려 내려온다.
   // (시트를 올리는 건 위쪽 손잡이를 끌어서 한다.)
+  sheetTouch.samples.push({y:t.clientY,t:e.timeStamp});
+  if(sheetTouch.samples.length>12)sheetTouch.samples.shift();
   if(sheetTouch.atTop&&dy>8&&sheetTouch.ratio>25){
    e.preventDefault();
    sheetTouch.dragged=true;
@@ -9598,7 +9619,7 @@ if(sheetScroll){
    applySheetRatio(sheetTouch.ratio-dy/(mainEl?mainEl.clientHeight:600)*100);
   }
  },{passive:false});
- const endSheetTouch=()=>{if(sheetTouch){const dragged=sheetTouch.dragged;sheetTouch=null;if(dragged)snapSheetRatio();}};
+ const endSheetTouch=e=>{if(sheetTouch){const touch=sheetTouch;sheetTouch=null;if(touch.dragged){const t=e.changedTouches&&e.changedTouches[0];const endY=t?t.clientY:touch.y;snapSheetRatio(touch.ratio,Math.abs(endY-touch.y)>10?sheetFlickVelocity(touch.samples,endY,e.timeStamp):0);}}};
  sheetScroll.addEventListener('touchend',endSheetTouch,{passive:true});
  sheetScroll.addEventListener('touchcancel',endSheetTouch,{passive:true});
 }
