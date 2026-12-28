@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-322';
+window.__RP_BUILD='2026-12-15-323';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -1447,6 +1447,27 @@ let rpHistEntries=[];    // pushState한 가짜 항목 순서 (레이어 이름 
 let rpHistOpenedAt={};   // 레이어가 열린 시각 (여는 클릭이 바깥 클릭으로 오인돼 바로 닫히는 것 방지)
 let rpHistPopping=false; // popstate로 닫는 중
 let rpSwipeFiredAt=0;    // 가장자리 제스처가 방금 닫았는지 (중복 popstate 방지)
+let rpPlannerExitArmedAt=0; // 모바일 일정 시트 맨 아래에서 한 번 민 시각 (한 번 더 밀면 나가기)
+// 모바일 일정 시트 왼쪽 밀기/뒤로가기 단계: 상단·중단이면 맨 아래로 내리고,
+// 맨 아래면 토스트로 알린 뒤 한 번 더 밀어야 메인으로 나간다.
+// true를 돌려주면 이번 밀기는 여기서 소비된 것이라 화면을 나가지 않는다.
+function rpPlannerBackGuard(){
+ if(window.innerWidth>760)return false;
+ if(!document.querySelector('#screen-planner.active'))return false;
+ const aside=document.querySelector('#screen-planner aside');
+ const searching=!!(aside&&aside.classList.contains('searching'));
+ if(searching||(typeof sheetRatio!=='undefined'&&sheetRatio>30)){
+  rpPlannerExitArmedAt=0;
+  if(searching){aside.classList.remove('searching');const ae=document.activeElement;if(ae&&ae.blur)ae.blur();}
+  if(typeof applySheetRatio==='function')applySheetRatio(25);
+  try{localStorage.setItem('rp-sheet-ratio','25');}catch(e){}
+  return true;
+ }
+ if(Date.now()-rpPlannerExitArmedAt<2500){rpPlannerExitArmedAt=0;return false;}
+ rpPlannerExitArmedAt=Date.now();
+ if(typeof showAppToast==='function')showAppToast('한 번 더 밀면 나가져요.');
+ return true;
+}
 function rpHistPush(layer){
  rpHistOpenedAt[layer]=Date.now();
  const i=rpHistStack.indexOf(layer);
@@ -1524,6 +1545,12 @@ window.addEventListener('popstate',e=>{
  if(layer==='modal:aiModal'&&typeof aiFillRunning!=='undefined'&&aiFillRunning){
   // AI 실행 중에는 모달을 닫지 않고 항목을 다시 쌓아 제자리에 머문다.
   rpHistEntries.push(layer);
+  try{history.pushState({rp:rpHistEntries.length},'');}catch(err){}
+  return;
+ }
+ if(layer==='planner'&&rpPlannerBackGuard()){
+  // 시트 내리기/나가기 안내로 소비했으니 플래너 항목을 다시 쌓아 제자리에 머문다.
+  rpHistEntries.push('planner');
   try{history.pushState({rp:rpHistEntries.length},'');}catch(err){}
   return;
  }
@@ -9503,6 +9530,7 @@ let sheetRatio=52;
 try{const savedSheetRatio=Number(localStorage.getItem('rp-sheet-ratio'));if(SHEET_SNAPS.includes(savedSheetRatio))sheetRatio=savedSheetRatio;}catch(e){}
 function applySheetRatio(ratio){
  sheetRatio=Math.max(20,Math.min(85,ratio));
+ if(sheetRatio>30)rpPlannerExitArmedAt=0; // 시트를 다시 올리면 나가기 안내 단계는 처음부터
  document.documentElement.style.setProperty('--sheet-h',sheetRatio+'%');
  if(sheetHandle)sheetHandle.setAttribute('aria-valuenow',String(Math.round(sheetRatio)));
 }
@@ -11099,6 +11127,8 @@ async function runAiFillAllDays(){
  function closeTopmost(){
   // 히스토리 스택 맨 위 레이어부터 닫는다 (메뉴·자동완성·카드·목록·모달 공통 규칙).
   const layer=rpHistStack[rpHistStack.length-1];
+  // 플래너가 맨 위면 시트 높이 단계부터: 상단·중단은 맨 아래로, 맨 아래는 안내 후 한 번 더 밀어야 나간다.
+  if((!layer||layer==='planner')&&rpPlannerBackGuard())return true;
   if(layer){rpCloseLayer(layer);return true;} // AI 실행 중처럼 닫히지 않은 경우에도 뒤 화면으로 넘어가지 않는다
   if(document.querySelector('#screen-planner.active')){showScreen('home');return true;}
   return false;
@@ -12333,7 +12363,7 @@ function showScreen(name){
  if(name==='home'&&!window.__RP_KAKAO_INAPP&&!(window.matchMedia&&window.matchMedia('(max-width:760px)').matches))ensureMapsInit();
  if(name==='planner'||name==='create')ensureMapsInit();
  if(name==='home')[0,80,350,900].forEach(ms=>setTimeout(()=>{ensureMapsInit();renderWorldMap();},ms));
- if(name==='planner'){rpHistPush('planner');[0,80,350].forEach(ms=>setTimeout(()=>{if(!document.querySelector('#screen-planner.active'))return;ensureMapsInit();ensureGoogleMap();render()},ms))}
+ if(name==='planner'){rpPlannerExitArmedAt=0;rpHistPush('planner');[0,80,350].forEach(ms=>setTimeout(()=>{if(!document.querySelector('#screen-planner.active'))return;ensureMapsInit();ensureGoogleMap();render()},ms))}
 }
 
 
