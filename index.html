@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-276';
+window.__RP_BUILD='2026-12-15-277';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -9162,8 +9162,15 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
      +verifiedCandidates.filter(v=>isTransitHubPlace(v.place,v.candidate)&&((verified.placeId&&v.place.placeId===verified.placeId)||v.place.name===verified.name)).length
     :0;
    if(transitHub&&sameHubCount>=2){skipped++;continue;} // 같은 거점은 출발·복귀 두 번까지만
-   if(!transitHub&&((verified.placeId&&otherIds.has(verified.placeId))||otherNames.has(verified.name)||otherAliasKeys.has(baliAliasKey(verified.name)))){
-    skipped++;continue; // 전체 채우기에서 다른 날짜와 같은 장소를 반복하지 않는다. 이동 거점은 예외.
+   const userRequestedPlace=!!candidate.mustVisitFor&&mustItems.some(item=>mustItemRepresented(item,[{name:candidate.name,mustVisitFor:candidate.mustVisitFor}],city))
+    ||mustItems.some(item=>mustItemRepresented(item,[verified],city));
+   const otherNormNames=new Set((otherDaysPlaces||[]).map(p=>normPlaceText(p.name)).filter(Boolean));
+   const dupOtherDay=!transitHub&&((verified.placeId&&otherIds.has(verified.placeId))||otherNames.has(verified.name)
+    ||otherNormNames.has(normPlaceText(verified.name))||otherNormNames.has(normPlaceText(candidate.name))
+    ||otherNormNames.has(normPlaceText(candidate.localName))||otherAliasKeys.has(baliAliasKey(verified.name))
+    ||(otherDaysPlaces||[]).some(p=>Number.isFinite(p.lat)&&Number.isFinite(verified.lat)&&aiDistanceKm(verified,p)<0.08&&!isTransitHubPlace(p)));
+   if(dupOtherDay&&!userRequestedPlace){
+    skipped++;continue; // 다른 날짜와 같은 장소는 반복하지 않는다. 사용자 명시 요청·이동 거점만 예외.
    }
    if(!transitHub&&((verified.placeId&&existingIds.has(verified.placeId))||existingNames.has(verified.name))){
     // 이미 일정에 있는 같은 장소면 표기가 달라도 반영으로 표시한다.
@@ -9283,6 +9290,97 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
     day.places=day.places.filter(pl=>pl!==removed);added--;
    }
   }
+  // 점심·저녁 보장: 카드 수와 무관하게 저녁까지 먹어야 하루가 끝난다.
+  // AI가 식당을 빠뜨리면 마지막 장소 근처 검증된 식당으로 채우고,
+  // 자리가 부족하면 카페·쇼핑·관광부터 줄인다. 베이커리·카페로 끝내지 않는다.
+  if(day.places.length&&!/저녁\s*(생략|없이|안\s*먹)|점심까지만/.test(inputs.extraRequest||'')){
+   const mealRoleOfPlace=p=>{
+    if(!p||p.tag!=='맛집')return '';
+    const t=[p.name,p.aiReason,p.mustVisitFor].filter(Boolean).join(' ');
+    if(/아침\s*식사|조식|브런치|breakfast|brunch/i.test(t))return 'breakfast';
+    if(/저녁|dinner/i.test(t))return 'dinner';
+    if(/점심|lunch/i.test(t))return 'lunch';
+    return 'meal';
+   };
+   const missingMealRoles=()=>{
+    const rests=day.places.filter(p=>p.tag==='맛집'&&mealRoleOfPlace(p)!=='breakfast');
+    if(rests.length>=2)return [];
+    if(!rests.length)return ['lunch','dinner'];
+    const role=mealRoleOfPlace(rests[0]);
+    if(role==='dinner')return ['lunch'];
+    if(role==='lunch')return ['dinner'];
+    return day.places.indexOf(rests[0])<day.places.length/2?['dinner']:['lunch'];
+   };
+   const openDuringMeal=(place,role)=>{
+    const periods=candidateOpeningPeriods(place);
+    const dateText=day.dateISO||day.date||'';
+    if(!periods||!/^\d{4}-\d{2}-\d{2}/.test(dateText))return true;
+    const weekday=new Date(dateText.slice(0,10)+'T00:00:00Z').getUTCDay();
+    const win=role==='dinner'?[1050,1200]:[690,810];
+    return periods.some(([d,open,close])=>{
+     const spans=[];
+     if(d===weekday)spans.push([open,close<=open?close+1440:close]);
+     if(d===(weekday+6)%7&&close<=open)spans.push([open-1440,close]);
+     return spans.some(([a,b])=>a<=win[1]-30&&b>=win[0]+30);
+    });
+   };
+   const findNearbyMeal=async(role)=>{
+    if(!mapsReady||!window.google||!google.maps)return null;
+    const sights=day.places.filter(p=>Number.isFinite(p.lat)&&p.tag!=='맛집'&&p.tag!=='카페'&&!isLodgingMovePlace(p));
+    const anchorPlace=(role==='dinner'?sights[sights.length-1]:sights[0])
+     ||day.places.find(p=>Number.isFinite(p.lat));
+    if(!anchorPlace)return null;
+    try{
+     const {Place,SearchNearbyRankPreference}=await google.maps.importLibrary('places');
+     const req={fields:CANDIDATE_DETAIL_FIELDS,
+      locationRestriction:{center:{lat:anchorPlace.lat,lng:anchorPlace.lng},radius:2500},
+      includedPrimaryTypes:['restaurant'],maxResultCount:20,language:'ko'};
+     if(SearchNearbyRankPreference)req.rankPreference=SearchNearbyRankPreference.DISTANCE;
+     const {places}=await Place.searchNearby(req);
+     let pairs=(places||[]).map(p=>({place:p,item:normalizeSearchPlace(p,anchorPlace)})).filter(x=>x.item
+      &&isFoodCategoryPlace(x.item,'맛집')
+      &&!(x.item.placeId&&existingIds.has(x.item.placeId))&&!existingNames.has(x.item.name)
+      &&!(x.item.placeId&&otherIds.has(x.item.placeId))&&!otherNames.has(x.item.name)
+      &&!(otherDaysPlaces||[]).some(p=>Number.isFinite(p.lat)&&aiDistanceKm(x.item,p)<0.08)
+      &&openDuringMeal(x.place,role));
+     const steps=[{minReviews:50,minRating:4.3},{minReviews:30,minRating:4.2},{minReviews:10,minRating:4.0}];
+     let chosen=[];
+     for(const s of steps){
+      chosen=pairs.filter(x=>(x.item.userRatingCount||0)>=s.minReviews&&(x.item.rating||0)>=s.minRating);
+      if(chosen.length)break;
+     }
+     chosen.sort((a,b)=>(Math.log10((b.item.userRatingCount||0)+1)*2+(b.item.rating||0)*1.5-Math.min(b.item.dist||0,3000)/1500)
+      -(Math.log10((a.item.userRatingCount||0)+1)*2+(a.item.rating||0)*1.5-Math.min(a.item.dist||0,3000)/1500));
+     const hit=chosen[0];
+     if(!hit)return null;
+     const it=hit.item;
+     return {name:it.name,meta:it.address||'AI가 추천한 장소',tag:'맛집',cls:'food',
+      lat:it.lat,lng:it.lng,placeId:it.placeId,address:it.address,
+      rating:it.rating,userRatingCount:it.userRatingCount,types:it.types,primaryType:it.primaryType,
+      primaryTypeDisplayName:it.primaryTypeDisplayName,utcOffsetMinutes:it.utcOffsetMinutes,
+      openingPeriods:candidateOpeningPeriods(hit.place),cityName:city.name,
+      aiReason:(role==='dinner'?'저녁으로 ':'점심으로 ')+'앞 일정 근처에서 동선을 꺾지 않고 먹어요',
+      mustVisitFor:'',aiGenerated:true,stayMinutes:role==='dinner'?90:75,
+      aiOrderIndex:role==='dinner'?99:1.5};
+    }catch(e){console.warn('[routepang] 식사 보완 검색 실패',e);return null;}
+   };
+   for(const role of missingMealRoles()){
+    const meal=await findNearbyMeal(role);
+    if(!meal)continue;
+    // 자리가 부족하면 요청하지 않은 카페·쇼핑·관광부터 줄여 식사 자리를 만든다.
+    while(day.places.length>=dayPlaceCap()){
+     const idx=addedThisRun.map((a,i)=>(!a.must&&a.place.tag!=='맛집')?i:-1).filter(i=>i>=0).pop();
+     if(idx===undefined)break;
+     const removed=addedThisRun.splice(idx,1)[0].place;
+     day.places=day.places.filter(pl=>pl!==removed);
+     if(removed.placeId)existingIds.delete(removed.placeId);
+     existingNames.delete(removed.name);added--;
+    }
+    day.places.push(meal);addedThisRun.push({place:meal,must:false});
+    if(meal.placeId)existingIds.add(meal.placeId);
+    existingNames.add(meal.name);added++;
+   }
+  }
   const aiAnchor=(()=>{const endpoints=lodgingEndpointsForDay(trip,dayIndex);const center=cityCenterOf(city);return {start:lodgingHasCoords(endpoints.start)?endpoints.start:center,end:lodgingHasCoords(endpoints.end)?endpoints.end:center};})();
   // 권역·평점·식사 골격·최종 순서는 서버가 한 번만 판정한다.
   {
@@ -9355,7 +9453,7 @@ async function runAiFillDay(options={}){
  setAiStatus('AI가 <b>'+esc(city.name)+' '+esc(day.label)+'</b> 동선을 짜고 있어요…');
  showAiLoading(city.name,day.label);
  try{
-  const result=await fillAiOneDay({trip,dayIndex,rebuildMode,inputs,fillScope:'day'});
+  const result=await fillAiOneDay({trip,dayIndex,rebuildMode,inputs,fillScope:'day',otherDaysPlaces:daysData.flatMap((d,i)=>i===dayIndex?[]:d.places)});
   setAiStatus(result.resultHtml);
   aiFillRunning=false;
   document.querySelector('#aiModal').classList.remove('active');
