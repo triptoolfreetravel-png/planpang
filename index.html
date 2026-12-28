@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-308';
+window.__RP_BUILD='2026-12-15-309';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -2022,7 +2022,7 @@ function tripPinShape(t){if(!t)return 'plane';const local=localPinShapes()[t.id]
 function setTripPinShape(trip,shape){
  const id=validPinShape(shape);
  if(trip.sample||trip._shared){const map=localPinShapes();map[trip.id]=id;storageSet(PIN_SHAPES_KEY,JSON.stringify(map));}
- else{trip.pinShape=id;persistTripCopy(trip);}
+ else{trip.pinShape=id;persistTripCopy(trip,{skipListRenderOnSave:true});}
  showAppToast('핀 모양을 '+pinShapeLabel(id)+'(으)로 바꿨어요.');
  renderTripList();
 }
@@ -3909,12 +3909,12 @@ function convertSampleToMyTrip(sample){
  renderTripList();updatePlannerHeader();
  return copy;
 }
-function persistTripCopy(trip){
+function persistTripCopy(trip,options={}){
  if(!trip||trip.sample)return;
  trip._updatedAt=new Date().toISOString();if(!trip._createdAt)trip._createdAt=trip._updatedAt;
  lastSeenSnapshots.set(trip.id,tripSnapshot(trip));dirtyTripIds.add(trip.id);writeTripsBackup();
  if(!authInitialized)return;
- clearTimeout(saveTimers.get(trip.id));saveTimers.set(trip.id,setTimeout(()=>saveTripToServer(trip.id),800));
+ clearTimeout(saveTimers.get(trip.id));saveTimers.set(trip.id,setTimeout(()=>saveTripToServer(trip.id,{skipListRender:!!options.skipListRenderOnSave}),800));
 }
 function schedulePersistActiveTrip(){
  let trip=activeTrip;
@@ -3978,7 +3978,8 @@ async function saveTripToServer(id,options={}){
   if(payload.trip){
    if(payload.trip.createdAt)trip._createdAt=payload.trip.createdAt;
    if(payload.trip.updatedAt)trip._updatedAt=payload.trip.updatedAt;
-   sortMyTrips();renderTripList();
+   // 핀 모양처럼 이미 화면에 반영한 변경은 저장 완료 뒤 목록을 또 그리지 않는다(두 번 고쳐지는 느낌 방지).
+   if(!options.skipListRender){sortMyTrips();renderTripList();}
   }
   if(deletedTripIds.has(id)){
    // 삭제와 겹친 저장이 여행을 되살렸으면 곧바로 다시 지운다.
@@ -8780,9 +8781,17 @@ function refreshAiModalState(){
    :(aiFillScope==='all'?'<b>전체 '+daysData.length+'일</b> 동선을 날짜 순서대로 AI가 무료로 채워드려요. 실제 장소만 확인해서 넣어요.':'<b>'+esc(day.label)+' · '+esc(city.name)+'</b> 동선을 AI가 무료로 채워드려요. 실제 장소만 확인해서 넣어요.'));
  }
 }
-let appToastTimer=null;
+let appToastTimer=null,lastAppToastKey='',lastAppToastAt=0;
 function showAppToast(message,actionLabel,actionName,durationMs){
  const toast=document.querySelector('#appToast');if(!toast)return;
+ // 같은 알림이 이미 떠 있으면 애니메이션을 다시 시작하지 않고 시간만 늘린다(두 번 뜨는 느낌 방지).
+ const toastKey=message+'|'+(actionLabel||'');
+ if(toastKey===lastAppToastKey&&!toast.hidden&&Date.now()-lastAppToastAt<2500){
+  clearTimeout(appToastTimer);
+  appToastTimer=setTimeout(()=>{toast.hidden=true;toast.classList.remove('show');},durationMs||3000);
+  return;
+ }
+ lastAppToastKey=toastKey;lastAppToastAt=Date.now();
  try{closePlannerMenu();closePlaceMenus();}catch(e){}
  toast.querySelector('[data-toast-text]').textContent=message;
  const action=toast.querySelector('[data-toast-action]');
@@ -8792,7 +8801,7 @@ function showAppToast(message,actionLabel,actionName,durationMs){
  clearTimeout(appToastTimer);
  appToastTimer=setTimeout(()=>{toast.hidden=true;toast.classList.remove('show');},durationMs||3000);
 }
-function closeAppToast(){const toast=document.querySelector('#appToast');if(toast){toast.hidden=true;toast.classList.remove('show');}clearTimeout(appToastTimer);}
+function closeAppToast(){const toast=document.querySelector('#appToast');if(toast){toast.hidden=true;toast.classList.remove('show');}clearTimeout(appToastTimer);lastAppToastKey='';}
 function openHelpModal(){document.querySelector('#helpModal').classList.add('active');rpHistPush('modal:helpModal');}
 function closeHelpModal(){document.querySelector('#helpModal').classList.remove('active');rpHistClose('modal:helpModal');}
 function openAiModal(){
