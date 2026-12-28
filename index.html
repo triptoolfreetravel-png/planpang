@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-291';
+window.__RP_BUILD='2026-12-15-292';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -6196,7 +6196,11 @@ function scoreImportedPlaceMatch(cand,found,city,queryInfo){
  // 같은 장소가 상호 핵심어를 넣은 변형 검색 여러 개에 반복 등장하면 그 자체가
  // 같은 가게라는 증거다. 첫 등장 순위가 0이 아니라는 이유로 탈락시키지 않는다.
  const jpQueryTopHit=jpQueryCoreHit&&(queryInfo.hits||0)>=2;
- const jpAccepted=jpParts.core.length>0&&(jpCoreVariantHit||jpQueryTopHit)&&(jpAreaInName||jpAreaHit||jpCoreVariantHit)&&jpBranchInName&&jpBranchHit&&jpCategoryHit
+ // 구글 이름에 본점 표기가 빠진 경우도 있다(실측: '신세카이 카와치야').
+ // 상호 핵심어 변형과 지역이 이름에 함께 있고 종류가 맞으면 지점 표기가
+ // 없어도 같은 가게로 본다. 지역만 맞는 다른 본점 가게는 핵심어가 없어 탈락한다.
+ const jpBranchOk=(jpBranchInName&&jpBranchHit)||(jpCoreVariantHit&&jpAreaInName);
+ const jpAccepted=jpParts.core.length>0&&(jpCoreVariantHit||jpQueryTopHit)&&(jpAreaInName||jpAreaHit||jpCoreVariantHit)&&jpBranchOk&&jpCategoryHit
   &&(distanceKm===null||distanceKm<=30);
  const landmarkVariantExact=landmarkVariants.some(v=>foundNameNorm.includes(importedCandidateNorm(v)));
  // 구글 이름이 '츠텐카쿠'처럼 핵심 명칭만으로 돌아오면 공식명 전체와는 안 맞아도
