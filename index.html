@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-307';
+window.__RP_BUILD='2026-12-15-308';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -377,6 +377,11 @@ setTimeout(function(){
   .pin-emoji-grid{grid-template-columns:repeat(6,1fr)}
   .trip-menu .pin-emoji-btn{font-size:20px;padding:6px 0}
   .trip-pin-emoji{display:inline-grid;place-items:center;line-height:1;vertical-align:-4px}
+  .pin-emoji-custom{display:flex;gap:6px;padding:5px 2px 2px}
+  .pin-emoji-custom input{flex:1;min-width:0;height:38px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font:inherit;font-size:19px;text-align:center;outline:none}
+  .pin-emoji-custom input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.14)}
+  .pin-emoji-custom input::placeholder{font-size:12px;font-weight:800;color:var(--muted)}
+  .trip-menu .pin-emoji-apply{flex:0 0 auto;background:var(--blue);color:#fff;padding:0 13px;border-radius:11px;font-size:12.5px}
   .trip-pin-ico{vertical-align:-5px;margin-right:6px}
   .trip-card.is-hidden-trip{opacity:.55}
   .trip-card.menu-open{overflow:visible;z-index:40}
@@ -1989,10 +1994,12 @@ const PIN_SHAPES=[
 const PIN_EMOJIS=['🌸','🍜','🏖️','🗼','🎡','🍺','☕','🛍️','🌙','🐱','🍦','🚂'];
 const PIN_SHAPES_KEY='routepang.tripPinShapes.v1';
 function pinShapeDef(id){return PIN_SHAPES.find(x=>x.id===id)||PIN_SHAPES[0];}
-function pinEmojiOf(id){return (typeof id==='string'&&id.startsWith('emoji:')&&PIN_EMOJIS.includes(id.slice(6)))?id.slice(6):'';}
+function firstGrapheme(v){const t=String(v||'').trim();if(!t)return '';try{const seg=new Intl.Segmenter(undefined,{granularity:'grapheme'});for(const part of seg.segment(t))return part.segment;}catch(e){}return Array.from(t)[0]||'';}
+function isSingleEmoji(v){const e=firstGrapheme(v);if(!e||e!==String(v||'').trim()||e.length>32||/[<>&"'`\\]/.test(e))return '';return /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3)/u.test(e)?e:'';}
+function pinEmojiOf(id){return (typeof id==='string'&&id.startsWith('emoji:'))?isSingleEmoji(id.slice(6)):'';}
 function validPinShape(id){return pinEmojiOf(id)?id:pinShapeDef(id).id;}
 function pinShapeLabel(id){const e=pinEmojiOf(id);return e?e+' 이모지':pinShapeDef(id).label;}
-function pinShapeSvg(id,size){const e=pinEmojiOf(id);if(e)return '<span class="trip-pin-ico trip-pin-emoji" style="width:'+size+'px;height:'+size+'px;font-size:'+Math.round(size*0.92)+'px" aria-hidden="true">'+e+'</span>';const d=pinShapeDef(id);return '<svg class="trip-pin-ico" width="'+size+'" height="'+size+'" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="'+d.color+'" stroke="#ffffff" stroke-width="3"/>'+d.inner+'</svg>';}
+function pinShapeSvg(id,size){const e=pinEmojiOf(id);if(e)return '<span class="trip-pin-ico trip-pin-emoji" style="width:'+size+'px;height:'+size+'px;font-size:'+Math.round(size*0.92)+'px" aria-hidden="true">'+esc(e)+'</span>';const d=pinShapeDef(id);return '<svg class="trip-pin-ico" width="'+size+'" height="'+size+'" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="'+d.color+'" stroke="#ffffff" stroke-width="3"/>'+d.inner+'</svg>';}
 const pinShapeUrlCache={};
 function pinShapeDataUrl(id){
  if(!pinShapeUrlCache[id]){
@@ -2379,7 +2386,7 @@ function renderTripList(){
    `<button type="button" role="menuitem" data-trip-action="duplicate" data-trip-id="${esc(t.id)}">복제</button>`,
    `<button type="button" role="menuitem" class="danger" data-trip-action="delete" data-trip-id="${esc(t.id)}">삭제</button>`,
    `<button type="button" role="menuitem" data-trip-action="${isHidden?'unhide':'hide'}" data-trip-id="${esc(t.id)}">${isHidden?'다시 보이기':'숨기기'}</button>`,
-   `<div class="pin-shape-label">지도 핀 모양</div><div class="pin-shape-grid">${PIN_SHAPES.map(sh=>`<button type="button" class="pin-shape-btn${tripPinShape(t)===sh.id?' selected':''}" data-pin-shape="${sh.id}" data-trip-id="${esc(t.id)}" aria-pressed="${tripPinShape(t)===sh.id?'true':'false'}" aria-label="핀 모양 ${sh.label}">${pinShapeSvg(sh.id,26)}<span>${sh.label}</span></button>`).join('')}</div><div class="pin-shape-label">이모지 핀</div><div class="pin-shape-grid pin-emoji-grid">${PIN_EMOJIS.map(e=>{const id='emoji:'+e;return `<button type="button" class="pin-shape-btn pin-emoji-btn${tripPinShape(t)===id?' selected':''}" data-pin-shape="${id}" data-trip-id="${esc(t.id)}" aria-pressed="${tripPinShape(t)===id?'true':'false'}" aria-label="이모지 핀 ${e}">${e}</button>`;}).join('')}</div>`
+   `<div class="pin-shape-label">지도 핀 모양</div><div class="pin-shape-grid">${PIN_SHAPES.map(sh=>`<button type="button" class="pin-shape-btn${tripPinShape(t)===sh.id?' selected':''}" data-pin-shape="${sh.id}" data-trip-id="${esc(t.id)}" aria-pressed="${tripPinShape(t)===sh.id?'true':'false'}" aria-label="핀 모양 ${sh.label}">${pinShapeSvg(sh.id,26)}<span>${sh.label}</span></button>`).join('')}</div><div class="pin-shape-label">이모지 핀</div><div class="pin-shape-grid pin-emoji-grid">${PIN_EMOJIS.map(e=>{const id='emoji:'+e;return `<button type="button" class="pin-shape-btn pin-emoji-btn${tripPinShape(t)===id?' selected':''}" data-pin-shape="${id}" data-trip-id="${esc(t.id)}" aria-pressed="${tripPinShape(t)===id?'true':'false'}" aria-label="이모지 핀 ${e}">${e}</button>`;}).join('')}</div><div class="pin-emoji-custom"><input type="text" data-pin-emoji-input="${esc(t.id)}" placeholder="직접 입력 😊" aria-label="핀으로 쓸 이모지 직접 입력" autocomplete="off"><button type="button" class="pin-emoji-apply" data-pin-emoji-apply="${esc(t.id)}">적용</button></div>`
   ].join('');
   return `<article class="trip-card${isHidden?' is-hidden-trip':''}" role="button" tabindex="0" data-open-trip="${esc(t.id)}"><button class="trip-menu-btn" type="button" data-trip-menu="${esc(t.id)}" aria-label="${esc(title)} 메뉴" aria-haspopup="menu" aria-expanded="false">···</button><div class="trip-menu" role="menu" data-trip-menu-panel="${esc(t.id)}" hidden>${menuItems}</div><div class="trip-body">${badge?`<span class="badge">${esc(badge)}</span>`:''}<h3>${pinShapeSvg(tripPinShape(t),22)}${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-chip-row"><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div>${countryInfoHtml(t.cities[0])}</div></div></article>`;
  }).join('')+(hiddenCount?`<button class="hidden-trips-toggle" type="button" data-toggle-hidden>${showHiddenTrips?'숨긴 여행 접기':'숨긴 여행 '+hiddenCount+'개 보기'}</button>`:'');
@@ -2421,6 +2428,18 @@ function renderTripList(){
    const trip=trips.find(t=>t.id===btn.dataset.tripId);
    if(trip)setTripPinShape(trip,btn.dataset.pinShape);
   });
+ });
+ wrap.querySelectorAll('[data-pin-emoji-input]').forEach(input=>{
+  const apply=()=>{
+   const emoji=isSingleEmoji(firstGrapheme(input.value));
+   if(!emoji){showAppToast('이모지 하나를 입력해주세요.');input.focus();return;}
+   const trip=trips.find(t=>t.id===input.dataset.pinEmojiInput);
+   if(trip)setTripPinShape(trip,'emoji:'+emoji);
+  };
+  input.addEventListener('click',e=>e.stopPropagation());
+  input.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();apply();}});
+  const btn=wrap.querySelector('[data-pin-emoji-apply="'+CSS.escape(input.dataset.pinEmojiInput)+'"]');
+  if(btn)btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();apply();});
  });
  const hiddenToggle=wrap.querySelector('[data-toggle-hidden]');
  if(hiddenToggle)hiddenToggle.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();showHiddenTrips=!showHiddenTrips;renderTripList();});
