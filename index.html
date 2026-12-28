@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-270';
+window.__RP_BUILD='2026-12-15-271';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -4763,7 +4763,6 @@ function addPoiToFood(kind){
  if(exists)return;
  activeTrip.savedFoodPlaces.push({kind,name:poi.name,address:poi.address||'',rating:poi.rating||null,userRatingCount:poi.userRatingCount||null,lat:poi.lat,lng:poi.lng,placeId:poi.placeId||'',types:placeTypesOf(poi),primaryType:poi.primaryType||'',primaryTypeDisplayName:placeTypeDisplayNameOf(poi),utcOffsetMinutes:Number.isFinite(poi.utcOffsetMinutes)?poi.utcOffsetMinutes:null});
  schedulePersistActiveTrip();
- showAppToast(poi.name+'을(를) '+(kind==='cafe'?'카페':'맛집')+'에 추가했어요. 맛집·카페 탭에서 볼 수 있어요.');
  renderPoiCard(poi);
  if(plannerTab==='food')renderFoodSection(false);if(mapsReady&&gmap)renderMap();
 }
@@ -7639,7 +7638,7 @@ function rpAiVerifyCacheItem(city,placeName,strictName=false){
 }
 
 // ── 맛집·카페 탭 / 다른 날짜로 이동 ─────────────────────
-let foodKind='restaurant',foodStatus='',foodStatusError=false,foodTargetDay=null,foodStatusTimer=null;
+let foodKind='restaurant',foodStatus='',foodStatusError=false,foodTargetDay=null,foodStatusTimer=null,lastDeletedFoodPlace=null;
 function setFoodStatus(msg){foodStatus=msg;clearTimeout(foodStatusTimer);if(msg)foodStatusTimer=setTimeout(()=>{foodStatus='';renderFoodSection(false);},3000);}
 function foodKindLabel(){return foodKind==='cafe'?'카페':'맛집';}
 function foodKindIcon(){return foodKind==='cafe'?'☕':'🥄';}
@@ -7723,15 +7722,24 @@ function addSavedFoodPlace(si){
  const it=(activeTrip.savedFoodPlaces||[])[si];if(!it||foodAlreadyInDay(it,foodTargetDay))return;
  const label=correctedPlaceTag(it,it.kind==='cafe'?'카페':'맛집');
  daysData[foodTargetDay].places.push({name:it.name,meta:it.address||label,tag:label,cls:label==='숙소'?'lodging':'food',lat:it.lat,lng:it.lng,placeId:it.placeId||'',address:it.address||'',rating:it.rating||null,userRatingCount:it.userRatingCount||null,types:it.types||[],primaryType:it.primaryType||'',primaryTypeDisplayName:placeTypeDisplayNameOf(it),cityName:dayCity(activeTrip,foodTargetDay).name,utcOffsetMinutes:Number.isFinite(it.utcOffsetMinutes)?it.utcOffsetMinutes:null,stayMinutes:it.kind==='cafe'?60:75,memo:String(it.memo||'').trim()});
- showAppToast('장소가 추가되었어요');
  if(foodTargetDay===current)render();else{schedulePersistActiveTrip();renderTripList();}
  renderFoodSection(false);if(mapsReady&&gmap)renderMap();
 }
 function deleteSavedFoodPlace(si){
  if(isSampleReadOnly())return;
  const it=(activeTrip.savedFoodPlaces||[])[si];if(!it)return;
+ lastDeletedFoodPlace={tripId:activeTrip.id,index:si,item:JSON.parse(JSON.stringify(it))};
  activeTrip.savedFoodPlaces.splice(si,1);schedulePersistActiveTrip();
- setFoodStatus(it.name+'을(를) 저장한 목록에서 삭제했어요.');
+ setFoodStatus('');
+ renderFoodSection(false);if(mapsReady&&gmap)renderMap();
+ showAppToast(it.name+' 삭제되었어요','되돌리기','undoDeleteSavedFoodPlace()',5000);
+}
+function undoDeleteSavedFoodPlace(){
+ if(!lastDeletedFoodPlace||!activeTrip||lastDeletedFoodPlace.tripId!==activeTrip.id)return;
+ if(!Array.isArray(activeTrip.savedFoodPlaces))activeTrip.savedFoodPlaces=[];
+ const at=Math.min(lastDeletedFoodPlace.index,activeTrip.savedFoodPlaces.length);
+ activeTrip.savedFoodPlaces.splice(at,0,lastDeletedFoodPlace.item);
+ lastDeletedFoodPlace=null;schedulePersistActiveTrip();closeAppToast();
  renderFoodSection(false);if(mapsReady&&gmap)renderMap();
 }
 let movingPlaceIndex=-1;
@@ -8451,7 +8459,7 @@ function refreshAiModalState(){
  }
 }
 let appToastTimer=null;
-function showAppToast(message,actionLabel,actionName){
+function showAppToast(message,actionLabel,actionName,durationMs){
  const toast=document.querySelector('#appToast');if(!toast)return;
  try{closePlannerMenu();closePlaceMenus();}catch(e){}
  toast.querySelector('[data-toast-text]').textContent=message;
@@ -8460,7 +8468,7 @@ function showAppToast(message,actionLabel,actionName){
  toast.hidden=false;
  toast.classList.remove('show');void toast.offsetWidth;toast.classList.add('show');
  clearTimeout(appToastTimer);
- appToastTimer=setTimeout(()=>{toast.hidden=true;toast.classList.remove('show');},3000);
+ appToastTimer=setTimeout(()=>{toast.hidden=true;toast.classList.remove('show');},durationMs||3000);
 }
 function closeAppToast(){const toast=document.querySelector('#appToast');if(toast){toast.hidden=true;toast.classList.remove('show');}clearTimeout(appToastTimer);}
 function openHelpModal(){document.querySelector('#helpModal').classList.add('active');rpHistPush('modal:helpModal');}
