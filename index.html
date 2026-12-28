@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-262';
+window.__RP_BUILD='2026-12-15-263';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -4322,6 +4322,22 @@ function candidateClosedWeekdays(place){
  if(!openDays.size)return null;
  return [0,1,2,3,4,5,6].filter(day=>!openDays.has(day));
 }
+// 식사 시간대 검증용 영업 구간 [요일, 시작분, 종료분]. 저장하지 않고
+// AI 최종 판정에만 넘긴 뒤 지운다(장소 본문 캐시 금지 규칙 유지).
+function candidateOpeningPeriods(place){
+ const periods=place&&place.regularOpeningHours&&place.regularOpeningHours.periods;
+ if(!Array.isArray(periods)||!periods.length)return null;
+ const out=[];
+ for(const period of periods){
+  const open=period&&period.open,close=period&&period.close;
+  if(!open||!Number.isInteger(open.day))continue;
+  const openMin=(open.hour||0)*60+(open.minute||0);
+  // close가 없으면 24시간 영업으로 본다.
+  const closeMin=close?(close.hour||0)*60+(close.minute||0):1440;
+  out.push([open.day,openMin,closeMin===0&&openMin!==0?1440:closeMin]);
+ }
+ return out.length?out.slice(0,21):null;
+}
 let searchResultsData=[],searchResultPlaces=[];
 let searchPanelSuspended=false; // 장소 카드가 떠 있는 동안 목록 패널만 숨긴다 (핀/데이터 유지)
 function searchCenter(){
@@ -8613,7 +8629,7 @@ function undoRouteOptimization(){lastRouteOptimization=null;undoItineraryChange(
 
 // AI 동선 최종 판정은 서버가 한다. 프론트는 검증된 장소 정보를 보내고
 // 서버가 확정한 순서·제거·설명만 적용한다. 수동 동선 최적화는 별도다.
-async function finalizeAiDayOnServer(day,addedPlaces,anchor,city){
+async function finalizeAiDayOnServer(day,addedPlaces,anchor,city,inputs){
  const addedSet=new Set(addedPlaces);
  if(!addedSet.size)return [];
  const keyOf=new Map(day.places.map((place,index)=>[place,'p'+index]));
@@ -8624,6 +8640,10 @@ async function finalizeAiDayOnServer(day,addedPlaces,anchor,city){
  };
  const payload={
   city:city&&city.name||'',
+  date:day.dateISO||day.date||'',
+  extraRequest:(inputs&&inputs.extraRequest)||'',
+  mustVisit:(inputs&&inputs.mustVisitText)||'',
+  wantsBreakfast:/아침\s*식사|조식|브런치|breakfast|brunch/i.test(((inputs&&inputs.extraRequest)||'')+' '+((inputs&&inputs.mustVisitText)||'')),
   anchorStart:anchor&&anchor.start?{lat:anchor.start.lat,lng:anchor.start.lng}:null,
   anchorEnd:anchor&&anchor.end?{lat:anchor.end.lat,lng:anchor.end.lng}:null,
   cityCenter:(()=>{const center=cityCenterOf(city);return {lat:center.lat,lng:center.lng};})(),
@@ -8635,7 +8655,7 @@ async function finalizeAiDayOnServer(day,addedPlaces,anchor,city){
    added:addedSet.has(place),must:!!place.mustVisitFor,fixed:!!place.routeFixed,
    remote:isRemoteAnchorPlace(place,city),lodgingMove:isLodgingMovePlace(place),
    lodgingMoveRole:place.lodgingMoveRole||'',transitHub:isTransitHubPlace(place),
-   aiOrderIndex:finiteOrNull(place.aiOrderIndex),stayMinutes:finiteOrNull(place.stayMinutes)
+   aiOrderIndex:finiteOrNull(place.aiOrderIndex),stayMinutes:finiteOrNull(place.stayMinutes),openingPeriods:Array.isArray(place.openingPeriods)?place.openingPeriods:null
   }))
  };
  let decision=null;
@@ -8769,7 +8789,7 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
    userRatingCount:Number.isFinite(place.userRatingCount)?place.userRatingCount:null,
    types:Array.isArray(place.types)?place.types:[],primaryType:place.primaryType||'',primaryTypeDisplayName:placeTypeDisplayNameOf(place),
    utcOffsetMinutes:Number.isFinite(place.utcOffsetMinutes)?place.utcOffsetMinutes:null,
-   businessStatus:place.businessStatus||'',closedWeekdays:candidateClosedWeekdays(place)
+   businessStatus:place.businessStatus||'',closedWeekdays:candidateClosedWeekdays(place),openingPeriods:candidateOpeningPeriods(place)
   };
   if(cacheItem){
    const aliases=[candidate.name,candidate.localName,candidate.searchName,verified.name]
@@ -9103,7 +9123,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   const aiAnchor=(()=>{const endpoints=lodgingEndpointsForDay(trip,dayIndex);const center=cityCenterOf(city);return {start:lodgingHasCoords(endpoints.start)?endpoints.start:center,end:lodgingHasCoords(endpoints.end)?endpoints.end:center};})();
   // 권역·평점·식사 골격·최종 순서는 서버가 한 번만 판정한다.
   {
-   const finalizedRemoved=await finalizeAiDayOnServer(day,addedThisRun.map(a=>a.place),aiAnchor,city);
+   const finalizedRemoved=await finalizeAiDayOnServer(day,addedThisRun.map(a=>a.place),aiAnchor,city,inputs);
    if(finalizedRemoved.length){
     const removedSet=new Set(finalizedRemoved);
     for(let i=addedThisRun.length-1;i>=0;i--)if(removedSet.has(addedThisRun[i].place))addedThisRun.splice(i,1);
@@ -9116,7 +9136,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    const target=Math.min(index,day.places.length-1);
    if(cur!==target){day.places.splice(cur,1);day.places.splice(target,0,place);}
   });
-  day.places.forEach(p=>{delete p.aiOrderIndex;});
+  day.places.forEach(p=>{delete p.aiOrderIndex;delete p.openingPeriods;});
   const mustReflected=mustItems.filter(item=>mustItemRepresented(item,day.places,city));
   const mustDone=mustReflected.length;
   // 입력한 꼭 가고 싶은 곳은 반영/제외/못 찾음 중 하나로 반드시 안내에 나온다.
