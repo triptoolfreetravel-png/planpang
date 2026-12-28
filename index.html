@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-304';
+window.__RP_BUILD='2026-12-15-305';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -369,6 +369,12 @@ setTimeout(function(){
   .trip-menu button{border:0;background:transparent;text-align:left;padding:10px 12px;border-radius:10px;font:inherit;font-size:13.5px;font-weight:800;color:var(--ink);cursor:pointer}
   .trip-menu button:hover{background:#f1f5f9}
   .trip-menu button.danger{color:#dc2626}
+  .trip-menu{min-width:198px}
+  .pin-shape-label{padding:8px 12px 2px;font-size:11px;font-weight:900;color:var(--muted)}
+  .pin-shape-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px}
+  .trip-menu .pin-shape-btn{display:grid;place-items:center;gap:3px;text-align:center;padding:8px 2px;font-size:11px;font-weight:800;border-radius:12px}
+  .trip-menu .pin-shape-btn.selected{background:#eff6ff;box-shadow:inset 0 0 0 2px var(--blue)}
+  .trip-pin-ico{vertical-align:-5px;margin-right:6px}
   .trip-card.is-hidden-trip{opacity:.55}
   .trip-card.menu-open{overflow:visible;z-index:40}
   .trip-chip-row{display:flex;flex-wrap:nowrap;gap:5px;margin-top:6px;overflow-x:auto;scrollbar-width:none;align-items:center}.trip-chip-row::-webkit-scrollbar{display:none}.trip-chip-row .trip-meta{margin-top:0;flex-wrap:nowrap;flex:0 0 auto}.trip-chip-row .country-info{margin-top:0;flex:0 0 auto}
@@ -1967,6 +1973,30 @@ let showHiddenTrips=false;
 function hiddenTripIds(){try{const v=JSON.parse(storageGet(HIDDEN_TRIPS_KEY)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[];}catch(e){return[];}}
 function isTripHidden(id){return hiddenTripIds().includes(id);}
 function setTripHidden(id,hidden){const ids=new Set(hiddenTripIds());if(hidden)ids.add(id);else ids.delete(id);storageSet(HIDDEN_TRIPS_KEY,JSON.stringify([...ids]));}
+// 내 여행 카드 ... 메뉴에서 고르는 지도 핀 모양. 내 여행은 여행 데이터에 저장돼 다른 기기에서도 같고,
+// 예시·공유받은 여행은 이 기기에만 저장한다.
+const PIN_SHAPES=[
+ {id:'plane',label:'비행기',inner:'<path fill="#ffffff" transform="translate(8 8) scale(0.8333)" d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2 1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>'},
+ {id:'heart',label:'하트',inner:'<path fill="#ffffff" transform="translate(8 8) scale(0.8333)" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>'},
+ {id:'clover',label:'네잎클로버',inner:'<g fill="#ffffff" transform="translate(8 8) scale(0.8333)"><circle cx="8.4" cy="8.4" r="4.7"/><circle cx="15.6" cy="8.4" r="4.7"/><circle cx="8.4" cy="15.6" r="4.7"/><circle cx="15.6" cy="15.6" r="4.7"/><path d="M12.4 13.5c.2 3.6-.7 6.2-2.7 8.3l2 .9c2-2.1 3-5 3-8.4z"/></g>'},
+ {id:'briefcase',label:'서류가방',inner:'<path fill="#ffffff" transform="translate(8 8) scale(0.8333)" d="M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-2 .89-2 2v11c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z"/>'},
+ {id:'star',label:'별',inner:'<path fill="#ffffff" transform="translate(8 8) scale(0.8333)" d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>'},
+ {id:'camera',label:'카메라',inner:'<path fill="#ffffff" transform="translate(8 8) scale(0.8333)" d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2L7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/>'}
+];
+const PIN_SHAPES_KEY='routepang.tripPinShapes.v1';
+function pinShapeDef(id){return PIN_SHAPES.find(x=>x.id===id)||PIN_SHAPES[0];}
+function pinShapeSvg(id,size){const d=pinShapeDef(id);return '<svg class="trip-pin-ico" width="'+size+'" height="'+size+'" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="#2563eb" stroke="#ffffff" stroke-width="3"/>'+d.inner+'</svg>';}
+const pinShapeUrlCache={};
+function pinShapeDataUrl(id){if(!pinShapeUrlCache[id]){const d=pinShapeDef(id);pinShapeUrlCache[id]='data:image/svg+xml;charset=UTF-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="#2563eb" stroke="#ffffff" stroke-width="3"/>'+d.inner+'</svg>');}return pinShapeUrlCache[id];}
+function localPinShapes(){try{const v=JSON.parse(storageGet(PIN_SHAPES_KEY)||'{}');return (v&&typeof v==='object'&&!Array.isArray(v))?v:{};}catch(e){return {};}}
+function tripPinShape(t){if(!t)return 'plane';const local=localPinShapes()[t.id];if(local)return pinShapeDef(local).id;return pinShapeDef(t.pinShape).id;}
+function setTripPinShape(trip,shape){
+ const id=pinShapeDef(shape).id;
+ if(trip.sample||trip._shared){const map=localPinShapes();map[trip.id]=id;storageSet(PIN_SHAPES_KEY,JSON.stringify(map));}
+ else{trip.pinShape=id;persistTripCopy(trip);}
+ showAppToast('핀 모양을 '+pinShapeDef(id).label+'(으)로 바꿨어요.');
+ renderTripList();
+}
 function isSampleReadOnly(){return !!(activeTrip&&(activeTrip.sample||(activeTrip._shared&&activeTrip._permission==='read')));}
 function copySampleTrip(){
  if(!(activeTrip&&activeTrip.sample))return;
@@ -2326,9 +2356,10 @@ function renderTripList(){
   const menuItems=[
    `<button type="button" role="menuitem" data-trip-action="duplicate" data-trip-id="${esc(t.id)}">복제</button>`,
    `<button type="button" role="menuitem" class="danger" data-trip-action="delete" data-trip-id="${esc(t.id)}">삭제</button>`,
-   `<button type="button" role="menuitem" data-trip-action="${isHidden?'unhide':'hide'}" data-trip-id="${esc(t.id)}">${isHidden?'다시 보이기':'숨기기'}</button>`
+   `<button type="button" role="menuitem" data-trip-action="${isHidden?'unhide':'hide'}" data-trip-id="${esc(t.id)}">${isHidden?'다시 보이기':'숨기기'}</button>`,
+   `<div class="pin-shape-label">지도 핀 모양</div><div class="pin-shape-grid">${PIN_SHAPES.map(sh=>`<button type="button" class="pin-shape-btn${tripPinShape(t)===sh.id?' selected':''}" data-pin-shape="${sh.id}" data-trip-id="${esc(t.id)}" aria-pressed="${tripPinShape(t)===sh.id?'true':'false'}" aria-label="핀 모양 ${sh.label}">${pinShapeSvg(sh.id,26)}<span>${sh.label}</span></button>`).join('')}</div>`
   ].join('');
-  return `<article class="trip-card${isHidden?' is-hidden-trip':''}" role="button" tabindex="0" data-open-trip="${esc(t.id)}"><button class="trip-menu-btn" type="button" data-trip-menu="${esc(t.id)}" aria-label="${esc(title)} 메뉴" aria-haspopup="menu" aria-expanded="false">···</button><div class="trip-menu" role="menu" data-trip-menu-panel="${esc(t.id)}" hidden>${menuItems}</div><div class="trip-body">${badge?`<span class="badge">${esc(badge)}</span>`:''}<h3>${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-chip-row"><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div>${countryInfoHtml(t.cities[0])}</div></div></article>`;
+  return `<article class="trip-card${isHidden?' is-hidden-trip':''}" role="button" tabindex="0" data-open-trip="${esc(t.id)}"><button class="trip-menu-btn" type="button" data-trip-menu="${esc(t.id)}" aria-label="${esc(title)} 메뉴" aria-haspopup="menu" aria-expanded="false">···</button><div class="trip-menu" role="menu" data-trip-menu-panel="${esc(t.id)}" hidden>${menuItems}</div><div class="trip-body">${badge?`<span class="badge">${esc(badge)}</span>`:''}<h3>${pinShapeSvg(tripPinShape(t),22)}${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-chip-row"><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div>${countryInfoHtml(t.cities[0])}</div></div></article>`;
  }).join('')+(hiddenCount?`<button class="hidden-trips-toggle" type="button" data-toggle-hidden>${showHiddenTrips?'숨긴 여행 접기':'숨긴 여행 '+hiddenCount+'개 보기'}</button>`:'');
  hydrateCountryInfo(wrap);
  bindTripListOpen(wrap);
@@ -2362,6 +2393,13 @@ function renderTripList(){
    renderTripList();
   });
  });
+ wrap.querySelectorAll('[data-pin-shape]').forEach(btn=>{
+  btn.addEventListener('click',e=>{
+   e.preventDefault();e.stopPropagation();
+   const trip=trips.find(t=>t.id===btn.dataset.tripId);
+   if(trip)setTripPinShape(trip,btn.dataset.pinShape);
+  });
+ });
  const hiddenToggle=wrap.querySelector('[data-toggle-hidden]');
  if(hiddenToggle)hiddenToggle.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();showHiddenTrips=!showHiddenTrips;renderTripList();});
  try{renderWorldMap();}catch(e){console.warn('[routepang] 내 여행 지도 렌더 실패',e);}
@@ -2385,7 +2423,7 @@ function worldTripCities(){
    const center=actualCityCenter(city);
    if(!center)return;
    const key=city.name+'|'+center.lat.toFixed(3)+'|'+center.lng.toFixed(3);
-   if(!byKey.has(key))byKey.set(key,{name:city.name,lat:center.lat,lng:center.lng,trips:[]});
+   if(!byKey.has(key))byKey.set(key,{name:city.name,lat:center.lat,lng:center.lng,trips:[],pinShape:tripPinShape(t)});
    const item=byKey.get(key);
    if(!item.trips.some(x=>x.id===t.id))item.trips.push({id:t.id,title:tripDisplayTitle(t)});
   });
@@ -2424,11 +2462,10 @@ function renderWorldMap(){
  google.maps.event.trigger(worldMap,'resize');
  [80,300].forEach(ms=>setTimeout(()=>{if(worldMap&&document.querySelector('#screen-home.active'))google.maps.event.trigger(worldMap,'resize');},ms));
  worldMarkers.forEach(m=>m.setMap(null));worldMarkers=[];
- const planePin='data:image/svg+xml;charset=UTF-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="#2563eb" stroke="#ffffff" stroke-width="3"/><path fill="#ffffff" transform="translate(8 8) scale(0.8333)" d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2 1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>');
  cities.forEach(city=>{
   const marker=new google.maps.Marker({
    position:{lat:city.lat,lng:city.lng},map:worldMap,title:city.name,
-   icon:{url:planePin,scaledSize:new google.maps.Size(32,32),anchor:new google.maps.Point(16,16)}
+   icon:{url:pinShapeDataUrl(city.pinShape),scaledSize:new google.maps.Size(32,32),anchor:new google.maps.Point(16,16)}
   });
   marker.addListener('click',()=>{
    const titles=city.trips.map(t=>esc(t.title)).join('<br>');
