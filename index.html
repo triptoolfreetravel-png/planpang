@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-302';
+window.__RP_BUILD='2026-12-15-303';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -166,7 +166,7 @@ setTimeout(function(){
   .custom-select-option.selected{border-color:#bfdbfe;background:var(--blue-soft);color:var(--blue)}
   .custom-select-option.selected::after{content:'✓';position:absolute;right:16px;top:50%;transform:translateY(-50%);font-weight:950}
   .custom-select-option:disabled{opacity:.45;cursor:not-allowed}
-  .custom-file-button{width:100%;min-height:52px;border:1.5px dashed #bfdbfe;border-radius:16px;background:var(--blue-soft);color:var(--blue);padding:13px 15px;font:inherit;font-size:15px;font-weight:900;text-align:center;cursor:pointer;margin-top:9px;word-break:break-all}
+  .custom-file-button{width:100%;min-height:52px;border:1.5px dashed #bfdbfe;border-radius:16px;background:var(--blue-soft);color:var(--blue);padding:13px 15px;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:15px;font-weight:900;text-align:center;cursor:pointer;margin-top:9px;word-break:break-all}
   .custom-file-button.has-file{border-style:solid;background:#fff;color:var(--ink)}
 
   .date-button{width:100%;border:0;background:transparent;text-align:left;font-weight:900;color:var(--ink);padding:0;cursor:pointer}
@@ -1595,7 +1595,7 @@ function enhanceCustomFileInput(input){
  if(style.includes('left:-9999px')||style.includes('opacity:0'))return;
  input.dataset.customEnhanced='1';input.classList.add('custom-select-native');input.setAttribute('aria-hidden','true');input.tabIndex=-1;
  const button=document.createElement('button');button.type='button';button.className='custom-file-button';
- const idle=input.accept&&input.accept.includes('pdf')?'캡처 또는 PDF 파일 고르기':'사진 고르기';
+ const idle=input.id==='avatarInput'?'프로필 사진 고르기':(input.accept&&input.accept.includes('pdf')?'캡처 또는 PDF 파일 고르기':'사진 고르기');
  const refresh=()=>{const file=input.files&&input.files[0];const text=file?file.name:idle;if(button.textContent!==text)button.textContent=text;button.classList.toggle('has-file',!!file);};
  input._customFileButton=button;input.insertAdjacentElement('afterend',button);
  button.addEventListener('click',e=>{e.preventDefault();input.click();});
@@ -1618,10 +1618,19 @@ window.addEventListener('load',()=>{
 });
 document.addEventListener('pointerdown',e=>{
  const select=e.target&&e.target.closest?e.target.closest('select:not([data-custom-enhanced])'):null;
- if(!select||select.disabled)return;
- e.preventDefault();
- enhanceCustomSelect(select);
- openCustomSelectSheet(select);
+ if(select&&!select.disabled){
+  e.preventDefault();
+  enhanceCustomSelect(select);
+  openCustomSelectSheet(select);
+  return;
+ }
+ // 나중에 그려진 파일 입력이 기본 버튼으로 남지 않게, 누르는 순간 트립툴 버튼으로 바꾸고 연다.
+ const file=e.target&&e.target.closest?e.target.closest('input[type="file"]:not([data-custom-enhanced])'):null;
+ if(file&&!file.disabled&&!file.hidden){
+  e.preventDefault();
+  enhanceCustomFileInput(file);
+  if(file.dataset.customEnhanced)file.click();
+ }
 },true);
 document.addEventListener('keydown',e=>{
  const select=document.activeElement;
@@ -3257,6 +3266,8 @@ function renderProfile(){
  wrap.innerHTML='<div class="profile-head"><div class="profile-avatar">'+(currentUser.avatarUrl?'<img src="'+esc(currentUser.avatarUrl)+'" alt="프로필 사진">':esc((nickname.trim().slice(0,1)||'나')))+'</div><div><h1>'+esc(nickname)+'님</h1><p>'+esc(providerLabel(currentUser.provider))+' 계정으로 로그인 중'+(currentUser.email?' · '+esc(currentUser.email):'')+'</p></div></div>'
   +'<div class="profile-layout"><section class="profile-card"><b>프로필</b><div class="profile-form" style="margin-bottom:14px"><label>프로필 사진</label><input type="file" id="avatarInput" accept="image/jpeg,image/png,image/webp" onchange="saveAvatar(this)"><div class="profile-status" id="avatarStatus" aria-live="polite"></div>'+(currentUser.avatarUrl?'<button class="ghost create-submit" type="button" onclick="removeAvatar()">사진 지우기</button>':'')+'</div>'+'<form class="profile-form" onsubmit="saveNickname(event)"><label for="nicknameInput">닉네임</label><input class="text-input" id="nicknameInput" maxlength="30" value="'+esc(currentUser.nickname||'')+'" placeholder="닉네임을 입력해주세요" autocomplete="nickname"><div class="profile-status" id="profileStatus" aria-live="polite"></div><button class="primary create-submit" id="nicknameSaveBtn" type="submit">닉네임 저장</button></form></section>'
   +'<section class="profile-card"><b>계정 정보</b><div class="profile-row"><span>로그인 방식</span><strong>'+esc(providerLabel(currentUser.provider))+'</strong></div><div class="profile-row"><span>이메일</span><strong>'+esc(currentUser.email||'등록된 이메일 없음')+'</strong></div>'+(joinedText?'<div class="profile-row"><span>가입일</span><strong>'+esc(joinedText)+'</strong></div>':'')+'<button class="ghost create-submit" type="button" style="margin-top:16px" onclick="logout()">로그아웃</button></section></div>';
+ // 프로필은 로그인 뒤에 그려져 초기 교체 시점을 놓치므로, 그린 직후 파일 버튼을 트립툴 버튼으로 바꾼다.
+ enhanceNativeControls(wrap);
 }
 async function saveNickname(event){
  if(event)event.preventDefault();
