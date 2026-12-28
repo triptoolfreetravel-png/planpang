@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-329';
+window.__RP_BUILD='2026-12-15-330';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -4644,6 +4644,51 @@ async function startLogin(provider){
  const returnTo=window.location.origin+window.location.pathname;
  window.location.href=API_BASE+'/api/auth/'+provider+'/start?return_to='+encodeURIComponent(returnTo);
 }
+// AI 채우기를 누른 뒤 로그인으로 넘어가면, 로그인 뒤 원래 여행·날짜·입력값으로
+// 돌아와 AI 창을 다시 열 수 있게 이 브라우저에 잠깐 저장한다.
+const PENDING_AI_LOGIN_KEY='routepang.pendingAiLogin.v1';
+function savePendingAiLogin(){
+ try{
+  if(!activeTrip||activeTrip.sample)return;
+  const inputs=(typeof aiFillInputs==='function')?aiFillInputs():{};
+  storageSet(PENDING_AI_LOGIN_KEY,JSON.stringify({
+   tripId:activeTrip.id,dayIndex:current,
+   scope:(typeof aiFillScope!=='undefined'?aiFillScope:'day'),
+   existingMode:(typeof aiExistingMode!=='undefined'?aiExistingMode:'replace'),
+   inputs,at:Date.now()
+  }));
+ }catch(e){}
+}
+function readPendingAiLogin(){
+ try{
+  const pending=JSON.parse(storageGet(PENDING_AI_LOGIN_KEY)||'null');
+  if(!pending||!pending.tripId||Date.now()-Number(pending.at||0)>30*60*1000)return null;
+  return pending;
+ }catch(e){return null;}
+}
+function clearPendingAiLogin(){try{localStorage.removeItem(PENDING_AI_LOGIN_KEY);}catch(e){}}
+function resumePendingAiLogin(){
+ const pending=readPendingAiLogin();
+ if(!pending)return false;
+ const trip=(typeof myTrips!=='undefined'?myTrips:[]).find(t=>t.id===pending.tripId);
+ if(!trip)return false;
+ clearPendingAiLogin();
+ openTrip(trip.id);
+ current=Math.max(0,Math.min(Number(pending.dayIndex)||0,daysData.length-1));
+ try{render();}catch(e){}
+ openAiModal();
+ aiFillScope=pending.scope==='all'?'all':'day';
+ if(['replace','keep-manual','fill'].includes(pending.existingMode))aiExistingMode=pending.existingMode;
+ const inputs=pending.inputs||{};
+ if(Array.isArray(inputs.styles)&&inputs.styles.length)selectedStyles=inputs.styles.slice(0,2);
+ if(inputs.pace)selectedPace=inputs.pace;
+ const setVal=(sel,v)=>{const el=document.querySelector(sel);if(el)el.value=v||'';};
+ setVal('#aiMustVisit',inputs.mustVisitText);setVal('#aiAvoid',inputs.avoid);setVal('#aiExtraRequest',inputs.extraRequest);
+ renderAiOptions();refreshAiModalState();
+ setAiStatus('로그인됐어요. 아까 여행으로 돌아왔으니 아래 버튼을 누르면 바로 채워요.');
+ showAppToast('로그인됐어요. 아까 여행에서 AI 채우기를 이어서 할 수 있어요.');
+ return true;
+}
 let currentUserPromise=null;
 async function ensureCurrentUser(){
  if(currentUser)return currentUser;
@@ -4716,13 +4761,21 @@ async function initAuthAndTrips(){
   const joined=await joinSharedTrip(shareCodeParam,{silent:true});
   if(joined)return;
  }
+ if(loginError){
+  // 실패해도 마이로 보내지 않는다. 로그인 화면에 머물러 바로 다시 누를 수 있게 하고,
+  // 저장해 둔 AI 요청은 그대로 둬서 성공하면 원래 여행으로 돌아간다.
+  showScreen('login');
+  const msg=loginError.endsWith('_not_ready')?'해당 로그인은 준비 중이에요. 다른 로그인으로 해주세요.'
+   :loginError.endsWith('_cancelled')?'로그인이 취소됐어요. 아래에서 다시 눌러주세요.'
+   :loginError.endsWith('_state_invalid')?'로그인 시간이 지나 끊겼어요. 아래에서 다시 눌러주세요.'
+   :'로그인을 마치지 못했어요. 아래에서 다시 눌러주세요. 성공하면 아까 여행으로 돌아가요.';
+  setAuthStatus(msg);
+  return;
+ }
+ if(justLoggedIn&&user&&resumePendingAiLogin())return;
  // 초기화 응답을 기다리는 사이 사용자가 여행을 열었으면 홈으로 되돌리지 않는다.
  if(!userOpenedTrip&&!document.querySelector('#screen-planner.active'))showScreen('home');
  else renderTripList();
- if(loginError){
-  const msg=loginError.endsWith('_not_ready')?'해당 로그인은 준비 중이에요.':'로그인하지 못했어요. 마이에서 다시 시도해주세요.';
-  setAuthStatus(msg);setSaveStatus(msg);
- }
 }
 async function logout(){
  try{await apiFetchJsonTimeout(API_BASE+'/api/auth/logout',{method:'POST',headers:authHeaders()},5000);}catch(e){}
@@ -10664,7 +10717,8 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    currentUser=null;sessionToken='';
    try{localStorage.removeItem(SESSION_TOKEN_KEY);}catch(e){}
    renderAccountBar();
-   const loginError=new Error('로그인이 필요해요. 로그인하면 AI 일정을 무료로 쓸 수 있어요.');
+   savePendingAiLogin();
+   const loginError=new Error('로그인이 풀렸어요. <button type="button" class="ai-retry-btn" onclick="closeAiModal();showScreen(\'login\')">로그인하고 이어서 하기</button>');
    loginError.code='ai_login_required';
    throw loginError;
   }
@@ -11026,7 +11080,7 @@ async function runAiFillDay(options={}){
  if(!currentUser&&sessionToken){setAiStatus('로그인 정보를 확인하고 있어요…');await ensureCurrentUser();if(!currentUser&&sessionToken){await new Promise(r=>setTimeout(r,800));await ensureCurrentUser();}refreshAiModalState();}
  // 토큰이 있는데 로그인 정보 조회만 늦거나 실패한 경우 로그인 화면으로
  // 튕기지 않는다. AI 요청에 토큰이 실려 가므로 서버가 최종 판정한다.
- if(!currentUser&&!sessionToken){closeAiModal();showScreen('login');return;}
+ if(!currentUser&&!sessionToken){savePendingAiLogin();closeAiModal();showScreen('login');setAuthStatus('로그인하면 아까 여행으로 돌아가 AI 채우기를 바로 이어서 할 수 있어요.');return;}
  if(activeTrip.sample)return; // 예시는 보기 전용이라 AI 채우기도 막는다.
  if(aiFillScope==='all'&&!options.rebuildMode)return runAiFillAllDays();
  const trip=activeTrip,dayIndex=current,day=daysData[dayIndex],city=dayCity(trip,dayIndex);
