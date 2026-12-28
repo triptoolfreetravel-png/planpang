@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-268';
+window.__RP_BUILD='2026-12-15-269';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -359,6 +359,8 @@ setTimeout(function(){
   .trip-menu button:hover{background:#f1f5f9}
   .trip-menu button.danger{color:#dc2626}
   .trip-card.is-hidden-trip{opacity:.55}
+  .trip-card.menu-open{overflow:visible;z-index:40}
+  .trip-chip-row{display:flex;flex-wrap:nowrap;gap:5px;margin-top:6px;overflow-x:auto;scrollbar-width:none;align-items:center}.trip-chip-row::-webkit-scrollbar{display:none}.trip-chip-row .trip-meta{margin-top:0;flex-wrap:nowrap;flex:0 0 auto}.trip-chip-row .country-info{margin-top:0;flex:0 0 auto}
   .hidden-trips-toggle{width:100%;margin:10px 0 2px;padding:11px;border:1px dashed var(--line);background:transparent;border-radius:14px;color:var(--muted);font:inherit;font-size:13px;font-weight:800;cursor:pointer}
 
   .confirm-modal{text-align:left}
@@ -2303,10 +2305,10 @@ function renderTripList(){
   const badge=isHidden?'숨김':(t._shared?('공유받음 · '+(t._permission==='edit'?'편집 가능':'보기 전용')):(t.sample?'예시':''));
   const menuItems=[
    `<button type="button" role="menuitem" data-trip-action="duplicate" data-trip-id="${esc(t.id)}">복제</button>`,
-   t._shared?'':`<button type="button" role="menuitem" class="danger" data-trip-action="delete" data-trip-id="${esc(t.id)}">삭제</button>`,
+   `<button type="button" role="menuitem" class="danger" data-trip-action="delete" data-trip-id="${esc(t.id)}">삭제</button>`,
    `<button type="button" role="menuitem" data-trip-action="${isHidden?'unhide':'hide'}" data-trip-id="${esc(t.id)}">${isHidden?'다시 보이기':'숨기기'}</button>`
   ].join('');
-  return `<article class="trip-card${isHidden?' is-hidden-trip':''}" role="button" tabindex="0" data-open-trip="${esc(t.id)}"><button class="trip-menu-btn" type="button" data-trip-menu="${esc(t.id)}" aria-label="${esc(title)} 메뉴" aria-haspopup="menu" aria-expanded="false">···</button><div class="trip-menu" role="menu" data-trip-menu-panel="${esc(t.id)}" hidden>${menuItems}</div><div class="trip-body">${badge?`<span class="badge">${esc(badge)}</span>`:''}<h3>${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div>${countryInfoHtml(t.cities[0])}</div></article>`;
+  return `<article class="trip-card${isHidden?' is-hidden-trip':''}" role="button" tabindex="0" data-open-trip="${esc(t.id)}"><button class="trip-menu-btn" type="button" data-trip-menu="${esc(t.id)}" aria-label="${esc(title)} 메뉴" aria-haspopup="menu" aria-expanded="false">···</button><div class="trip-menu" role="menu" data-trip-menu-panel="${esc(t.id)}" hidden>${menuItems}</div><div class="trip-body">${badge?`<span class="badge">${esc(badge)}</span>`:''}<h3>${esc(title)}</h3><p>${esc(sub)}</p><div class="trip-chip-row"><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div>${countryInfoHtml(t.cities[0])}</div></div></article>`;
  }).join('')+(hiddenCount?`<button class="hidden-trips-toggle" type="button" data-toggle-hidden>${showHiddenTrips?'숨긴 여행 접기':'숨긴 여행 '+hiddenCount+'개 보기'}</button>`:'');
  hydrateCountryInfo(wrap);
  bindTripListOpen(wrap);
@@ -2317,7 +2319,8 @@ function renderTripList(){
    const willOpen=panel&&panel.hidden;
    wrap.querySelectorAll('[data-trip-menu-panel]').forEach(x=>{x.hidden=true;});
    wrap.querySelectorAll('[data-trip-menu]').forEach(x=>x.setAttribute('aria-expanded','false'));
-   if(panel&&willOpen){panel.hidden=false;btn.setAttribute('aria-expanded','true');}
+   wrap.querySelectorAll('.trip-card.menu-open').forEach(x=>x.classList.remove('menu-open'));
+   if(panel&&willOpen){panel.hidden=false;btn.setAttribute('aria-expanded','true');const card=btn.closest('.trip-card');if(card)card.classList.add('menu-open');}
   });
  });
  wrap.querySelectorAll('[data-trip-action]').forEach(btn=>{
@@ -2329,7 +2332,7 @@ function renderTripList(){
     const copy=cloneTripToMine(trip,' 복사본');copy.hidden=false;setTripHidden(copy.id,false);
     persistTripCopy(copy);showAppToast('여행을 복제했어요.');
    }else if(action==='delete'){
-    if(trip&&trip.sample)hideSampleTrip(e);else requestDeleteTrip(id,e);
+    if(trip&&trip.sample)hideSampleTrip(e);else if(trip&&trip._shared){setTripHidden(id,true);showAppToast('공유받은 여행을 내 목록에서 지웠어요.');renderTripList();}else requestDeleteTrip(id,e);
     return;
    }else if(action==='hide'){
     if(trip&&trip.sample)hideSampleTrip(e);else{setTripHidden(id,true);showAppToast('목록에서 숨겼어요. 아래 숨긴 여행 보기에서 다시 볼 수 있어요.');}
@@ -2347,6 +2350,7 @@ document.addEventListener('click',e=>{
  if(e.target&&e.target.closest&&e.target.closest('[data-trip-menu],[data-trip-menu-panel]'))return;
  document.querySelectorAll('[data-trip-menu-panel]').forEach(x=>{x.hidden=true;});
  document.querySelectorAll('[data-trip-menu]').forEach(x=>x.setAttribute('aria-expanded','false'));
+ document.querySelectorAll('.trip-card.menu-open').forEach(x=>x.classList.remove('menu-open'));
 });
 document.addEventListener('keydown',e=>{
  if(e.key!=='Escape')return;
