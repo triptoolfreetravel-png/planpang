@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-313';
+window.__RP_BUILD='2026-12-15-314';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -369,15 +369,15 @@ setTimeout(function(){
   .trip-menu button{border:0;background:transparent;text-align:left;padding:10px 12px;border-radius:10px;font:inherit;font-size:13.5px;font-weight:800;color:var(--ink);cursor:pointer}
   .trip-menu button:hover{background:#f1f5f9}
   .trip-menu button.danger{color:#dc2626}
-  .trip-menu{width:min(228px,calc(100vw - 36px));min-width:0;box-sizing:border-box}
+  .trip-menu{display:flex;flex-direction:column;width:min(300px,calc(100vw - 24px));min-width:0;box-sizing:border-box}.trip-menu>*{flex:0 0 auto}
   .pin-shape-label{padding:8px 12px 2px;font-size:11px;font-weight:900;color:var(--muted)}
-  .pin-shape-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:2px}
-  .trip-menu .pin-shape-btn{display:grid;place-items:center;gap:3px;min-width:0;text-align:center;padding:8px 2px;font-size:11px;font-weight:800;border-radius:12px}
+  .pin-shape-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,52px);gap:4px;padding:2px}
+  .trip-menu .pin-shape-btn{display:grid;place-items:center;align-content:center;gap:2px;min-width:0;height:52px;box-sizing:border-box;text-align:center;padding:4px 2px;font-size:11px;font-weight:800;border-radius:12px}.trip-menu .pin-shape-btn .trip-pin-ico{margin-right:0}
   .trip-menu .pin-shape-btn.selected{background:#eff6ff;box-shadow:inset 0 0 0 2px var(--blue)}
-  .pin-emoji-scroll{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px;scrollbar-width:thin}
-  .pin-emoji-grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(4,34px);grid-auto-columns:36px;gap:2px;width:max-content}
+  .pin-emoji-scroll{display:flex;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scroll-snap-type:x mandatory;scrollbar-width:none}.pin-emoji-scroll::-webkit-scrollbar{display:none}
+  .pin-emoji-page{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(4,36px);gap:2px;padding:2px;box-sizing:border-box}
   .pin-emoji-hint{padding:0 12px 2px;font-size:10.5px;font-weight:700;color:var(--muted)}
-  .trip-menu .pin-emoji-btn{height:34px;font-size:17px;line-height:1;padding:0;overflow:hidden}
+  .trip-menu .pin-emoji-btn{height:36px;font-size:17px;line-height:1;padding:0;overflow:hidden}.pin-emoji-nav{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:2px 6px}.trip-menu .pin-emoji-arrow{width:34px;height:30px;display:grid;place-items:center;padding:0;border:1px solid var(--line);background:#f8fafc;color:var(--blue);font-size:16px;border-radius:10px}.trip-menu .pin-emoji-arrow:disabled{opacity:.35}.pin-emoji-page-label{font-size:11px;font-weight:800;color:var(--muted)}
   .trip-pin-emoji{display:inline-grid;place-items:center;flex:0 0 auto;overflow:hidden;line-height:1;vertical-align:-4px}
   #tripList .trip-body h3{display:flex;align-items:center;min-width:0}
   #tripList .trip-title-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -392,7 +392,7 @@ setTimeout(function(){
   .pin-emoji-picker{margin-top:2px}
   .pin-emoji-picker[hidden]{display:none}
   .trip-menu{max-height:calc(100dvh - 110px);overflow-y:auto;overscroll-behavior:contain}
-  @media(max-width:760px){.trip-menu{position:fixed;right:14px;top:auto;bottom:calc(92px + env(safe-area-inset-bottom));z-index:1300;width:min(260px,calc(100vw - 28px));max-height:calc(100dvh - 170px);overflow-y:auto;overscroll-behavior:contain}.trip-menu .pin-shape-btn{padding:6px 0}.trip-menu .pin-shape-btn .trip-pin-ico{width:22px;height:22px;margin-right:0}.trip-menu .pin-emoji-btn{height:32px;font-size:16px}.pin-emoji-grid{grid-template-rows:repeat(4,32px);grid-auto-columns:34px}}
+  @media(max-width:760px){.trip-menu{position:fixed;right:14px;top:auto;bottom:calc(92px + env(safe-area-inset-bottom));z-index:1300;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 170px);overflow-y:auto;overscroll-behavior:contain}.trip-menu .pin-shape-btn{padding:4px 0}.trip-menu .pin-shape-btn .trip-pin-ico{width:22px;height:22px;margin-right:0}.trip-menu .pin-emoji-btn{height:32px;font-size:16px}.pin-emoji-page{grid-template-rows:repeat(4,34px)}}
 
   .trip-pin-ico{vertical-align:-5px;margin-right:6px}
   .trip-card.is-hidden-trip{opacity:.55}
@@ -2400,7 +2400,7 @@ function renderTripList(){
    `<button type="button" role="menuitem" data-trip-action="duplicate" data-trip-id="${esc(t.id)}">복제</button>`,
    `<button type="button" role="menuitem" class="danger" data-trip-action="delete" data-trip-id="${esc(t.id)}">삭제</button>`,
    `<button type="button" role="menuitem" data-trip-action="${isHidden?'unhide':'hide'}" data-trip-id="${esc(t.id)}">${isHidden?'다시 보이기':'숨기기'}</button>`,
-   `<button type="button" class="pin-select-toggle" data-pin-select-toggle="${esc(t.id)}" aria-expanded="false"><span>📍 핀 선택</span><span class="pin-select-toggle-arrow" aria-hidden="true">▾</span></button><div class="pin-picker" data-pin-picker="${esc(t.id)}" hidden><div class="pin-shape-label">기본 모양</div><div class="pin-shape-grid">${PIN_SHAPES.map(sh=>`<button type="button" class="pin-shape-btn${tripPinShape(t)===sh.id?' selected':''}" data-pin-shape="${sh.id}" data-trip-id="${esc(t.id)}" aria-pressed="${tripPinShape(t)===sh.id?'true':'false'}" aria-label="핀 모양 ${sh.label}">${pinShapeSvg(sh.id,26)}<span>${sh.label}</span></button>`).join('')}</div><div class="pin-shape-label">이모지</div><div class="pin-emoji-hint">← 좌우로 밀어서 골라보세요 →</div><div class="pin-emoji-scroll" data-pin-emoji-scroll="${esc(t.id)}"></div></div>`
+   `<button type="button" class="pin-select-toggle" data-pin-select-toggle="${esc(t.id)}" aria-expanded="false"><span>📍 핀 선택</span><span class="pin-select-toggle-arrow" aria-hidden="true">▾</span></button><div class="pin-picker" data-pin-picker="${esc(t.id)}" hidden><div class="pin-shape-label">기본 모양</div><div class="pin-shape-grid">${PIN_SHAPES.map(sh=>`<button type="button" class="pin-shape-btn${tripPinShape(t)===sh.id?' selected':''}" data-pin-shape="${sh.id}" data-trip-id="${esc(t.id)}" aria-pressed="${tripPinShape(t)===sh.id?'true':'false'}" aria-label="핀 모양 ${sh.label}">${pinShapeSvg(sh.id,26)}<span>${sh.label}</span></button>`).join('')}</div><div class="pin-shape-label">이모지</div><div class="pin-emoji-nav"><button type="button" class="pin-emoji-arrow" data-pin-emoji-prev="${esc(t.id)}" aria-label="이전 이모지 페이지">‹</button><span class="pin-emoji-page-label" data-pin-emoji-page-label="${esc(t.id)}">좌우로 밀거나 화살표로 넘겨보세요</span><button type="button" class="pin-emoji-arrow" data-pin-emoji-next="${esc(t.id)}" aria-label="다음 이모지 페이지">›</button></div><div class="pin-emoji-scroll" data-pin-emoji-scroll="${esc(t.id)}"></div></div>`
   ].join('');
   return `<article class="trip-card${isHidden?' is-hidden-trip':''}" role="button" tabindex="0" data-open-trip="${esc(t.id)}"><button class="trip-menu-btn" type="button" data-trip-menu="${esc(t.id)}" aria-label="${esc(title)} 메뉴" aria-haspopup="menu" aria-expanded="false">···</button><div class="trip-menu" role="menu" data-trip-menu-panel="${esc(t.id)}" hidden>${menuItems}</div><div class="trip-body">${badge?`<span class="badge">${esc(badge)}</span>`:''}<h3>${pinShapeSvg(tripPinShape(t),22)}<span class="trip-title-text">${esc(title)}</span></h3><p>${esc(sub)}</p><div class="trip-chip-row"><div class="trip-meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div>${countryInfoHtml(t.cities[0])}</div></div></article>`;
  }).join('')+(hiddenCount?`<button class="hidden-trips-toggle" type="button" data-toggle-hidden>${showHiddenTrips?'숨긴 여행 접기':'숨긴 여행 '+hiddenCount+'개 보기'}</button>`:'');
@@ -2458,7 +2458,15 @@ function renderTripList(){
      const trip=trips.find(t=>t.id===btn.dataset.pinSelectToggle);
      const current=trip?tripPinShape(trip):'';
      const list=[...new Set([pinEmojiOf(current),...PIN_EMOJIS,...PIN_EMOJI_ALL].filter(Boolean))];
-     scroll.innerHTML='<div class="pin-emoji-grid">'+list.map(em=>{const id='emoji:'+em;return '<button type="button" class="pin-shape-btn pin-emoji-btn'+(current===id?' selected':'')+'" data-pin-shape="'+id+'" data-trip-id="'+esc(btn.dataset.pinSelectToggle)+'" aria-pressed="'+(current===id?'true':'false')+'" aria-label="이모지 핀 '+em+'">'+em+'</button>';}).join('')+'</div>';
+     const perPage=24,pages=[];for(let i=0;i<list.length;i+=perPage)pages.push(list.slice(i,i+perPage));
+     scroll.innerHTML=pages.map(page=>'<div class="pin-emoji-page">'+page.map(em=>{const id='emoji:'+em;return '<button type="button" class="pin-shape-btn pin-emoji-btn'+(current===id?' selected':'')+'" data-pin-shape="'+id+'" data-trip-id="'+esc(btn.dataset.pinSelectToggle)+'" aria-pressed="'+(current===id?'true':'false')+'" aria-label="이모지 핀 '+em+'">'+em+'</button>';}).join('')+'</div>').join('');
+     const prevBtn=picker.querySelector('[data-pin-emoji-prev]'),nextBtn=picker.querySelector('[data-pin-emoji-next]'),pageLabel=picker.querySelector('[data-pin-emoji-page-label]');
+     const syncEmojiNav=()=>{const w=scroll.clientWidth||1;const idx=Math.min(pages.length-1,Math.max(0,Math.round(scroll.scrollLeft/w)));if(pageLabel)pageLabel.textContent=(idx+1)+' / '+pages.length+' 페이지';if(prevBtn)prevBtn.disabled=idx<=0;if(nextBtn)nextBtn.disabled=idx>=pages.length-1;};
+     const goEmojiPage=dir=>{const w=scroll.clientWidth||1;const idx=Math.round(scroll.scrollLeft/w);scroll.scrollTo({left:Math.min(pages.length-1,Math.max(0,idx+dir))*w,behavior:'smooth'});};
+     if(prevBtn)prevBtn.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();goEmojiPage(-1);});
+     if(nextBtn)nextBtn.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();goEmojiPage(1);});
+     let emojiScrollTimer=null;scroll.addEventListener('scroll',()=>{clearTimeout(emojiScrollTimer);emojiScrollTimer=setTimeout(syncEmojiNav,80);},{passive:true});
+     syncEmojiNav();
      scroll.addEventListener('click',ev=>{
       const b=ev.target.closest&&ev.target.closest('[data-pin-shape]');if(!b)return;
       ev.preventDefault();ev.stopPropagation();
