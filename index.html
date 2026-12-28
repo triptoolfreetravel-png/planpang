@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-318';
+window.__RP_BUILD='2026-12-15-319';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -3576,11 +3576,51 @@ function renderTripList(){
  if(hiddenToggle)hiddenToggle.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();showHiddenTrips=!showHiddenTrips;renderTripList();});
  try{renderWorldMap();}catch(e){console.warn('[routepang] 내 여행 지도 렌더 실패',e);}
 }
-document.addEventListener('click',e=>{
- if(e.target&&e.target.closest&&e.target.closest('[data-trip-menu],[data-trip-menu-panel]'))return;
+function closeTripMenus(){
  document.querySelectorAll('[data-trip-menu-panel]').forEach(x=>{x.hidden=true;});
  document.querySelectorAll('[data-trip-menu]').forEach(x=>x.setAttribute('aria-expanded','false'));
  document.querySelectorAll('.trip-card.menu-open').forEach(x=>x.classList.remove('menu-open'));
+ const ae=document.activeElement;
+ if(ae&&ae.closest&&ae.closest('[data-trip-menu-panel]')&&ae.blur)ae.blur();
+}
+// 모바일에서는 메뉴가 열린 동안 바깥 탭을 뒤로가기처럼 쓴다.
+// 검색칸·다른 버튼·여행 카드가 눌리지 않고 메뉴만 닫히도록,
+// 눌림 시작부터 뒤이어 오는 클릭까지 캡처 단계에서 가로채 삼킨다.
+let tripMenuOutsideTap=null;
+function tripMenuOutsideTapGuard(e){
+ const mobile=window.matchMedia&&window.matchMedia('(max-width:760px)').matches;
+ if(!mobile)return;
+ const point=e.touches&&e.touches[0]?e.touches[0]:(e.changedTouches&&e.changedTouches[0]?e.changedTouches[0]:e);
+ const x=point&&typeof point.clientX==='number'?point.clientX:null;
+ const y=point&&typeof point.clientY==='number'?point.clientY:null;
+ const open=document.querySelector('[data-trip-menu-panel]:not([hidden])');
+ const inside=e.target&&e.target.closest&&e.target.closest('[data-trip-menu],[data-trip-menu-panel]');
+ if(open&&!inside){
+  tripMenuOutsideTap={x:x,y:y,at:Date.now()};
+  closeTripMenus();
+  if(e.type!=='touchstart'&&e.cancelable)e.preventDefault();
+  e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+  return;
+ }
+ // 메뉴를 닫은 그 탭의 pointerup·touchend·click이 아래 요소로 새지 않게 막는다.
+ if(tripMenuOutsideTap&&(e.type==='pointerdown'||e.type==='touchstart'||e.type==='pointerup'||e.type==='touchend'||e.type==='click'||e.type==='mousedown')){
+  const elapsed=Date.now()-tripMenuOutsideTap.at;
+  // 같은 탭에서 이어지는 눌림 이벤트만 삼키고, 조금 뒤의 새 탭은 그대로 받는다.
+  if((e.type==='pointerdown'||e.type==='touchstart')&&elapsed>=350){tripMenuOutsideTap=null;return;}
+  const near=x===null||tripMenuOutsideTap.x===null||Math.hypot(x-tripMenuOutsideTap.x,y-tripMenuOutsideTap.y)<40;
+  if(near&&elapsed<900){
+   if(e.type!=='touchstart'&&e.cancelable)e.preventDefault();
+   e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+   if(e.type==='click')tripMenuOutsideTap=null;
+  }else if(Date.now()-tripMenuOutsideTap.at>=900)tripMenuOutsideTap=null;
+ }
+}
+['pointerdown','touchstart','mousedown','pointerup','touchend','click'].forEach(type=>{
+ document.addEventListener(type,tripMenuOutsideTapGuard,{capture:true,passive:false});
+});
+document.addEventListener('click',e=>{
+ if(e.target&&e.target.closest&&e.target.closest('[data-trip-menu],[data-trip-menu-panel]'))return;
+ closeTripMenus();
 });
 document.addEventListener('keydown',e=>{
  if(e.key!=='Escape')return;
