@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-310';
+window.__RP_BUILD='2026-12-15-311';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -382,7 +382,8 @@ setTimeout(function(){
   #tripList .trip-pin-emoji{width:20px!important;height:20px!important;font-size:16px!important;margin-right:5px;vertical-align:0}
   .pin-emoji-custom{display:flex;gap:6px;padding:5px 2px 2px}
   .pin-emoji-custom input{flex:1;min-width:0;height:38px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font:inherit;font-size:16px;text-align:center;outline:none}
-  @media(max-width:760px){.trip-menu{width:min(216px,calc(100vw - 32px))}.trip-menu .pin-shape-btn{padding:6px 0}.trip-menu .pin-shape-btn .trip-pin-ico{width:22px;height:22px;margin-right:0}.trip-menu .pin-emoji-btn{height:32px;font-size:16px}}
+  .trip-menu{max-height:calc(100dvh - 110px);overflow-y:auto;overscroll-behavior:contain}
+  @media(max-width:760px){.trip-menu{position:fixed;right:14px;top:auto;bottom:calc(92px + env(safe-area-inset-bottom));z-index:1300;width:min(260px,calc(100vw - 28px));max-height:calc(100dvh - 170px);overflow-y:auto;overscroll-behavior:contain}.trip-menu .pin-shape-btn{padding:6px 0}.trip-menu .pin-shape-btn .trip-pin-ico{width:22px;height:22px;margin-right:0}.trip-menu .pin-emoji-btn{height:32px;font-size:16px}}
   .pin-emoji-custom input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.14)}
   .pin-emoji-custom input::placeholder{font-size:12px;font-weight:800;color:var(--muted)}
   .trip-menu .pin-emoji-apply{flex:0 0 auto;background:var(--blue);color:#fff;padding:0 13px;border-radius:11px;font-size:12.5px}
@@ -2442,6 +2443,7 @@ function renderTripList(){
    if(trip)setTripPinShape(trip,'emoji:'+emoji);
   };
   input.addEventListener('click',e=>e.stopPropagation());
+  input.addEventListener('focus',()=>{const panel=input.closest('[data-trip-menu-panel]');setTimeout(()=>{if(panel)panel.scrollTop=panel.scrollHeight;},60);});
   input.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();apply();}});
   const btn=wrap.querySelector('[data-pin-emoji-apply="'+CSS.escape(input.dataset.pinEmojiInput)+'"]');
   if(btn)btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();apply();});
