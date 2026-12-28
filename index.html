@@ -15,7 +15,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-269';
+window.__RP_BUILD='2026-12-15-270';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -7639,7 +7639,8 @@ function rpAiVerifyCacheItem(city,placeName,strictName=false){
 }
 
 // ── 맛집·카페 탭 / 다른 날짜로 이동 ─────────────────────
-let foodKind='restaurant',foodStatus='',foodStatusError=false,foodTargetDay=null;
+let foodKind='restaurant',foodStatus='',foodStatusError=false,foodTargetDay=null,foodStatusTimer=null;
+function setFoodStatus(msg){foodStatus=msg;clearTimeout(foodStatusTimer);if(msg)foodStatusTimer=setTimeout(()=>{foodStatus='';renderFoodSection(false);},3000);}
 function foodKindLabel(){return foodKind==='cafe'?'카페':'맛집';}
 function foodKindIcon(){return foodKind==='cafe'?'☕':'🥄';}
 function foodRouteAnchors(dayIndex=current){
@@ -7711,7 +7712,7 @@ function renderFoodSection(loadIfNeeded){
  <div class="food-status ${foodStatusError?'error':''}" aria-live="polite">${esc(foodStatus)}</div>
  ${savedCards?`<div class="saved-food-list">${savedCards}</div>`:`<div class="empty-state"><b>아직 저장한 ${foodKindLabel()}이 없어요</b>일정 탭 지도에서 장소를 검색해 누른 뒤, 장소 카드에서 ${foodKind==='cafe'?'☕ 카페에 추가':'🥄 맛집에 추가'}를 눌러 저장해보세요.</div>`}`;
 }
-function setFoodKind(kind){if(foodKind===kind)return;foodKind=kind;foodStatus='';renderFoodSection(false);if(mapsReady&&gmap)renderMap();}
+function setFoodKind(kind){if(foodKind===kind)return;foodKind=kind;setFoodStatus('');renderFoodSection(false);if(mapsReady&&gmap)renderMap();}
 function setFoodTargetDay(v){const d=Number(v);foodTargetDay=d;if(d!==current&&daysData[d]){selectDay(d);}else renderFoodSection(false);}
 function previewSavedFoodPlace(si){
  const it=(activeTrip.savedFoodPlaces||[])[si];if(!it)return;
@@ -7730,7 +7731,7 @@ function deleteSavedFoodPlace(si){
  if(isSampleReadOnly())return;
  const it=(activeTrip.savedFoodPlaces||[])[si];if(!it)return;
  activeTrip.savedFoodPlaces.splice(si,1);schedulePersistActiveTrip();
- foodStatus=it.name+'을(를) 저장한 목록에서 삭제했어요.';
+ setFoodStatus(it.name+'을(를) 저장한 목록에서 삭제했어요.');
  renderFoodSection(false);if(mapsReady&&gmap)renderMap();
 }
 let movingPlaceIndex=-1;
