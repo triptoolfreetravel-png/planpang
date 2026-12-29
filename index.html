@@ -5,6 +5,8 @@
 <meta name='impact-site-verification' value='37d7e407-9034-4f08-b407-23a4c0ceb734'>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>트립툴 — 지도에서 짜는 여행 동선</title>
 <meta name="description" content="트립툴은 지도에서 여행 동선을 직접 짜고, 필요할 때 AI가 날짜별 코스와 맛집을 채워주는 여행 플래너예요. 가고 싶은 곳만 찍으면 동선 완성.">
 <link rel="icon" type="image/svg+xml" href="/logo-pin-v296.svg">
@@ -27,7 +29,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-383';
+window.__RP_BUILD='2026-12-15-384';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -51,22 +53,57 @@ setTimeout(function(){
  try{
   if(location.protocol==='file:')return;
   // 전체 index를 다시 받지 않고 작은 health 응답의 빌드만 비교한다.
-  // 캐시가 옛 파일을 계속 주면 URL의 v 값과 실제 빌드를 함께 보고 한 번 더 우회한다.
-  window.__rpFetchWithTimeout('https://planpang-server-production-9341132d.up.railway.app/health?check='+Date.now(),{cache:'no-store'},5000)
-   .then(r=>r.json()).then(data=>{
-    const latest=data&&data.build;
-    if(!latest||latest===window.__RP_BUILD)return;
-    // 사용자가 이미 여행을 열었으면 뒤늦은 빌드 확인이 화면을 새로고침해 홈으로 튕기지 않게 한다.
-    if(window.__rpUserOpenedTrip||document.querySelector('#screen-planner.active'))return;
-    const params=new URLSearchParams(location.search);
-    const guard=latest+':'+window.__RP_BUILD+':'+(params.get('v')||'')+':'+(params.get('fresh')?'1':'0');
-    let seen='';try{seen=sessionStorage.getItem('rp-reloaded')||'';}catch(e){}
-    if(seen===guard)return;
-    try{sessionStorage.setItem('rp-reloaded',guard);}catch(e){}
-    params.set('v',latest);
-    if(params.get('v')===latest&&window.__RP_BUILD!==latest)params.set('fresh',String(Date.now()));
-    location.replace(location.pathname+'?'+params.toString()+location.hash);
-   }).catch(()=>{});
+  // 메인 주소(www.triptoolai.kr)가 GitHub Pages/브라우저 캐시의 옛 index를
+  // 붙잡고 있어도, 최신 빌드를 알면 캐시 우회 주소로 한 번 새로고침한다.
+  // 일정 화면을 보는 중에는 튕기지 않게 미뤄 두고, 메인으로 돌아오면 적용한다.
+  // 예전에는 여행을 한 번 열면 그 탭에서 업데이트 확인이 영구히 막혀
+  // 메인 주소에서 옛 코드가 계속 실행될 수 있었다.
+  let pendingLatest='',checking=false;
+  function reloadFor(latest){
+   if(!latest||latest===window.__RP_BUILD)return false;
+   if(document.querySelector('#screen-planner.active'))return false;
+   if(document.querySelector('.modal.active,.sheet-modal.active'))return false;
+   const now=Date.now();
+   let guard=null;try{guard=JSON.parse(sessionStorage.getItem('rp-reload-guard')||'null');}catch(e){}
+   if(guard&&guard.latest===latest&&guard.from===window.__RP_BUILD){
+    if(now-guard.at<20000)return false; // 같은 새로고침이 겹쳐 도는 것만 막는다
+    if(guard.count>=3&&now-guard.at<300000)return false; // CDN 전파 전 무한 새로고침 방지
+    guard={latest:latest,from:window.__RP_BUILD,at:now,count:(guard.count||0)+1};
+   }else{
+    guard={latest:latest,from:window.__RP_BUILD,at:now,count:1};
+   }
+   try{sessionStorage.setItem('rp-reload-guard',JSON.stringify(guard));}catch(e){}
+   const params=new URLSearchParams(location.search);
+   params.set('v',latest);params.set('fresh',String(now));
+   location.replace(location.pathname+'?'+params.toString()+location.hash);
+   return true;
+  }
+  function checkBuild(){
+   if(checking)return;checking=true;
+   window.__rpFetchWithTimeout('https://planpang-server-production-9341132d.up.railway.app/health?check='+Date.now(),{cache:'no-store'},5000)
+    .then(r=>r.json()).then(data=>{
+     const latest=data&&data.build;
+     if(!latest)return;
+     if(latest===window.__RP_BUILD){
+      pendingLatest='';
+      // 최신 빌드로 들어온 뒤에는 주소창의 확인용 v/fresh를 지워 메인 주소로 되돌린다.
+      const params=new URLSearchParams(location.search);
+      if(params.has('v')||params.has('fresh')){
+       params.delete('v');params.delete('fresh');
+       const qs=params.toString();
+       try{history.replaceState(history.state,'',location.pathname+(qs?'?'+qs:'')+location.hash);}catch(e){}
+      }
+      return;
+     }
+     pendingLatest=latest;
+     reloadFor(latest);
+    }).catch(()=>{}).finally(()=>{checking=false;});
+  }
+  checkBuild();
+  setInterval(()=>{if(pendingLatest)reloadFor(pendingLatest);},3000);
+  setInterval(checkBuild,60000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkBuild();});
+  window.addEventListener('focus',checkBuild);
  }catch(e){}
 })();
 </script>
@@ -1580,6 +1617,7 @@ let rpHistPopping=false; // popstate로 닫는 중
 let rpSwipeFiredAt=0;    // 가장자리 제스처가 방금 닫았는지 (중복 popstate 방지)
 let rpPlannerExitArmedAt=0; // 처음부터 하단에서 토스트를 본 시각 (다시 밀면 메인으로 나간다)
 let rpPlannerBackLastAt=0; // 한 번의 밀기가 앱 제스처와 브라우저 뒤로가기로 두 번 처리되는 것 방지
+let rpPlannerBackLastSource=''; // 같은 방식의 연속 밀기는 의도한 단계 이동이라 막지 않는다
 let rpSheetBackDescended=false; // 상단/중단에서 뒤로가기로 단계적으로 하단까지 내려왔는지
 function rpPlannerBackGuard(){return false;}
 function rpHistPush(layer){
@@ -1617,7 +1655,7 @@ function rpHistReplace(oldLayer,newLayer){
  for(let k=rpHistEntries.length-1;k>=0;k--){if(rpHistEntries[k]===oldLayer){rpHistEntries[k]=newLayer;replaced=true;break;}}
  if(!replaced){rpHistEntries.push(newLayer);try{history.pushState({rp:rpHistEntries.length},'');}catch(e){}}
 }
-function rpCloseLayer(layer){
+function rpCloseLayer(layer,source){
  if(layer==='poi'){closePoiCard();return;}
  if(layer==='search'){closeSearchResults();return;}
  if(layer==='menu:planner'){closePlannerMenu();return;}
@@ -1627,8 +1665,11 @@ function rpCloseLayer(layer){
   // 실제 휴대폰에서는 한 번의 가장자리 밀기가 앱 제스처와 브라우저 popstate로
   // 순서만 바꿔 두 번 들어올 수 있다. 어느 쪽이 먼저든 한 번만 단계가 움직이게 한다.
   const now=Date.now();
-  if(now-rpPlannerBackLastAt<700)return;
-  rpPlannerBackLastAt=now;
+  const src=source||'';
+  // 앱 가장자리 제스처와 브라우저 뒤로가기가 같은 밀기를 두 번 알릴 때만 막는다.
+  // 사용자가 같은 방식으로 빠르게 연속해서 미는 것은 상단→중간→하단 의도이므로 허용한다.
+  if(src&&rpPlannerBackLastSource&&src!==rpPlannerBackLastSource&&now-rpPlannerBackLastAt<700)return;
+  rpPlannerBackLastAt=now;rpPlannerBackLastSource=src;
   // 모바일 시트는 상단→중간→하단을 모두 거친다. 단계적으로 내려온 뒤 하단에서
   // 밀면 토스트 없이 나가고, 처음부터 하단일 때만 토스트 뒤 다시 밀어 나간다.
   if(typeof rpLowerSheetForBack==='function'&&rpLowerSheetForBack())return;
@@ -1671,7 +1712,7 @@ window.addEventListener('popstate',e=>{
    // 열린 레이어는 있는데 항목이 어긋난 경우: 가장 위 레이어를 닫고 홈 항목을 다시 쌓는다.
    const layer=rpHistStack[rpHistStack.length-1];
    rpHistPopping=true;
-   try{rpCloseLayer(layer);}finally{rpHistPopping=false;}
+   try{rpCloseLayer(layer,'pop');}finally{rpHistPopping=false;}
    // 시트만 한 단계 낮아진 경우 다음 뒤로가기가 이어지도록 플래너 항목을 다시 쌓는다.
    rpHistRepush(layer==='planner'&&rpHistStack.includes('planner')?'planner':null);
    return;
@@ -1700,7 +1741,7 @@ window.addEventListener('popstate',e=>{
   return;
  }
  rpHistPopping=true;
- try{rpCloseLayer(layer);}finally{rpHistPopping=false;}
+ try{rpCloseLayer(layer,'pop');}finally{rpHistPopping=false;}
  remaining.forEach(l=>{if(rpHistStack.includes(l))rpHistRepush(l);});
  // 뒤로가기로 시트만 낮아졌으면 플래너 항목을 다시 쌓아 다음 뒤로가기에서
  // 다음 단계(하단 또는 메인)로 이어지게 한다.
@@ -12427,7 +12468,7 @@ async function runAiFillAllDays(){
   // 히스토리 스택 맨 위 레이어부터 닫는다 (메뉴·자동완성·카드·목록·모달 공통 규칙).
   const layer=rpHistStack[rpHistStack.length-1];
   // 플래너가 맨 위면 상단→중간→하단→토스트→메인 순서로 한 단계씩 간다.
-  if(layer){rpCloseLayer(layer);return true;} // AI 실행 중처럼 닫히지 않은 경우에도 뒤 화면으로 넘어가지 않는다
+  if(layer){rpCloseLayer(layer,'swipe');return true;} // AI 실행 중처럼 닫히지 않은 경우에도 뒤 화면으로 넘어가지 않는다
   if(document.querySelector('#screen-planner.active')){showScreen('home');return true;}
   return false;
  }
@@ -13660,7 +13701,7 @@ function showScreen(name){
  window.scrollTo(0,0);
  if(name==='planner')ensureMapsInit();
  if(name==='home')[0,350].forEach(ms=>setTimeout(renderWorldMap,ms));
- if(name==='planner'){rpPlannerExitArmedAt=0;rpSheetBackDescended=false;rpPlannerBackLastAt=0;rpHistPush('planner');schedulePlannerMapRender();}
+ if(name==='planner'){rpPlannerExitArmedAt=0;rpSheetBackDescended=false;rpPlannerBackLastAt=0;rpPlannerBackLastSource='';rpHistPush('planner');schedulePlannerMapRender();}
 }
 
 
