@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-353';
+window.__RP_BUILD='2026-12-15-354';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -10354,7 +10354,7 @@ function openAiFlightVoucherImport(index){
  const select=document.querySelector('#importTripSelect');
  if(select&&[...select.options].some(option=>option.value===activeTrip.id)){select.value=activeTrip.id;onImportTripChange();}
  const status=document.querySelector('#importStatus');
- if(status)status.textContent='항공권 캡처나 PDF를 넣으면 읽은 항공 정보와 파일을 바우처로 연결하고 AI 창으로 돌아가요.';
+ if(status)status.textContent='항공권 캡처나 PDF를 넣으면 읽은 항공 정보와 파일을 바우처로 연결하고 일정 만들기로 돌아가요.';
 }
 function returnToAiFlightModal(){
  const pending=pendingAiFlightVoucherReturn;pendingAiFlightVoucherReturn=null;
@@ -14000,7 +14000,7 @@ async function applyScreenshotImport(existingTrip=null,selection=null){
  const returnContext=pendingAiFlightVoucherReturn;pendingAiFlightVoucherReturn=null;
  closeImportModal();openTrip(trip.id);schedulePersistActiveTrip();
  pendingAiFlightVoucherReturn=returnContext;
- if(returnContext&&returnToAiFlightModal())showAppToast(attachedFlightVoucher?'항공권 바우처와 항공 정보를 넣었어요. AI 창 기준도 갱신했어요.':(addedFlights.length?'항공 정보를 넣었어요. AI 창 기준도 갱신했어요.':'AI 창으로 돌아왔어요. 항공 정보가 들어갔는지 확인해주세요.'));
+ if(returnContext&&returnToAiFlightModal())showAppToast(attachedFlightVoucher?'항공권 바우처와 항공 정보를 넣었어요. 일정 만들기 기준도 갱신했어요.':(addedFlights.length?'항공 정보를 넣었어요. 일정 만들기 기준도 갱신했어요.':'이전 화면으로 돌아왔어요. 항공 정보가 들어갔는지 확인해주세요.'));
  else showAppToast('예약 내용을 일정에 넣었어요. 바우처 탭에서 항공·숙소를 확인할 수 있어요.');
 }
 async function applyLinkImport(existingTrip=null,selection=null,targetDayIndex=null){
