@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-340';
+window.__RP_BUILD='2026-12-15-341';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -857,7 +857,7 @@ setTimeout(function(){
   .comment-form textarea{resize:vertical;min-height:74px}
   @media(min-width:761px){.explore-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-  /* 숙소 기준점 / 예약·바우처 탭 (항공편·숙소) */
+  /* 숙소 기준점 / 바우처 탭 (항공편·숙소) */
   .lodging-chip{flex:1;min-width:0;border:1px solid #99f6e4;background:#f0fdfa;color:#0f766e;border-radius:999px;padding:7px 11px;font:inherit;font-size:12px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;text-align:left}
   .lodging-chip.empty{border-color:var(--line);background:#fff;color:#465364}
   .lodging-chip:disabled{opacity:.55;cursor:default}
@@ -1388,7 +1388,7 @@ setTimeout(function(){
       <nav class="planner-tabs" role="tablist" aria-label="일정 화면 보기">
         <button class="planner-tab active" type="button" role="tab" aria-selected="true" data-planner-tab="itinerary" onclick="setPlannerTab('itinerary')">일정</button>
         <button class="planner-tab" type="button" role="tab" aria-selected="false" data-planner-tab="budget" onclick="setPlannerTab('budget')">예산</button>
-        <button class="planner-tab" type="button" role="tab" aria-selected="false" data-planner-tab="info" onclick="setPlannerTab('info')">예약·바우처</button>
+        <button class="planner-tab" type="button" role="tab" aria-selected="false" data-planner-tab="info" onclick="setPlannerTab('info')">바우처</button>
         <button class="planner-tab" type="button" role="tab" aria-selected="false" data-planner-tab="food" onclick="setPlannerTab('food')">맛집·카페</button>
         <button class="planner-tab" type="button" role="tab" aria-selected="false" data-planner-tab="photo" onclick="setPlannerTab('photo')">사진</button>
         <button class="planner-tab" type="button" role="tab" aria-selected="false" data-planner-tab="checklist" onclick="setPlannerTab('checklist')">준비물</button>
@@ -5756,7 +5756,7 @@ function renderMap(options={}){
  const dayLodging=dayEndpoints.end;
  [dayEndpoints.start,dayEndpoints.end].filter((lodging,index,arr)=>lodgingHasCoords(lodging)&&arr.findIndex(item=>item&&item.id===lodging.id)===index)
   .forEach(lodging=>addMapMarker({...lodging,name:lodging.name||'숙소',meta:'숙소 기준점 · 일정 장소가 아니에요'},'⌂','숙소 · '+(lodging.name||'숙소 위치'),'#0f766e',19,null,950));
- // 예약·바우처 탭에서 방금 고른 숙소는 오늘 날짜 범위가 아니어도 핀을 바로 보여준다.
+ // 바우처 탭에서 방금 고른 숙소는 오늘 날짜 범위가 아니어도 핀을 바로 보여준다.
  const focusLodging=options.focusPlace&&options.focusPlace.id
   ?tripLodgings(activeTrip).find(lodging=>lodging.id===options.focusPlace.id&&lodgingHasCoords(lodging)):null;
  if(focusLodging&&focusLodging.id!==(dayEndpoints.start||{}).id&&focusLodging.id!==(dayEndpoints.end||{}).id){
@@ -6289,7 +6289,7 @@ function attachCustomAutocomplete(opts){
  const existingCtrl=autocompleteControllers[opts.key];
  if(existingCtrl){
   if(existingCtrl.input===input&&existingCtrl.dropdown.parentElement===wrap)return existingCtrl;
-  // 예약·바우처 탭처럼 DOM이 다시 그려지는 화면은 옛 입력칸에 붙은 컨트롤러를 버리고 새로 붙인다.
+  // 바우처 탭처럼 DOM이 다시 그려지는 화면은 옛 입력칸에 붙은 컨트롤러를 버리고 새로 붙인다.
   clearTimeout(existingCtrl.timer);clearTimeout(existingCtrl.blurTimer);existingCtrl.seq++;
   delete autocompleteControllers[opts.key];
  }
@@ -8031,7 +8031,7 @@ function savePlaceNoteModal(event){
  render();renderTripList();
 }
 
-// ── 숙소 설정 / 예약·바우처 탭 ───────────────────────────────────
+// ── 숙소 설정 / 바우처 탭 ───────────────────────────────────
 let pendingLodgingCandidate=null;
 let lodgingSearchResults=[];
 let lodgingTargetId='';
@@ -8064,7 +8064,7 @@ function renderLodgingChip(){
  chip.title=moving
   ?((endpoints.start.name||'이전 숙소')+'에서 출발해 '+(endpoints.end.name||'새 숙소')+'로 복귀')
   :(lodging?((lodging.name||'숙소')+(lodging.address?' · '+lodging.address:'')+' · '+lodgingRangeLabel(lodging))
-  :'숙소 위치와 날짜 범위를 예약·바우처 탭에서 설정');
+  :'숙소 위치와 날짜 범위를 바우처 탭에서 설정');
 }
 function setLodgingStatus(text,error=false){
  const el=document.querySelector('#lodgingStatus');
@@ -8082,7 +8082,7 @@ function renderLodgingModal(){
  if(current){
   current.innerHTML=lodging
    ?'<div class="lodging-current"><b>⌂ '+esc(lodging.name||'숙소')+'</b><span>'+esc(lodging.address||'주소 정보 없음')+'<br>'+esc(lodgingRangeLabel(lodging))+(lodgingHasCoords(lodging)?'<br>지도 핀과 AI 동선의 시작·끝 기준으로 써요.':'<br>위치 좌표가 없어 지도 핀과 AI 기준에는 아직 쓰지 않아요.')+'</span></div>'
-   :'<div class="lodging-current"><b>새 숙소 위치 설정</b><span>검색해서 고르면 숙소 목록에 추가돼요. 날짜 범위는 예약·바우처 탭에서 정할 수 있어요.</span></div>';
+   :'<div class="lodging-current"><b>새 숙소 위치 설정</b><span>검색해서 고르면 숙소 목록에 추가돼요. 날짜 범위는 바우처 탭에서 정할 수 있어요.</span></div>';
  }
  if(results){
   results.innerHTML=lodgingSearchResults.map((it,i)=>'<button class="lodging-result" type="button" onclick="selectLodgingCandidate('+i+')"><b>'+esc(it.name)+'</b><span>'+esc([it.address,it.rating?'★ '+Number(it.rating).toFixed(1):''].filter(Boolean).join(' · '))+'</span></button>').join('');
@@ -8096,7 +8096,7 @@ function renderLodgingModal(){
 }
 function openLodgingModal(lodgingId=''){
  if(isSampleReadOnly())return;
- // 예약·바우처 탭에서 아직 저장하지 않은 항공·숙소 입력이 있으면 먼저 폼 값을 반영한다.
+ // 바우처 탭에서 아직 저장하지 않은 항공·숙소 입력이 있으면 먼저 폼 값을 반영한다.
  if(infoFormDirty){
   const collected=collectInfoForms();
   if(collected.error){setInfoStatus(collected.error,true);return;}
@@ -8356,12 +8356,12 @@ async function resolveInfoLodgingQuery(lodgingId,query,source){
   if(!exact){setInfoStatus('찾지 못했어요. 숙소 이름이나 주소를 조금 바꿔 입력해보세요.',true);return;}
   await applyInfoLodgingCandidate(lodgingId,exact,source);
  }catch(e){
-  console.warn('[routepang] 예약·바우처 탭 숙소 검색 실패',e);
+  console.warn('[routepang] 바우처 탭 숙소 검색 실패',e);
   setInfoStatus('숙소 위치를 확인하지 못했어요. 검색 결과에서 다시 골라주세요.',true);
  }
 }
 function attachInfoLodgingAutocomplete(){
- // 다시 그려진 예약·바우처 탭에서 사라진 입력칸의 컨트롤러는 정리한다.
+ // 다시 그려진 바우처 탭에서 사라진 입력칸의 컨트롤러는 정리한다.
  Object.keys(autocompleteControllers).forEach(key=>{
   const ctrl=autocompleteControllers[key];
   if(key.startsWith('infoLodging')&&ctrl&&!ctrl.input.isConnected){
@@ -10195,7 +10195,7 @@ function refreshAiModalState(){
    ?'⌂ 숙소 이동일이에요. '+(lodgingEndpoints.start.name||'이전 숙소')+'에서 출발해 '+(lodgingEndpoints.end.name||'새 숙소')+'로 복귀하는 기준으로 짜요.'
    :(lodgingHasCoords(lodging)
    ?'⌂ 숙소 '+(lodging.name||'위치')+'를 하루 시작·끝 기준으로 써요.'
-   :'숙소가 없어 '+city.name+' 시내 중심·대표 역을 기준으로 짜요. 예약·바우처 탭에서 숙소를 넣으면 그 위치 기준이 돼요.'))
+   :'숙소가 없어 '+city.name+' 시내 중심·대표 역을 기준으로 짜요. 바우처 탭에서 숙소를 넣으면 그 위치 기준이 돼요.'))
    +(flightNotes.length?' '+flightNotes.join(' · ')+'.':'');
  }
  const btn=document.querySelector('#aiFillDayBtn');
@@ -10282,7 +10282,7 @@ function isNonItineraryPlaceName(v){return NON_ITINERARY_PLACE_RE.test(String(v|
 function isLodgingMovePlace(p){return !!(p&&(p.lodgingMove||p.tag==='숙소 이동'||p.type==='숙소이동'));}
 function lodgingMovePlacesFromCandidate(candidate,trip,dayIndex,city){
  // 서버의 숙소이동 한 건을 실제 동선이 보이도록 짐 찾기/체크인 두 카드로 펼친다.
- // 좌표는 검색 결과가 아니라 예약·바우처 탭에 등록된 두 숙소 좌표를 그대로 쓴다.
+ // 좌표는 검색 결과가 아니라 바우처 탭에 등록된 두 숙소 좌표를 그대로 쓴다.
  const endpoints=lodgingEndpointsForDay(trip,dayIndex);
  const from=endpoints.start,to=endpoints.end;
  if(!from||!to||from.id===to.id)return [];
@@ -12191,8 +12191,8 @@ function renderBudgetSection(){
  const expenseRow=(expense,showDate)=>{
   const linked=!!expense.sourceKey;
   const action=linked?"setPlannerTab('info')":"openBudgetExpenseModal('"+esc(expense.id)+"')";
-  const memo=[showDate?budgetDateLabel(expense.date):'',expense.memo||'',linked?'예약·바우처 탭에서 수정':''].filter(Boolean).join(' · ')||'메모 없음';
-  return '<button class="expense-row" type="button" onclick="'+action+'" aria-label="'+esc(expense.title)+(linked?' 예약·바우처 탭에서 수정':' 지출 수정')+'"><span class="expense-cat">'+esc(expense.category)+'</span><span class="expense-main"><b>'+esc(expense.title)+'</b><span>'+esc(memo)+'</span></span><span class="expense-amount">'+esc(formatBudgetAmount(expense.amount,currency))+'</span></button>';
+  const memo=[showDate?budgetDateLabel(expense.date):'',expense.memo||'',linked?'바우처 탭에서 수정':''].filter(Boolean).join(' · ')||'메모 없음';
+  return '<button class="expense-row" type="button" onclick="'+action+'" aria-label="'+esc(expense.title)+(linked?' 바우처 탭에서 수정':' 지출 수정')+'"><span class="expense-cat">'+esc(expense.category)+'</span><span class="expense-main"><b>'+esc(expense.title)+'</b><span>'+esc(memo)+'</span></span><span class="expense-amount">'+esc(formatBudgetAmount(expense.amount,currency))+'</span></button>';
  };
  const groupHtml=(group,label,items,showDate)=>{
   if(!items.length)return '';
@@ -12208,7 +12208,7 @@ function renderBudgetSection(){
   '<div class="budget-head"><h2>여행 예산</h2><div class="budget-head-actions">'
   +'<button type="button" class="soft-btn" onclick="openBudgetSettingsModal()">예산 설정</button>'
   +'<button type="button" onclick="openBudgetExpenseModal()">+ 지출 추가</button></div></div>'
-  +'<p class="budget-note">예약·바우처 탭에 적은 항공·숙소 금액은 사전 지출로 자동 반영돼요. 여행 중 쓴 비용은 날짜별로 적어두는 공간이에요. 예산은 여행 주인과 편집 권한이 있는 사람만 볼 수 있어요.</p>'
+  +'<p class="budget-note">바우처 탭에 적은 항공·숙소 금액은 사전 지출로 자동 반영돼요. 여행 중 쓴 비용은 날짜별로 적어두는 공간이에요. 예산은 여행 주인과 편집 권한이 있는 사람만 볼 수 있어요.</p>'
   +'<div class="budget-status'+(status.error?' error':'')+'" aria-live="polite">'+esc(status.text||(loading?'예산을 불러오는 중이에요…':''))+'</div>'
   +'<div class="budget-summary">'
   +'<div><span>총예산</span><b>'+esc(total===null||total===undefined?'미설정':formatBudgetAmount(total,currency))+'</b></div>'
@@ -13257,7 +13257,7 @@ function applyScreenshotImport(existingTrip=null,selection=null){
   if(day&&!day.places.some(p=>p.name===item.title))day.places.push({name:item.title,meta:[item.time,item.place].filter(Boolean).join(' · '),tag:'예약',type:'custom',custom:true,memo:item.memo||'',stayMinutes:60});
  });
  closeImportModal();openTrip(trip.id);schedulePersistActiveTrip();
- showAppToast('예약 내용을 일정에 넣었어요. 예약·바우처 탭에서 항공·숙소를 확인할 수 있어요.');
+ showAppToast('예약 내용을 일정에 넣었어요. 바우처 탭에서 항공·숙소를 확인할 수 있어요.');
 }
 async function applyLinkImport(existingTrip=null,selection=null,targetDayIndex=null){
  if(!importResult)return;
