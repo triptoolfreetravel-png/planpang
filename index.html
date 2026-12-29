@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-369';
+window.__RP_BUILD='2026-12-15-370';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -1406,8 +1406,8 @@ setTimeout(function(){
   @media(max-width:430px){.route-list{grid-template-columns:1fr}.guest-card{padding:13px}.route-map{min-height:176px}}
   .mobile-home-map-preview{display:none}
   @media(max-width:900px),(pointer:coarse) and (max-width:1200px){
-    .mobile-home-map-preview{display:block;position:relative;height:220px;margin:0 0 12px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:linear-gradient(135deg,#e8f1fc,#f4f8fd);box-shadow:0 4px 16px rgba(23,32,42,.05);touch-action:pan-y}
-    .mobile-home-map-preview #mobileHomeMap{position:absolute;inset:0;width:100%;height:220px;pointer-events:auto;touch-action:pan-y}
+    .mobile-home-map-preview{display:block;position:relative;height:220px;margin:0 0 12px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:linear-gradient(135deg,#e8f1fc,#f4f8fd);box-shadow:0 4px 16px rgba(23,32,42,.05);touch-action:none}
+    .mobile-home-map-preview #mobileHomeMap{position:absolute;inset:0;width:100%;height:220px;pointer-events:auto;touch-action:none}
     .mobile-home-map-fallback{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 22% 38%,#cfe3d8 0 12%,transparent 13%),radial-gradient(circle at 52% 30%,#d7e8d2 0 16%,transparent 17%),radial-gradient(circle at 78% 42%,#cfe3d8 0 13%,transparent 14%),linear-gradient(135deg,#dceefb,#eef6fd)}
     .mobile-home-map-fallback svg{position:absolute;inset:0;width:100%;height:100%}
     .mobile-home-map-label{position:absolute;left:12px;top:12px;z-index:2;border-radius:999px;background:rgba(255,255,255,.94);padding:7px 10px;color:var(--ink);font-size:12px;font-weight:900;box-shadow:0 4px 14px rgba(23,32,42,.12);pointer-events:none}
@@ -1576,27 +1576,8 @@ let rpHistEntries=[];    // pushState한 가짜 항목 순서 (레이어 이름 
 let rpHistOpenedAt={};   // 레이어가 열린 시각 (여는 클릭이 바깥 클릭으로 오인돼 바로 닫히는 것 방지)
 let rpHistPopping=false; // popstate로 닫는 중
 let rpSwipeFiredAt=0;    // 가장자리 제스처가 방금 닫았는지 (중복 popstate 방지)
-let rpPlannerExitArmedAt=0; // 모바일 일정 시트 맨 아래에서 한 번 민 시각 (한 번 더 밀면 나가기)
-// 모바일 일정 시트 왼쪽 밀기/뒤로가기 단계: 상단·중단이면 맨 아래로 내리고,
-// 맨 아래면 토스트로 알린 뒤 한 번 더 밀어야 메인으로 나간다.
-// true를 돌려주면 이번 밀기는 여기서 소비된 것이라 화면을 나가지 않는다.
-function rpPlannerBackGuard(){
- if(window.innerWidth>760)return false;
- if(!document.querySelector('#screen-planner.active'))return false;
- const aside=document.querySelector('#screen-planner aside');
- const searching=!!(aside&&aside.classList.contains('searching'));
- if(searching||(typeof sheetRatio!=='undefined'&&sheetRatio>30)){
-  rpPlannerExitArmedAt=0;
-  if(searching){aside.classList.remove('searching');const ae=document.activeElement;if(ae&&ae.blur)ae.blur();}
-  if(typeof applySheetRatio==='function')applySheetRatio(25);
-  try{localStorage.setItem('rp-sheet-ratio','25');}catch(e){}
-  return true;
- }
- if(Date.now()-rpPlannerExitArmedAt<2500){rpPlannerExitArmedAt=0;return false;}
- rpPlannerExitArmedAt=Date.now();
- if(typeof showAppToast==='function')showAppToast('한 번 더 밀면 나가져요.');
- return true;
-}
+let rpPlannerExitArmedAt=0; // 예전 단계식 나가기 흔적 (지금은 한 번 밀면 바로 홈)
+function rpPlannerBackGuard(){return false;}
 function rpHistPush(layer){
  rpHistOpenedAt[layer]=Date.now();
  const i=rpHistStack.indexOf(layer);
@@ -1647,47 +1628,65 @@ function rpCloseLayer(layer){
   else{const m=document.getElementById(id);if(m)m.classList.remove('active');rpHistClose(layer);}
  }
 }
+function rpHistRepush(layer){
+ rpHistEntries.push(layer);
+ try{history.pushState({rp:rpHistEntries.length},'');}catch(err){}
+}
 window.addEventListener('popstate',e=>{
  const target=(e.state&&Number.isFinite(e.state.rp))?e.state.rp:0;
  if(target>=rpHistEntries.length){
-  // 앞으로 가기: 닫힌 창을 다시 열지 않고 항목 수만 맞춘다.
   while(rpHistEntries.length<target)rpHistEntries.push(null);
   return;
  }
  const popped=rpHistEntries.splice(target);
  const live=popped.filter(Boolean);
  if(!live.length){
-  // 이미 수동으로 닫힌 창들의 항목만 지나온 경우다.
-  if(Date.now()-rpSwipeFiredAt<800){
+  // 수동으로 이미 닫힌 창 항목만 지나온 경우다.
+  if(Date.now()-rpSwipeFiredAt<1500){
    // 가장자리 스와이프로 닫은 직후 브라우저 제스처까지 겹친 경우:
-   // 항목을 다시 쌓아 플래너까지 닫히지 않게 한다.
-   rpHistEntries.push(null);
-   try{history.pushState({rp:rpHistEntries.length},'');}catch(err){}
+   // 항목을 다시 쌓아 그 아래 화면(플래너/홈)까지 닫히지 않게 한다.
+   rpHistRepush(null);
    return;
   }
-  // 빈 항목을 건너뛰어 실제로 열린 가장 위 레이어까지 뒤로 간다.
-  // 남은 항목이 없으면 더 가지 않는다 (앱 밖으로 나가지 않게).
-  if(rpHistEntries.length){try{history.back();}catch(err){}}
+  if(rpHistStack.length&&rpHistEntries.some(Boolean)){
+   // 아래에 실제로 열린 레이어가 남아 있으면 빈 항목만 건너뛰어 그 레이어로 간다.
+   try{history.back();}catch(err){}
+   return;
+  }
+  if(rpHistStack.length){
+   // 열린 레이어는 있는데 항목이 어긋난 경우: 가장 위 레이어를 닫고 홈 항목을 다시 쌓는다.
+   const layer=rpHistStack[rpHistStack.length-1];
+   rpHistPopping=true;
+   try{rpCloseLayer(layer);}finally{rpHistPopping=false;}
+   rpHistRepush(null);
+   return;
+  }
+  // 홈(또는 다른 메인 화면)에서 뒤로 간 경우: 사이트 밖으로 나가지 않고 홈에 머문다.
+  if(!document.querySelector('#screen-home.active')&&typeof showScreen==='function')showScreen('home');
+  rpHistRepush(null);
   return;
  }
- const layer=live[live.length-1];
+ // 한 번의 뒤로가기로 여러 레이어 항목이 함께 지나가도 가장 위 하나만 닫고,
+ // 나머지는 항목을 다시 쌓아 다음 뒤로가기에서 닫히게 한다. (플래너 항목이
+ // 함께 사라져 다음 밀기에 사이트 밖으로 나가는 일을 막는다.)
+ let layer=live[live.length-1];
+ for(let i=rpHistStack.length-1;i>=0;i--){if(live.includes(rpHistStack[i])){layer=rpHistStack[i];break;}}
+ const remaining=live.filter(l=>l!==layer);
  if(layer==='modal:aiModal'&&typeof aiFillRunning!=='undefined'&&aiFillRunning){
-  // AI 실행 중에는 모달을 닫지 않고 항목을 다시 쌓아 제자리에 머문다.
-  rpHistEntries.push(layer);
-  try{history.pushState({rp:rpHistEntries.length},'');}catch(err){}
+  live.forEach(l=>rpHistRepush(l));
   return;
  }
- if(layer==='planner'&&rpPlannerBackGuard()){
-  // 시트 내리기/나가기 안내로 소비했으니 플래너 항목을 다시 쌓아 제자리에 머문다.
-  rpHistEntries.push('planner');
-  try{history.pushState({rp:rpHistEntries.length},'');}catch(err){}
-  return;
- }
- // 함께 지나온 다른 레이어들도 스택에서 정리한다.
- live.slice(0,-1).forEach(l=>{const i=rpHistStack.indexOf(l);if(i>=0)rpHistStack.splice(i,1);delete rpHistOpenedAt[l];});
  rpHistPopping=true;
  try{rpCloseLayer(layer);}finally{rpHistPopping=false;}
+ remaining.forEach(l=>{if(rpHistStack.includes(l))rpHistRepush(l);});
+ if(!rpHistStack.length&&!rpHistEntries.length)rpHistRepush(null);
 });
+// 홈에서도 뒤로가기가 사이트 밖으로 바로 나가지 않게 기준 항목을 하나 쌓아둔다.
+try{
+ history.replaceState({rp:0},'');
+ rpHistEntries=[null];
+ history.pushState({rp:1},'');
+}catch(e){}
 // Esc로 가장 위 창·메뉴·카드부터 닫는다 (도움말·제목 수정·담기 창 포함).
 // 플래너 자체는 Esc로 나가지 않는다.
 document.addEventListener('keydown',e=>{
@@ -3862,7 +3861,7 @@ function renderMobileHomeMapPreview(){
    center:{lat:22,lng:18},zoom:2,minZoom:2,maxZoom:12,
    disableDefaultUI:false,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,
    zoomControl:true,zoomControlOptions:{position:google.maps.ControlPosition.RIGHT_CENTER},
-   gestureHandling:'cooperative',draggable:true,scrollwheel:false,disableDoubleClickZoom:false,keyboardShortcuts:false,clickableIcons:false
+   gestureHandling:'greedy',draggable:true,scrollwheel:false,disableDoubleClickZoom:false,keyboardShortcuts:false,clickableIcons:false
   });
   google.maps.event.addListenerOnce(mobileHomeMap,'idle',()=>{
    const fb=document.querySelector('.mobile-home-map-fallback');if(fb)fb.hidden=true;
@@ -12307,7 +12306,6 @@ async function runAiFillAllDays(){
   // 히스토리 스택 맨 위 레이어부터 닫는다 (메뉴·자동완성·카드·목록·모달 공통 규칙).
   const layer=rpHistStack[rpHistStack.length-1];
   // 플래너가 맨 위면 시트 높이 단계부터: 상단·중단은 맨 아래로, 맨 아래는 안내 후 한 번 더 밀어야 나간다.
-  if((!layer||layer==='planner')&&rpPlannerBackGuard())return true;
   if(layer){rpCloseLayer(layer);return true;} // AI 실행 중처럼 닫히지 않은 경우에도 뒤 화면으로 넘어가지 않는다
   if(document.querySelector('#screen-planner.active')){showScreen('home');return true;}
   return false;
