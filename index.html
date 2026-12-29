@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-351';
+window.__RP_BUILD='2026-12-15-352';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -863,7 +863,25 @@ setTimeout(function(){
   .ai-flight-grid button{border:1px solid var(--line);border-radius:11px;padding:9px 7px;background:#fff;color:var(--text);font:inherit;font-size:13px;font-weight:900;cursor:pointer;line-height:1.35}
   .ai-flight-grid button.active{border-color:var(--blue);background:var(--blue-soft);color:var(--blue)}
   .ai-flight-time{display:flex;align-items:center;gap:9px;margin:9px 0;font-size:13px;font-weight:800}
-  .ai-flight-time input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;background:#fff;color:var(--text)}
+  .ai-flight-time-button{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:inherit;background:#fff;color:var(--text);cursor:pointer;text-align:left}
+  .ai-flight-time-button b{font-size:15px;letter-spacing:.01em}
+  .ai-flight-time-button span{color:var(--blue);font-size:12px;font-weight:900;white-space:nowrap}
+  .ai-flight-time-button.empty b{color:var(--muted);font-size:13px}
+  .ai-flight-time-button:active{border-color:var(--blue);background:var(--blue-soft)}
+  .time-picker-backdrop{z-index:3200}
+  .time-picker-modal{max-width:460px}
+  .time-picker-preview{border:1px solid #bfdbfe;background:var(--blue-soft);border-radius:16px;padding:13px 14px;text-align:center;margin:4px 0 12px}
+  .time-picker-preview b{display:block;color:var(--blue);font-size:28px;letter-spacing:-.03em;line-height:1.15}
+  .time-picker-preview span{display:block;color:var(--muted);font-size:12px;font-weight:800;margin-top:3px}
+  .time-picker-columns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .time-picker-column{min-width:0}
+  .time-picker-column h3{margin:0 0 7px;text-align:center;font-size:12px;color:var(--muted)}
+  .time-picker-list{height:238px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:16px;background:#fbfcfe;padding:6px;scrollbar-width:thin}
+  .time-picker-option{width:100%;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--text);font:inherit;font-size:16px;font-weight:800;padding:10px 6px;cursor:pointer}
+  .time-picker-option.selected{border-color:var(--blue);background:var(--blue);color:#fff}
+  .time-picker-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .time-picker-clear,.time-picker-cancel{border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--text);font:inherit;font-size:13px;font-weight:900;padding:11px 8px;cursor:pointer}
+  .time-picker-clear{color:#dc2626}
   .ai-flight-edit{border:0;background:transparent;color:var(--blue);font:inherit;font-size:12px;font-weight:900;cursor:pointer;padding:2px 0}
   .ai-choice-list{display:grid;gap:9px;margin:12px 0}
   .ai-choice-option{width:100%;text-align:left;border:1px solid var(--line);border-radius:14px;padding:13px 14px;background:#fbfcfe;color:var(--text);font:inherit;cursor:pointer}
@@ -1549,7 +1567,7 @@ function rpCloseLayer(layer){
  if(layer==='planner'){showScreen('home');return;}
  if(layer.startsWith('modal:')){
   const id=layer.slice(6);
-  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,aiChoiceModal:closeAiChoice,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,tripTitleModal:closeTripTitleModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,placeNoteModal:closePlaceNoteModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal,ticketChoiceModal:closeTicketChoiceModal,hotelChoiceModal:closeHotelChoiceModal,travelToolsModal:closeTravelToolsModal,moveDayModal:closeMoveDayModal,bulkMoveModal:closeBulkMoveModal,bulkDeleteModal:closeBulkDeleteModal,bulkDeleteConfirmModal:closeBulkDeleteConfirmModal,duplicatePlaceModal:closeDuplicatePlaceModal,customSelectModal:closeCustomSelectSheet,helpModal:closeHelpModal,importModal:closeImportModal,voucherModal:closeVoucherModal,voucherTargetModal:closeVoucherTargetModal};
+  const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,aiChoiceModal:closeAiChoice,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,tripTitleModal:closeTripTitleModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,placeNoteModal:closePlaceNoteModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal,ticketChoiceModal:closeTicketChoiceModal,hotelChoiceModal:closeHotelChoiceModal,travelToolsModal:closeTravelToolsModal,moveDayModal:closeMoveDayModal,bulkMoveModal:closeBulkMoveModal,bulkDeleteModal:closeBulkDeleteModal,bulkDeleteConfirmModal:closeBulkDeleteConfirmModal,duplicatePlaceModal:closeDuplicatePlaceModal,customSelectModal:closeCustomSelectSheet,helpModal:closeHelpModal,importModal:closeImportModal,voucherModal:closeVoucherModal,voucherTargetModal:closeVoucherTargetModal,aiFlightTimeModal:closeAiFlightTimePicker};
   const close=closers[id];
   if(close)close();
   else{const m=document.getElementById(id);if(m)m.classList.remove('active');rpHistClose(layer);}
@@ -10189,6 +10207,98 @@ function setAiFlightAnswer(index,direction,value){
  saveAiFlightAnswer(index,answer);
  renderAiFlightQuestions();refreshAiModalState();
 }
+let aiFlightTimePickerTarget=null;
+let aiFlightTimePickerValue={hour:9,minute:0};
+function formatAiFlightTime(value){
+ const match=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value||''));
+ if(!match)return '';
+ const hour=Number(match[1]),minute=match[2];
+ const period=hour<12?'오전':'오후';
+ const displayHour=hour%12||12;
+ return period+' '+displayHour+':'+minute;
+}
+function renderAiFlightTimePicker(){
+ const {hour,minute}=aiFlightTimePickerValue;
+ const value=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');
+ const preview=document.querySelector('#aiFlightTimePreview');
+ if(preview)preview.innerHTML='<b>'+esc(formatAiFlightTime(value))+'</b><span>24시간 표기 '+esc(value)+'</span>';
+ document.querySelectorAll('#aiFlightHourList .time-picker-option').forEach(button=>{
+  const selected=Number(button.dataset.value)===hour;
+  button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));
+ });
+ document.querySelectorAll('#aiFlightMinuteList .time-picker-option').forEach(button=>{
+  const selected=Number(button.dataset.value)===minute;
+  button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));
+ });
+}
+function buildAiFlightTimePickerLists(){
+ const hourList=document.querySelector('#aiFlightHourList');
+ const minuteList=document.querySelector('#aiFlightMinuteList');
+ if(!hourList||!minuteList||hourList.children.length)return;
+ for(let hour=0;hour<24;hour++){
+  const button=document.createElement('button');
+  button.type='button';button.className='time-picker-option';button.dataset.value=String(hour);
+  button.textContent=String(hour).padStart(2,'0')+'시';
+  button.onclick=()=>{aiFlightTimePickerValue.hour=hour;renderAiFlightTimePicker();};
+  hourList.appendChild(button);
+ }
+ for(let minute=0;minute<60;minute++){
+  const button=document.createElement('button');
+  button.type='button';button.className='time-picker-option';button.dataset.value=String(minute);
+  button.textContent=String(minute).padStart(2,'0')+'분';
+  button.onclick=()=>{aiFlightTimePickerValue.minute=minute;renderAiFlightTimePicker();};
+  minuteList.appendChild(button);
+ }
+}
+function ensureAiFlightTimePickerSwipe(){
+ const modal=document.querySelector('#aiFlightTimeModal');
+ if(!modal||modal.dataset.swipeReady)return;
+ modal.dataset.swipeReady='1';
+ let startX=0,startY=0;
+ modal.addEventListener('touchstart',e=>{const t=e.touches[0];startX=t.clientX;startY=t.clientY;},{passive:true});
+ modal.addEventListener('touchend',e=>{const t=e.changedTouches[0];if(startX<=28&&t.clientX-startX>70&&Math.abs(t.clientY-startY)<70){rpSwipeFiredAt=Date.now();closeAiFlightTimePicker();}},{passive:true});
+}
+function openAiFlightTimePicker(index,direction){
+ const day=daysData[index];if(!day)return;
+ const answer=normalizeAiFlightAnswer(day);
+ const current=answer[direction+'Time'];
+ const match=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(current||'');
+ aiFlightTimePickerTarget={index,direction};
+ aiFlightTimePickerValue=match?{hour:Number(match[1]),minute:Number(match[2])}:{hour:direction==='arrival'?9:18,minute:0};
+ buildAiFlightTimePickerLists();ensureAiFlightTimePickerSwipe();
+ const title=document.querySelector('#aiFlightTimeTitle');
+ if(title)title.textContent=direction==='arrival'?'도착 시간 고르기':'출국 시간 고르기';
+ const hint=document.querySelector('#aiFlightTimeHint');
+ if(hint)hint.textContent=current?'지금은 '+formatAiFlightTime(current)+'로 되어 있어요. 시간과 분을 각각 골라주세요.':'아직 시간이 비어 있어요. 시간과 분을 각각 골라주세요.';
+ renderAiFlightTimePicker();
+ const modal=document.querySelector('#aiFlightTimeModal');
+ modal.classList.add('active');rpHistPush('modal:aiFlightTimeModal');
+ requestAnimationFrame(()=>{
+  document.querySelector('#aiFlightHourList .selected')?.scrollIntoView({block:'center'});
+  document.querySelector('#aiFlightMinuteList .selected')?.scrollIntoView({block:'center'});
+ });
+}
+function closeAiFlightTimePicker(){
+ const modal=document.querySelector('#aiFlightTimeModal');
+ if(modal)modal.classList.remove('active');
+ aiFlightTimePickerTarget=null;
+ rpHistClose('modal:aiFlightTimeModal');
+}
+function confirmAiFlightTimePicker(){
+ if(!aiFlightTimePickerTarget)return;
+ const {index,direction}=aiFlightTimePickerTarget;
+ const value=String(aiFlightTimePickerValue.hour).padStart(2,'0')+':'+String(aiFlightTimePickerValue.minute).padStart(2,'0');
+ closeAiFlightTimePicker();
+ setAiFlightTime(index,direction,value);
+ renderAiFlightQuestions();
+}
+function clearAiFlightTimePicker(){
+ if(!aiFlightTimePickerTarget)return;
+ const {index,direction}=aiFlightTimePickerTarget;
+ closeAiFlightTimePicker();
+ setAiFlightTime(index,direction,'');
+ renderAiFlightQuestions();
+}
 function setAiFlightTime(index,direction,value){
  const day=daysData[index];if(!day)return;
  const answer=normalizeAiFlightAnswer(day);
@@ -10226,7 +10336,7 @@ function renderAiFlightQuestions(){
    const summary=directions.map(direction=>{
     if(effectiveValue(direction)==='none')return direction==='arrival'?'도착 항공편 없음':'출국 항공편 없음';
     const time=answer[direction+'Time'];
-    return (direction==='arrival'?'도착 항공편 있음':'출국 항공편 있음')+(time?' · '+time:' · 시간 미입력');
+    return (direction==='arrival'?'도착 항공편 있음':'출국 항공편 있음')+(time?' · '+formatAiFlightTime(time):' · 시간 미입력');
    }).join(' · ')+(answer.preference?' · '+(answer.preference==='city'?'시내일정으로 짜주세요':'그래도 근교투어 원해요'):'');
    return '<section class="ai-flight-question"><div class="ai-flight-summary"><span>'+esc((aiFillScope==='all'?(day.label||((index+1)+'일차'))+' · ':'')+summary)+'</span><button type="button" class="ai-flight-edit" onclick="editAiFlightAnswer('+index+')">수정</button></div></section>';
   }
@@ -10234,7 +10344,8 @@ function renderAiFlightQuestions(){
    const isArrival=direction==='arrival';
    const actualMissing=actualMissingTimeDirections.includes(direction);
    const value=effectiveValue(direction);
-   const timeHtml='<label class="ai-flight-time"><span>'+(isArrival?'도착 시간':'출국 시간')+'</span><input type="time" value="'+esc(answer[direction+'Time'])+'" onchange="setAiFlightTime('+index+',\''+direction+'\',this.value)"></label><p>시간을 모르면 비워둘 수 있어요. 시간 없이 불가능하다고 단정하지 않아요.</p>';
+   const selectedTime=answer[direction+'Time'];
+   const timeHtml='<div class="ai-flight-time"><span>'+(isArrival?'도착 시간':'출국 시간')+'</span><button type="button" class="ai-flight-time-button'+(selectedTime?'':' empty')+'" aria-label="'+(isArrival?'도착 시간 고르기':'출국 시간 고르기')+'" onclick="openAiFlightTimePicker('+index+',\''+direction+'\')"><b>'+esc(selectedTime?formatAiFlightTime(selectedTime):'시간 미입력')+'</b><span>'+(selectedTime?'바꾸기':'시간 고르기')+'</span></button></div><p>시간을 모르면 비워둘 수 있어요. 시간 없이 불가능하다고 단정하지 않아요.</p>';
    if(actualMissing)return '<p>'+(isArrival?'도착 항공편이 있어요. 도착 시간을 알려주세요.':'출국 항공편이 있어요. 출발 시간을 알려주세요.')+'</p>'+timeHtml;
    return (directions.length>1?'<p>'+(isArrival?'도착 항공편':'출국 항공편')+'</p>':'')
     +'<div class="ai-flight-grid">'
@@ -13918,6 +14029,8 @@ setTimeout(()=>{initAuthAndTrips().catch(e=>{console.warn('[routepang] 로그인
 <div class="modal-backdrop" id="aiResultModal" onclick="if(event.target===this)closeAiResult()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><h2>AI 채우기 결과</h2><button class="icon" onclick="closeAiResult()">×</button></div><div id="aiResultBody"></div><button class="primary create-submit" style="margin-top:14px" onclick="closeAiResult()">확인</button></div></div>
 
 <div class="modal-backdrop" id="aiChoiceModal" role="dialog" aria-modal="true" aria-labelledby="aiChoiceTitle" onclick="if(event.target===this)closeAiChoice()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start;gap:12px"><div><h2 id="aiChoiceTitle">오늘은 한 곳만 갈 수 있어요</h2><p id="aiChoiceHint">어느 곳으로 하루를 만들까요?</p></div><button class="icon" type="button" aria-label="닫기" onclick="closeAiChoice()">×</button></div><div id="aiChoiceBody"></div><button class="primary create-submit" style="margin-top:6px;background:#eef2f7;color:var(--text)" type="button" onclick="closeAiChoice()">고르지 않고 닫기</button></div></div>
+
+<div class="modal-backdrop time-picker-backdrop" id="aiFlightTimeModal" role="dialog" aria-modal="true" aria-labelledby="aiFlightTimeTitle" onclick="if(event.target===this)closeAiFlightTimePicker()"><div class="modal time-picker-modal"><div style="display:flex;justify-content:space-between;align-items:start;gap:12px"><div><h2 id="aiFlightTimeTitle">시간 고르기</h2><p id="aiFlightTimeHint">시간과 분을 각각 골라주세요.</p></div><button class="icon" type="button" aria-label="닫기" onclick="closeAiFlightTimePicker()">×</button></div><div class="time-picker-preview" id="aiFlightTimePreview"></div><div class="time-picker-columns"><div class="time-picker-column"><h3>시간</h3><div class="time-picker-list" id="aiFlightHourList" aria-label="시간 목록"></div></div><div class="time-picker-column"><h3>분</h3><div class="time-picker-list" id="aiFlightMinuteList" aria-label="분 목록"></div></div></div><div class="time-picker-actions"><button class="time-picker-clear" type="button" onclick="clearAiFlightTimePicker()">시간 비우기</button><button class="time-picker-cancel" type="button" onclick="closeAiFlightTimePicker()">취소</button></div><button class="primary create-submit" type="button" style="margin-top:8px" onclick="confirmAiFlightTimePicker()">이 시간으로 정하기</button></div></div>
 
 <div class="modal-backdrop" id="calendarModal" onclick="if(event.target===this)closeCalendar()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2 id="calendarTitle">날짜 선택</h2><p id="calendarHint">날짜를 선택해주세요.</p></div><button class="icon" onclick="closeCalendar()">×</button></div>
 <div class="calendar-head"><b id="calendarMonth"></b><div class="calendar-nav"><button class="icon" onclick="moveMonth(-1)">‹</button><button class="icon" onclick="moveMonth(1)">›</button></div></div>
