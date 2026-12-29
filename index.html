@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-343';
+window.__RP_BUILD='2026-12-15-344';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -10175,33 +10175,32 @@ function aiFlightNotes(flights,scope,currentIndex,dates,cityName){
   const total=((Number(time.slice(0,2))*60+Number(time.slice(3,5))+minutes)%1440+1440)%1440;
   return String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');
  };
+ // 첫날/마지막날이라는 위치만으로 도착·출국일로 단정하지 않는다.
+ // 일정 날짜와 같은 날짜의 항공편 도착·출발 정보가 있을 때만 안내한다.
  const targets=scope==='all'
-  ?[{index:0,label:'첫날'}]
-    .concat(dates.length>1?[{index:dates.length-1,label:'마지막 날'}]:[])
+  ?dates.map((date,index)=>({index,label:(index+1)+'일차'}))
   :[{index:currentIndex,label:''}];
  targets.forEach(({index,label})=>{
   const date=dates[index]||'';
   if(!date)return;
-  const isFirst=index===0,isLast=index===dates.length-1;
   (flights||[]).forEach(entry=>{
    (entry.legs||[]).forEach((leg,legIndex)=>{
     const round=entry.type==='roundtrip';
-    let arrivalApplies=leg.arrivalDate===date&&(round?legIndex===0:(!isLast||isFirst));
-    let departureApplies=leg.departureDate===date&&(round?legIndex===1:(!isFirst||isLast));
-    if(!round&&isFirst&&isLast&&arrivalApplies&&departureApplies&&cityName){
-     const toCity=!!(leg.to&&leg.to.includes(cityName));
-     const fromCity=!!(leg.from&&leg.from.includes(cityName));
-     if(toCity&&!fromCity)departureApplies=false;
-     else if(fromCity&&!toCity)arrivalApplies=false;
-    }
+    const toCity=!!(cityName&&leg.to&&leg.to.includes(cityName));
+    const fromCity=!!(cityName&&leg.from&&leg.from.includes(cityName));
+    const arrivalApplies=leg.arrivalDate===date&&(!round||legIndex===0);
+    const departureApplies=leg.departureDate===date&&(!round||legIndex===1)
+     &&!(toCity&&!fromCity&&leg.arrivalDate===date);
     if(arrivalApplies){
-     const note=(label?label+' ':'')+'도착 항공편 '+[leg.flightNo,leg.arrivalTime].filter(Boolean).join(' ')
-      +' 기준'+(leg.arrivalTime?' '+addMinutes(leg.arrivalTime,120)+' 이후부터':' 도착 2시간 이후부터')+' 가볍게 짜요';
+     const note=(label?label+' ':'')+(leg.arrivalTime
+      ?'도착 항공편 '+[leg.flightNo,leg.arrivalTime].filter(Boolean).join(' ')+' 기준 '+addMinutes(leg.arrivalTime,120)+' 이후부터 가볍게 짜요'
+      :'도착 항공편 날짜는 같지만 도착 시간이 입력되지 않아 근교 일정 가능 여부는 도착 시간 확인이 필요해요');
      if(!notes.includes(note))notes.push(note);
     }
     if(departureApplies){
-     const note=(label?label+' ':'')+'출발 항공편 '+[leg.flightNo,leg.departureTime].filter(Boolean).join(' ')
-      +(leg.departureTime?' '+addMinutes(leg.departureTime,-180)+'까지':' 3시간 전까지')+' 끝나게 짜요';
+     const note=(label?label+' ':'')+(leg.departureTime
+      ?'출발 항공편 '+[leg.flightNo,leg.departureTime].filter(Boolean).join(' ')+' '+addMinutes(leg.departureTime,-180)+'까지 끝나게 짜요'
+      :'출국 항공편 날짜는 같지만 출발 시간이 입력되지 않아 근교 일정 가능 여부는 출발 시간 확인이 필요해요');
      if(!notes.includes(note))notes.push(note);
     }
    });
@@ -10381,7 +10380,21 @@ function parseExtraRequestedPlaces(text){
   let head=match[1].trim()
    .replace(/^(?:추가\s*요청사항\s*[:：]?\s*)?(?:오늘은|내일은|첫날에는|도착일에는|출국일에는|이번에는|가능하면|제발|꼭)\s+/,'')
    .replace(/^(?:\d+\s*일차(?:에는|에)?)\s+/,'');
-  head.split(/\s*(?:,|，|그리고|및|이랑|랑|와|과|\+)\s*/).forEach(part=>{
+  const splitHead=part=>{
+   const cleaned=part.trim().replace(/\s*(?:다|모두|전부)$/,'').trim();
+   const tokens=cleaned.split(/\s+/).filter(Boolean);
+   const suffix=new Set(['궁전','박물관','대성당','성당','시장','공원','전망대','언덕','해변','사원','신사','미술관','동물원','수족관','광장','거리','마을','섬','호수','폭포','다리','역','공항','온천','정원','파밀리아','성','탑','궁','절']);
+   if(tokens.length>=3){
+    const parts=[];
+    tokens.forEach(token=>{
+     if(parts.length&&suffix.has(token))parts[parts.length-1]+=' '+token;
+     else parts.push(token);
+    });
+    if(parts.length>=2)return parts;
+   }
+   return [cleaned];
+  };
+  head.split(/\s*(?:,|，|그리고|및|이랑|랑|와|과|\+)\s*/).flatMap(splitHead).forEach(part=>{
    const name=part.trim()
     .replace(/^(?:꼭|제발|가능하면)\s+/,'')
     .replace(/(?:이랑|랑|와|과|은|는|을|를|에|에서|으로|도)$/,'')
@@ -10402,9 +10415,39 @@ function requestedAiItems(inputs){
  return items.slice(0,10);
 }
 function parseAiExcludedEntry(value){
+ if(value&&typeof value==='object')return{name:String(value.name||'').trim(),reason:String(value.reason||'').trim()};
  const text=String(value||'').trim();
  const match=text.match(/^(.+?)\s*\((.+)\)\s*$/);
  return match?{name:match[1].trim(),reason:match[2].trim()}:{name:text,reason:''};
+}
+function expandAiExcludedItems(items,requestedItems=[]){
+ const requested=[...new Set((requestedItems||[]).map(v=>String(v||'').trim()).filter(Boolean))];
+ const out=[];
+ const push=(name,reason)=>{
+  const cleanName=String(name||'').trim().replace(/\s*(?:다|모두|전부)$/,'').trim();
+  if(!cleanName)return;
+  const existing=out.find(entry=>normPlaceText(entry.name)===normPlaceText(cleanName));
+  if(existing){if(!existing.reason&&reason)existing.reason=reason;return;}
+  out.push({name:cleanName,reason:String(reason||'').trim()});
+ };
+ (items||[]).forEach(value=>{
+  const entry=parseAiExcludedEntry(value);
+  if(!entry.name)return;
+  const contained=requested.filter(item=>normPlaceText(entry.name).includes(normPlaceText(item)));
+  if(contained.length>=2){contained.forEach(item=>push(item,entry.reason));return;}
+  const tokens=entry.name.replace(/\s*(?:다|모두|전부)$/,'').split(/\s+/).filter(Boolean);
+  const suffix=new Set(['궁전','박물관','대성당','성당','시장','공원','전망대','언덕','해변','사원','신사','미술관','동물원','수족관','광장','거리','마을','섬','호수','폭포','다리','역','공항','온천','정원','파밀리아','성','탑','궁','절']);
+  if(tokens.length>=3){
+   const parts=[];
+   tokens.forEach(token=>{
+    if(parts.length&&suffix.has(token))parts[parts.length-1]+=' '+token;
+    else parts.push(token);
+   });
+   if(parts.length>=2){parts.forEach(part=>push(part,entry.reason));return;}
+  }
+  push(entry.name,entry.reason);
+ });
+ return out;
 }
 function shortAiReason(reason){
  let text=String(reason||'').trim().replace(/\s+/g,' ');
@@ -10416,8 +10459,8 @@ function shortAiReason(reason){
 }
 function aiNoticeSectionHtml(title,items,commonReason=''){
  const normalized=[];
- (items||[]).forEach(item=>{
-  const entry=typeof item==='string'?parseAiExcludedEntry(item):{name:String(item&&item.name||'').trim(),reason:String(item&&item.reason||'').trim()};
+ expandAiExcludedItems(items||[]).forEach(item=>{
+  const entry={name:String(item&&item.name||'').trim(),reason:String(item&&item.reason||'').trim()};
   if(!entry.name)return;
   entry.reason=shortAiReason(entry.reason);
   if(!normalized.some(v=>normPlaceText(v.name)===normPlaceText(entry.name)))normalized.push(entry);
@@ -10453,7 +10496,7 @@ function aiNoAddedHtml({dayLabel='',hadExisting=false,reason=''}={}){
 }
 let aiChoiceResolver=null;
 let aiChoiceOptions=[];
-function showAiChoice({dayLabel='',options=[],excluded=[]}={}){
+function showAiChoice({dayLabel='',options=[],excluded=[],flightNotice=''}={}){
  return new Promise(resolve=>{
   aiChoiceResolver=resolve;
   aiChoiceOptions=(options||[]).filter(option=>option&&option.name).slice(0,6);
@@ -10463,7 +10506,8 @@ function showAiChoice({dayLabel='',options=[],excluded=[]}={}){
   if(body)body.innerHTML='<div class="ai-choice-list">'
    +aiChoiceOptions.map((option,index)=>'<button type="button" class="ai-choice-option" onclick="chooseAiAnchor('+index+')"><b>'+esc(option.name)+'</b>'+(option.reason?'<span>'+esc(shortAiReason(option.reason))+'</span>':'')+'</button>').join('')
    +'</div>'
-   +aiNoticeSectionHtml('오늘은 함께 갈 수 없어요',(excluded||[]).map(item=>typeof item==='string'?parseAiExcludedEntry(item):item))
+   +(flightNotice?'<p class="ai-notice-reason">'+esc(flightNotice)+'</p>':'')
+   +aiNoticeSectionHtml('오늘은 함께 갈 수 없어요',expandAiExcludedItems(excluded||[]))
    +'<p class="ai-no-charge">고르기 전에는 일정이 만들어지지 않고 AI 횟수도 차감되지 않았어요.</p>';
   const modal=document.querySelector('#aiChoiceModal');
   modal.style.zIndex='3100';
@@ -11015,15 +11059,16 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    const choiceError=new Error('오늘은 한 곳만 갈 수 있어요.');
    choiceError.code='ai_choice_required';
    choiceError.choiceOptions=Array.isArray(payload.decision.options)?payload.decision.options:[];
-   choiceError.excludedItems=Array.isArray(payload.excludedMustVisit)?payload.excludedMustVisit:[];
+   choiceError.excludedItems=expandAiExcludedItems(Array.isArray(payload.excludedItems)?payload.excludedItems:(Array.isArray(payload.excludedMustVisit)?payload.excludedMustVisit:[]),requestedItems);
+   choiceError.flightNotice=payload.flightNotice||'';
    choiceError.dayLabel=day.label;
    choiceError.requestId=payload.requestId||'';
    throw choiceError;
   }
   if(payload.error==='ai_request_impossible'){
-   const excluded=Array.isArray(payload.excludedMustVisit)?payload.excludedMustVisit:[];
-   const impossible=aiImpossibleError({dayLabel:day.label,hadExisting:originalHadExisting,
-    items:(excluded.length?excluded:requestedItems).map(item=>parseAiExcludedEntry(item))});
+   const excluded=expandAiExcludedItems(Array.isArray(payload.excludedItems)?payload.excludedItems:(Array.isArray(payload.excludedMustVisit)?payload.excludedMustVisit:[]),requestedItems);
+   const impossibleItems=excluded.length?excluded:requestedItems.map(name=>({name,reason:payload.flightNotice||'그날 시간 안에 다녀오기 어려워요'}));
+   const impossible=aiImpossibleError({dayLabel:day.label,hadExisting:originalHadExisting,items:impossibleItems});
    impossible.requestId=payload.requestId||'';
    throw impossible;
   }
@@ -11158,7 +11203,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   }
   // 꼭 가고 싶은 곳이 빠졌으면 직접 검색해서 채우되, 하루 상한을 넘겨 억지로 넣지 않는다.
   // 시내 장소를 먼저 채우고 원거리 장소는 마지막에 판단한다.
-  const serverExcluded=Array.isArray(payload.excludedMustVisit)?payload.excludedMustVisit:[];
+  const serverExcluded=Array.isArray(payload.excludedItems)?payload.excludedItems:(Array.isArray(payload.excludedMustVisit)?payload.excludedMustVisit:[]);
   let mustAdded=0,mustMissed=[];
   const missingItems=[];
   for(const item of mustItems){
@@ -11345,7 +11390,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   const mustExcludedFinal=mustItems.filter(item=>!mustReflected.includes(item)
    &&(isOtherCityMustItem(item,city)||excludedPool.some(v=>normPlaceText(v)===normPlaceText(item)||mustItemRepresented(item,[{name:v}],city))));
   const mustMissedFinal=mustItems.filter(item=>!mustReflected.includes(item)&&!mustExcludedFinal.includes(item));
-  const serverExcludedEntries=serverExcluded.map(parseAiExcludedEntry).filter(entry=>entry.name);
+  const serverExcludedEntries=expandAiExcludedItems(serverExcluded,requestedItems).filter(entry=>entry.name);
   const requestedReflected=requestedItems.filter(item=>mustItemRepresented(item,day.places,city));
   const reasonForRequested=item=>{
    const hit=serverExcludedEntries.find(entry=>normPlaceText(entry.name)===normPlaceText(item)||mustItemRepresented(item,[{name:entry.name}],city));
@@ -11414,6 +11459,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    +aiNoticeSectionHtml('다른 날짜가 좋아요',[...requestedExcluded,...serverExcludedOnly])
    +aiNoticeSectionHtml('찾지 못한 곳',requestedMissed);
   const resultHtml='<p><b>'+added+'곳</b>을 '+esc(day.label)+' 일정에 새로 넣었어요.</p>'
+   +(payload.flightNotice?'<p class="ai-notice-reason">'+esc(payload.flightNotice)+'</p>':'')
    +noticeHtml
    +((()=>{const paceName=(inputs&&inputs.pace)||selectedPace;const skelSights={'여유롭게':2,'적당히':3,'알차게':5}[paceName]??3;const sightCount=day.places.filter(p=>p.tag==='관광'||p.tag==='쇼핑').length;return requestedReflected.length>0&&sightCount>skelSights?'<p>요청한 곳을 우선 넣어서 이동이 빡빡한 날이에요. 힘들면 한 곳을 다른 날짜로 옮겨보세요.</p>':'';})())
    +(skipped?'<p>확인되지 않은 '+skipped+'곳은 제외했어요.</p>':'');
@@ -11458,7 +11504,7 @@ async function runAiFillDay(options={}){
   }catch(choiceError){
    if(!choiceError||choiceError.code!=='ai_choice_required')throw choiceError;
    hideAiLoading();
-   const selectedAnchor=await showAiChoice({dayLabel:choiceError.dayLabel||day.label,options:choiceError.choiceOptions,excluded:choiceError.excludedItems});
+   const selectedAnchor=(choiceError.choiceOptions||[]).length===1?choiceError.choiceOptions[0].name:await showAiChoice({dayLabel:choiceError.dayLabel||day.label,options:choiceError.choiceOptions,excluded:choiceError.excludedItems,flightNotice:choiceError.flightNotice});
    if(!selectedAnchor){
     setAiStatus('<section class="ai-notice"><h4>일정을 만들지 않았어요</h4><p>선택하지 않아 기존 일정은 그대로 뒀어요.</p><p class="ai-no-charge">AI 횟수는 차감되지 않았어요.</p></section>');
     return;
@@ -11540,7 +11586,7 @@ async function runAiFillAllDays(){
        if(!choiceError||choiceError.code!=='ai_choice_required')throw choiceError;
        day.places=placesSnapshot;
        hideAiLoading();
-       const selectedAnchor=await showAiChoice({dayLabel:choiceError.dayLabel||day.label,options:choiceError.choiceOptions,excluded:choiceError.excludedItems});
+       const selectedAnchor=(choiceError.choiceOptions||[]).length===1?choiceError.choiceOptions[0].name:await showAiChoice({dayLabel:choiceError.dayLabel||day.label,options:choiceError.choiceOptions,excluded:choiceError.excludedItems,flightNotice:choiceError.flightNotice});
        if(!selectedAnchor){
         const skippedChoice=new Error('선택하지 않아 이 날짜는 만들지 않았어요.');
         skippedChoice.code='ai_choice_skipped';
