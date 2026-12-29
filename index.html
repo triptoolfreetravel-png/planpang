@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-336';
+window.__RP_BUILD='2026-12-15-337';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -8446,7 +8446,7 @@ function renderInfoSection(){
   +(flights.length
    ?'<div class="info-saved-list">'+flights.map((entry,index)=>flightEntryFields(entry,index)).join('')+'</div>'
    :'<div class="info-empty">아직 추가한 항공이 없어요.</div>')
-  +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="addFlightEntry()">항공 추가 +</button></div>'
+  +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="addFlightEntry()">항공 추가 +</button><button class="soft create-submit" type="button" onclick="openImportModal(\'shot\')">📄 항공권 PDF·캡처로 넣기</button></div>'
   +'<p class="info-amount-note">금액을 비우거나 항공을 지우면 예산에 반영된 금액도 함께 사라져요. 같은 항공 건은 예산에 한 번만 들어가요.</p></div>'
   +'<div class="info-card"><h2>숙소</h2><p class="info-note">필요한 숙소만 직접 추가해주세요. 숙소를 옮긴다면 여러 곳을 추가하고 체크인·체크아웃 날짜 범위를 정해주세요. 이름이나 주소를 입력하면 구글지도 검색 결과가 바로 뜨고, 고르면 지도에 핀이 찍혀요. 그 날짜 AI 동선은 해당 숙소 기준으로 짜요. 금액은 예산 사전 지출에 자동으로 반영돼요.</p>'
   +(lodgings.length
