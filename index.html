@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-373';
+window.__RP_BUILD='2026-12-15-374';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -5757,13 +5757,31 @@ document.addEventListener('visibilitychange',()=>{
   refreshTripsIfStale();
  }
 });
-let __mapsInitStarted=false,__mapsInitRetries=0,__mapsRetryTimer=null;
+let __mapsInitStarted=false,__mapsInitRetries=0,__mapsRetryTimer=null,__mapsInitWanted=false,__plannerMapRenderQueued=false,__plannerMapSettleTimer=null;
 loadLocalTrips();
 
-function ensureMapsInit(){
- if(mapsReady){if(document.querySelector('#screen-planner.active'))ensureGoogleMap();if(document.querySelector('#screen-home.active'))renderWorldMap();return;} if(document.querySelector('#screen-home.active')&&!document.querySelector('#screen-planner.active,#screen-create.active')){renderWorldMap();return;}
+function mapsInitStillNeeded(){
+ if(document.querySelector('#screen-planner.active'))return true;
+ const cityInput=document.querySelector('#citySearch');
+ return !!(document.querySelector('#screen-create.active')&&cityInput&&(document.activeElement===cityInput||cityInput.value.trim()));
+}
+function ensureMapsInit(force=false){
+ if(mapsReady){if(document.querySelector('#screen-planner.active'))ensureGoogleMap();return;}
+ if(force)__mapsInitWanted=true;
+ // 홈 정적 지도와 지도 없는 화면에서는 구글 스크립트를 미리 불러오지 않는다.
+ // 일정 지도가 보이거나 사용자가 도시·장소 검색을 실제로 시작할 때만 불러온다.
+ if(!force&&!document.querySelector('#screen-planner.active'))return;
  if(__mapsInitStarted)return;
  __mapsInitStarted=true;initGoogleMaps();
+}
+function schedulePlannerMapRender(){
+ if(__plannerMapRenderQueued)return;
+ __plannerMapRenderQueued=true;
+ requestAnimationFrame(()=>{
+  __plannerMapRenderQueued=false;
+  if(!document.querySelector('#screen-planner.active'))return;
+  ensureMapsInit();ensureGoogleMap();render();
+ });
 }
 function scheduleMapsRetry(){
  // 배포 중 서버가 잠깐 끊기면 지도 초기화가 한 번 실패한 채 멈추지 않게 다시 시도한다.
@@ -5771,7 +5789,7 @@ function scheduleMapsRetry(){
  if(__mapsInitRetries>=12)return;
  __mapsInitRetries++;
  clearTimeout(__mapsRetryTimer);
- __mapsRetryTimer=setTimeout(ensureMapsInit,Math.min(15000,1500*__mapsInitRetries));
+ __mapsRetryTimer=setTimeout(()=>{if(mapsInitStillNeeded())ensureMapsInit(__mapsInitWanted);},Math.min(15000,1500*__mapsInitRetries));
 }
 async function initGoogleMaps(){
  try{
@@ -5801,7 +5819,8 @@ function ensureGoogleMap(){
  if(document.querySelector('#screen-planner.active')&&mapEl&&(!mapEl.clientWidth||!mapEl.clientHeight)){
   setTimeout(ensureGoogleMap,250);return;
  }
- if(!gmap){
+ const __mapJustCreated=!gmap;
+ if(__mapJustCreated){
   gmap=new google.maps.Map(document.querySelector('#map'),{
    center:{lat:tripCenter(activeTrip).lat,lng:tripCenter(activeTrip).lng},zoom:tripCenter(activeTrip).zoom||12,
    mapTypeControl:false,streetViewControl:false,fullscreenControl:false,
@@ -5820,11 +5839,19 @@ function ensureGoogleMap(){
   });
  }
  const __ms=mapEl.clientWidth+'x'+mapEl.clientHeight;
- if(window.__rpMapSize&&window.__rpMapSize!==__ms)mapFitPending=true;
+ const __sizeChanged=window.__rpMapSize&&window.__rpMapSize!==__ms;
+ if(__sizeChanged)mapFitPending=true;
  window.__rpMapSize=__ms;
  google.maps.event.trigger(gmap,'resize');
  renderMap();
- [120,400].forEach(ms=>setTimeout(()=>{if(gmap&&document.querySelector('#screen-planner.active')){google.maps.event.trigger(gmap,'resize');renderMap();}},ms));
+ // 같은 지도를 재사용하므로 진입할 때마다 여러 번 다시 그리지 않는다.
+ // 처음 만들었거나 크기가 바뀐 경우에만 레이아웃이 안정된 뒤 한 번 맞춘다.
+ if((__mapJustCreated||__sizeChanged)&&!__plannerMapSettleTimer){
+  __plannerMapSettleTimer=setTimeout(()=>{
+   __plannerMapSettleTimer=null;
+   if(gmap&&document.querySelector('#screen-planner.active')){google.maps.event.trigger(gmap,'resize');renderMap();}
+  },350);
+ }
 }
 function fitAllPlaces(){
  closePoiCard();closeSearchResults();mapOverview=true;mapFitPending=true;
@@ -6595,6 +6622,7 @@ function attachCustomAutocomplete(opts){
   // 도시 검색은 마지막 글자가 조합 중이어도(예: 베네치아) 클릭 없이 바로 결과를 보여준다.
   if((ctrl.composing||imeComposing)&&!opts.instantDuringComposition)return;
   const query=input.value.trim();
+  if(query)ensureMapsInit(true);
   if(!query){
    ctrl.seq++;ctrl.predictions=[];ctrl.hideDropdown();
    if(opts.onInput)opts.onInput();
@@ -13548,9 +13576,9 @@ function showScreen(name){
  document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));
  document.querySelector('#screen-'+name).classList.add('active');
  window.scrollTo(0,0);
- if(name==='planner'||name==='create')ensureMapsInit();
+ if(name==='planner')ensureMapsInit();
  if(name==='home')[0,80,350].forEach(ms=>setTimeout(renderWorldMap,ms));
- if(name==='planner'){rpPlannerExitArmedAt=0;rpHistPush('planner');[0,80,350].forEach(ms=>setTimeout(()=>{if(!document.querySelector('#screen-planner.active'))return;ensureMapsInit();ensureGoogleMap();render()},ms))}
+ if(name==='planner'){rpPlannerExitArmedAt=0;rpHistPush('planner');schedulePlannerMapRender();}
 }
 
 
@@ -14314,7 +14342,7 @@ attachAutocomplete();attachCityAutocomplete();attachPlannerCityAutocomplete();at
 // 카카오톡 인앱/모바일 홈에서는 지도·탐색·플래너 렌더를 첫 화면 뒤로 미룬다.
 const __deferInit=fn=>{if(window.requestIdleCallback)requestIdleCallback(fn,{timeout:3000});else setTimeout(fn,800);};
 __deferInit(()=>{try{renderExplore();render();}catch(e){console.warn('[routepang] 지연 초기화 실패',e);}});
-if(document.querySelector('#screen-planner.active,#screen-create.active'))ensureMapsInit();
+if(document.querySelector('#screen-planner.active'))ensureMapsInit();
 else renderWorldMap();
 setTimeout(()=>{initAuthAndTrips().catch(e=>{console.warn('[routepang] 로그인/여행 초기화 실패',e);if(!userOpenedTrip&&!document.querySelector('#screen-planner.active'))showScreen('home');});},50);
 </script>
