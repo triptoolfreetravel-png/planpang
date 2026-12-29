@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-381';
+window.__RP_BUILD='2026-12-15-382';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -1578,7 +1578,9 @@ let rpHistEntries=[];    // pushState한 가짜 항목 순서 (레이어 이름 
 let rpHistOpenedAt={};   // 레이어가 열린 시각 (여는 클릭이 바깥 클릭으로 오인돼 바로 닫히는 것 방지)
 let rpHistPopping=false; // popstate로 닫는 중
 let rpSwipeFiredAt=0;    // 가장자리 제스처가 방금 닫았는지 (중복 popstate 방지)
-let rpPlannerExitArmedAt=0; // 하단에서 토스트를 본 시각 (다시 밀면 메인으로 나간다)
+let rpPlannerExitArmedAt=0; // 처음부터 하단에서 토스트를 본 시각 (다시 밀면 메인으로 나간다)
+let rpPlannerBackLastAt=0; // 한 번의 밀기가 앱 제스처와 브라우저 뒤로가기로 두 번 처리되는 것 방지
+let rpSheetBackDescended=false; // 상단/중단에서 뒤로가기로 단계적으로 하단까지 내려왔는지
 function rpPlannerBackGuard(){return false;}
 function rpHistPush(layer){
  rpHistOpenedAt[layer]=Date.now();
@@ -1622,7 +1624,13 @@ function rpCloseLayer(layer){
  if(layer==='menu:place'){closePlaceMenus();return;}
  if(layer.startsWith('ac:')){closeAutocomplete(layer.slice(3));return;}
  if(layer==='planner'){
-  // 모바일 시트는 상단→중간→하단을 모두 거치고, 하단 토스트 뒤 다시 밀 때만 메인으로 나간다.
+  // 실제 휴대폰에서는 한 번의 가장자리 밀기가 앱 제스처와 브라우저 popstate로
+  // 순서만 바꿔 두 번 들어올 수 있다. 어느 쪽이 먼저든 한 번만 단계가 움직이게 한다.
+  const now=Date.now();
+  if(now-rpPlannerBackLastAt<700)return;
+  rpPlannerBackLastAt=now;
+  // 모바일 시트는 상단→중간→하단을 모두 거친다. 단계적으로 내려온 뒤 하단에서
+  // 밀면 토스트 없이 나가고, 처음부터 하단일 때만 토스트 뒤 다시 밀어 나간다.
   if(typeof rpLowerSheetForBack==='function'&&rpLowerSheetForBack())return;
   showScreen('home');return;
  }
@@ -9956,6 +9964,7 @@ const sheetHandle=document.querySelector('#sheetHandle');
 const SHEET_SNAPS=[25,52,85];
 let sheetRatio=52;
 try{const savedSheetRatio=Number(localStorage.getItem('rp-sheet-ratio'));if(SHEET_SNAPS.includes(savedSheetRatio))sheetRatio=savedSheetRatio;}catch(e){}
+let sheetStageIdx=SHEET_SNAPS.indexOf(sheetRatio);
 let sheetAnimId=0;
 let sheetPendingRatio=null,sheetPendingFrame=0,sheetRaiseMode=null,sheetAriaValue=null;
 const sheetMobileQuery=window.matchMedia?window.matchMedia('(max-width:760px)'):null;
@@ -9971,7 +9980,11 @@ function applySheetRatio(ratio,fromAnim){
  if(!fromAnim)cancelSheetAnim();
  // 애니메이션 중에는 목표를 살짝 넘어갔다 착 붙을 수 있게 범위를 조금 넓힌다.
  sheetRatio=fromAnim?Math.max(19,Math.min(89,ratio)):Math.max(20,Math.min(85,ratio));
- if(sheetRatio>30)rpPlannerExitArmedAt=0; // 시트를 다시 올리면 나가기 안내 단계는 처음부터
+ if(!fromAnim&&SHEET_SNAPS.includes(sheetRatio)){
+  // 버튼·핀 선택처럼 코드가 높이를 직접 정한 경우는 뒤로가기 하강 흐름이 아니다.
+  sheetStageIdx=SHEET_SNAPS.indexOf(sheetRatio);
+  rpSheetBackDescended=false;rpPlannerExitArmedAt=0;
+ }
  document.documentElement.style.setProperty('--sheet-h',sheetRatio+'%');
  const ariaValue=Math.round(sheetRatio);
  if(sheetHandle&&ariaValue!==sheetAriaValue){sheetAriaValue=ariaValue;sheetHandle.setAttribute('aria-valuenow',String(ariaValue));}
@@ -9999,11 +10012,13 @@ function rubberBandSheetRatio(raw){
  return raw;
 }
 function animateSheetTo(target,velocityY,mainHeight){
+ const targetIdx=SHEET_SNAPS.indexOf(target);
+ if(targetIdx>=0)sheetStageIdx=targetIdx; // 애니메이션 중간 높이가 아니라 목표 단계를 기준으로 다음 밀기를 판단한다
  // 던진 속도를 그대로 이어받아 목표 높이를 살짝 넘어갔다가 착 붙는 스프링.
  // CSS ease 전환은 속도가 0에서 다시 시작해 던진 느낌이 끊기므로 쓰지 않는다.
  cancelSheetAnim();
  const reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(reduceMotion||Math.abs(target-sheetRatio)<0.05){applySheetRatio(target);return;}
+ if(reduceMotion||Math.abs(target-sheetRatio)<0.05){applySheetRatio(target,true);return;}
  let x=sheetRatio;
  const dist=Math.abs(target-x);
  // 속도 단위 변환: px/ms -> 화면 높이 %/s. 가까울수록 과하게 튀지 않게 상한을 둔다.
@@ -10042,15 +10057,19 @@ function snapSheetRatio(startRatio,velocityY,mainHeight){
   else snapped=Math.min(snapped,SHEET_SNAPS[Math.max(0,startIdx-1)]);
  }
  try{localStorage.setItem('rp-sheet-ratio',String(snapped));}catch(e){}
+ // 손으로 직접 올리거나 내린 뒤에는 뒤로가기 하강 흐름을 새로 시작한다.
+ rpSheetBackDescended=false;rpPlannerExitArmedAt=0;
  animateSheetTo(snapped,velocityY,mainHeight);
 }
 function rpLowerSheetForBack(){
  // 왼쪽 가장자리 밀기/뒤로가기 전용: 상단(85)→중간(52)→하단(25)을 모두 거친다.
- // 하단에서 처음 밀면 토스트만 보여주고, 토스트가 뜬 상태에서 다시 밀면 메인으로 나간다.
+ // 상단/중단에서 단계적으로 내려온 뒤 하단에서 밀면 토스트 없이 메인으로 나간다.
+ // 처음부터 하단인 상태에서 밀 때만 토스트를 보여주고 다시 밀면 나간다.
  if(!sheetMobileQuery||!sheetMobileQuery.matches)return false;
  if(!document.querySelector('#screen-planner.active'))return false;
- const idx=SHEET_SNAPS.reduce((best,v,i)=>Math.abs(v-sheetRatio)<Math.abs(SHEET_SNAPS[best]-sheetRatio)?i:best,0);
+ const idx=Number.isInteger(sheetStageIdx)?sheetStageIdx:SHEET_SNAPS.reduce((best,v,i)=>Math.abs(v-sheetRatio)<Math.abs(SHEET_SNAPS[best]-sheetRatio)?i:best,0);
  if(idx<=0){
+  if(rpSheetBackDescended){rpSheetBackDescended=false;rpPlannerExitArmedAt=0;return false;}
   const now=Date.now();
   if(rpPlannerExitArmedAt&&now-rpPlannerExitArmedAt<3000){rpPlannerExitArmedAt=0;return false;}
   rpPlannerExitArmedAt=now;
@@ -10058,6 +10077,7 @@ function rpLowerSheetForBack(){
   return true;
  }
  rpPlannerExitArmedAt=0;
+ rpSheetBackDescended=true;
  const target=SHEET_SNAPS[idx-1];
  try{localStorage.setItem('rp-sheet-ratio',String(target));}catch(e){}
  const mainEl=plannerAside?plannerAside.closest('main'):null;
@@ -10074,7 +10094,7 @@ function sheetFlickVelocity(samples,endY,endT){
  return (first.y-endY)/dt;
 }
 applySheetRatio(sheetRatio);
-window.addEventListener('resize',()=>applySheetRatio(sheetRatio));
+window.addEventListener('resize',()=>applySheetRatio(sheetRatio,true));
 if(sheetHandle){
  let sheetDrag=null;
  sheetHandle.addEventListener('pointerdown',e=>{
@@ -10108,6 +10128,7 @@ if(sheetHandle){
   const idx=SHEET_SNAPS.reduce((best,v,i)=>Math.abs(v-sheetRatio)<Math.abs(SHEET_SNAPS[best]-sheetRatio)?i:best,0);
   const target=SHEET_SNAPS[Math.max(0,Math.min(SHEET_SNAPS.length-1,idx+(e.key==='ArrowUp'?1:-1)))];
   try{localStorage.setItem('rp-sheet-ratio',String(target));}catch(err){}
+  rpSheetBackDescended=false;rpPlannerExitArmedAt=0;
   animateSheetTo(target,e.key==='ArrowUp'?0.45:-0.45,plannerAside.closest('main')?plannerAside.closest('main').clientHeight:0);
  });
 }
@@ -13639,7 +13660,7 @@ function showScreen(name){
  window.scrollTo(0,0);
  if(name==='planner')ensureMapsInit();
  if(name==='home')[0,350].forEach(ms=>setTimeout(renderWorldMap,ms));
- if(name==='planner'){rpPlannerExitArmedAt=0;rpHistPush('planner');schedulePlannerMapRender();}
+ if(name==='planner'){rpPlannerExitArmedAt=0;rpSheetBackDescended=false;rpPlannerBackLastAt=0;rpHistPush('planner');schedulePlannerMapRender();}
 }
 
 
