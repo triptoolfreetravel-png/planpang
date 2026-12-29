@@ -29,7 +29,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-385';
+window.__RP_BUILD='2026-12-15-386';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -1615,18 +1615,42 @@ let rpHistEntries=[];    // pushState한 가짜 항목 순서 (레이어 이름 
 let rpHistOpenedAt={};   // 레이어가 열린 시각 (여는 클릭이 바깥 클릭으로 오인돼 바로 닫히는 것 방지)
 let rpHistPopping=false; // popstate로 닫는 중
 let rpSwipeFiredAt=0;    // 가장자리 제스처가 방금 닫았는지 (중복 popstate 방지)
+let rpSwipeGestureSeq=0; // 가장자리 밀기마다 늘어나는 번호 (다음 밀기와 중복 신호 구분)
+let rpSwipeFiredSeq=0;   // 앱 제스처가 실제로 처리한 밀기 번호
+let rpSwipeTouchActive=false;
+let rpSwipeTouchEndedAt=0;
 let rpPlannerExitArmedAt=0; // 처음부터 하단에서 토스트를 본 시각 (다시 밀면 메인으로 나간다)
 let rpPlannerBackLastAt=0; // 한 번의 밀기가 앱 제스처와 브라우저 뒤로가기로 두 번 처리되는 것 방지
 let rpPlannerBackLastSource=''; // 같은 방식의 연속 밀기는 의도한 단계 이동이라 막지 않는다
 let rpSheetBackDescended=false; // 상단/중단에서 뒤로가기로 단계적으로 하단까지 내려왔는지
 function rpPlannerBackGuard(){return false;}
+function rpPlannerGuardCount(){return rpHistEntries.filter(l=>l==='planner').length;}
+function rpHistPushPlannerGuards(count){
+ // 모바일 가장자리 제스처는 브라우저가 히스토리를 먼저 소비할 수 있다.
+ // 단계가 내려갈 때마다 popstate 안에서 다시 쌓는 방식은 기기마다 순서가
+ // 어긋날 수 있어, 일정에 들어올 때 상단→중단→하단→메인과 토스트까지
+ // 쓸 항목을 미리 쌓아 둔다. 한 번 밀면 항목 하나만 소비된다.
+ for(let i=0;i<count;i++){
+  rpHistEntries.push('planner');
+  try{history.pushState({rp:rpHistEntries.length},'');}catch(e){}
+ }
+}
+function rpEnsurePlannerGuards(minCount){
+ if(!rpHistStack.includes('planner'))return;
+ if(rpHistStack[rpHistStack.length-1]!=='planner')return;
+ const missing=minCount-rpPlannerGuardCount();
+ if(missing>0)rpHistPushPlannerGuards(missing);
+}
 function rpHistPush(layer){
  rpHistOpenedAt[layer]=Date.now();
  const i=rpHistStack.indexOf(layer);
  if(i>=0){ // 이미 열려 있으면 다시 쌓지 않고 맨 위로만 올린다 (카드 재렌더 등)
-  rpHistStack.splice(i,1);rpHistStack.push(layer);return;
+  rpHistStack.splice(i,1);rpHistStack.push(layer);
+  if(layer==='planner')rpEnsurePlannerGuards(4);
+  return;
  }
  rpHistStack.push(layer);
+ if(layer==='planner'){rpHistPushPlannerGuards(4);return;}
  rpHistEntries.push(layer);
  try{history.pushState({rp:rpHistEntries.length},'');}catch(e){}
 }
@@ -1634,6 +1658,11 @@ function rpHistForget(layer){
  const i=rpHistStack.indexOf(layer);
  if(i>=0)rpHistStack.splice(i,1);
  delete rpHistOpenedAt[layer];
+ if(layer==='planner'){
+  // 미리 쌓은 단계 항목이 메인에 남아 다음 뒤로가기를 가로막지 않게 모두 지운다.
+  for(let j=0;j<rpHistEntries.length;j++){if(rpHistEntries[j]==='planner')rpHistEntries[j]=null;}
+  return;
+ }
  for(let j=rpHistEntries.length-1;j>=0;j--){if(rpHistEntries[j]===layer){rpHistEntries[j]=null;break;}}
 }
 function rpHistClose(layer){rpHistForget(layer);}
@@ -1668,7 +1697,7 @@ function rpCloseLayer(layer,source){
   const src=source||'';
   // 앱 가장자리 제스처와 브라우저 뒤로가기가 같은 밀기를 두 번 알릴 때만 막는다.
   // 사용자가 같은 방식으로 빠르게 연속해서 미는 것은 상단→중간→하단 의도이므로 허용한다.
-  if(src&&rpPlannerBackLastSource&&src!==rpPlannerBackLastSource&&now-rpPlannerBackLastAt<700)return;
+  if(src&&rpPlannerBackLastSource&&src!==rpPlannerBackLastSource&&now-rpPlannerBackLastAt<450)return;
   rpPlannerBackLastAt=now;rpPlannerBackLastSource=src;
   // 모바일 시트는 상단→중간→하단을 모두 거친다. 단계적으로 내려온 뒤 하단에서
   // 밀면 토스트 없이 나가고, 처음부터 하단일 때만 토스트 뒤 다시 밀어 나간다.
@@ -1687,6 +1716,13 @@ function rpHistRepush(layer){
  rpHistEntries.push(layer);
  try{history.pushState({rp:rpHistEntries.length},'');}catch(err){}
 }
+function rpIsDuplicateSwipePop(){
+ // 앱 제스처가 이미 처리한 바로 그 밀기의 브라우저 뒤로가기 신호인지 본다.
+ // 사용자가 다음 밀기를 시작하면 번호가 바뀌므로, 빠르게 연속으로 밀어도
+ // 두 번째 밀기를 중복으로 버리지 않는다.
+ const now=Date.now();
+ return !!rpSwipeFiredSeq&&rpSwipeFiredSeq===rpSwipeGestureSeq&&now-rpSwipeFiredAt<2500&&(rpSwipeTouchActive||now-rpSwipeTouchEndedAt<700);
+}
 window.addEventListener('popstate',e=>{
  const target=(e.state&&Number.isFinite(e.state.rp))?e.state.rp:0;
  if(target>=rpHistEntries.length){
@@ -1697,10 +1733,10 @@ window.addEventListener('popstate',e=>{
  const live=popped.filter(Boolean);
  if(!live.length){
   // 수동으로 이미 닫힌 창 항목만 지나온 경우다.
-  if(Date.now()-rpSwipeFiredAt<1500){
-   // 가장자리 스와이프로 닫은 직후 브라우저 제스처까지 겹친 경우:
-   // 항목을 다시 쌓아 그 아래 화면(플래너/홈)까지 닫히지 않게 한다.
-   rpHistRepush(null);
+  if(rpIsDuplicateSwipePop()){
+   // 앱 제스처가 이미 처리한 밀기의 브라우저 신호다. 미리 쌓은 항목 하나가
+   // 소비된 것으로 보고 다시 쌓지 않는다. 남은 항목이 다음 밀기를 받는다.
+   rpEnsurePlannerGuards(2);
    return;
   }
   if(rpHistStack.length&&rpHistEntries.some(Boolean)){
@@ -1709,12 +1745,12 @@ window.addEventListener('popstate',e=>{
    return;
   }
   if(rpHistStack.length){
-   // 열린 레이어는 있는데 항목이 어긋난 경우: 가장 위 레이어를 닫고 홈 항목을 다시 쌓는다.
+   // 열린 레이어는 있는데 항목이 어긋난 경우: 가장 위 레이어를 한 단계만 닫는다.
    const layer=rpHistStack[rpHistStack.length-1];
    rpHistPopping=true;
    try{rpCloseLayer(layer,'pop');}finally{rpHistPopping=false;}
-   // 시트만 한 단계 낮아진 경우 다음 뒤로가기가 이어지도록 플래너 항목을 다시 쌓는다.
-   rpHistRepush(layer==='planner'&&rpHistStack.includes('planner')?'planner':null);
+   if(layer==='planner')rpEnsurePlannerGuards(2);
+   else if(!rpHistEntries.length)rpHistRepush(null);
    return;
   }
   // 홈(또는 다른 메인 화면)에서 뒤로 간 경우: 사이트 밖으로 나가지 않고 홈에 머문다.
@@ -1722,30 +1758,27 @@ window.addEventListener('popstate',e=>{
   rpHistRepush(null);
   return;
  }
- // 한 번의 뒤로가기로 여러 레이어 항목이 함께 지나가도 가장 위 하나만 닫고,
- // 나머지는 항목을 다시 쌓아 다음 뒤로가기에서 닫히게 한다. (플래너 항목이
- // 함께 사라져 다음 밀기에 사이트 밖으로 나가는 일을 막는다.)
+ // 한 번의 뒤로가기로 여러 항목이 함께 지나가도 가장 위 레이어 하나만 닫는다.
+ // 일정 단계 항목은 미리 쌓아 뒀으므로, 브라우저가 여러 개를 건너뛰어도
+ // 시트는 한 단계만 내려가고 부족한 항목만 다시 채운다.
  let layer=live[live.length-1];
  for(let i=rpHistStack.length-1;i>=0;i--){if(live.includes(rpHistStack[i])){layer=rpHistStack[i];break;}}
- const remaining=live.filter(l=>l!==layer);
+ const remaining=[...new Set(live.filter(l=>l!==layer))];
  if(layer==='modal:aiModal'&&typeof aiFillRunning!=='undefined'&&aiFillRunning){
-  live.forEach(l=>rpHistRepush(l));
+  [...new Set(live)].forEach(l=>rpHistRepush(l));
   return;
  }
- if(layer==='planner'&&Date.now()-rpSwipeFiredAt<1500){
-  // 가장자리 스와이프가 이미 시트를 한 단계 낮췄거나 메인으로 나간 직후
-  // 브라우저 제스처가 플래너 항목까지 소비한 경우다. 두 단계가 한 번에
-  // 내려가지 않게 닫지 않고, 소비된 항목만 되돌려 다음 밀기를 받는다.
+ if(layer==='planner'&&rpIsDuplicateSwipePop()){
+  // 앱 제스처가 이미 시트를 한 단계 낮췄거나 메인으로 나간 뒤, 같은 밀기의
+  // 브라우저 신호가 단계 항목 하나를 소비한 경우다. 다시 처리하지 않는다.
   remaining.forEach(l=>{if(rpHistStack.includes(l))rpHistRepush(l);});
-  rpHistRepush(rpHistStack.includes('planner')?'planner':null);
+  rpEnsurePlannerGuards(2);
   return;
  }
  rpHistPopping=true;
  try{rpCloseLayer(layer,'pop');}finally{rpHistPopping=false;}
  remaining.forEach(l=>{if(rpHistStack.includes(l))rpHistRepush(l);});
- // 뒤로가기로 시트만 낮아졌으면 플래너 항목을 다시 쌓아 다음 뒤로가기에서
- // 다음 단계(하단 또는 메인)로 이어지게 한다.
- if(layer==='planner'&&rpHistStack.includes('planner'))rpHistRepush('planner');
+ if(layer==='planner')rpEnsurePlannerGuards(2);
  if(!rpHistStack.length&&!rpHistEntries.length)rpHistRepush(null);
 });
 // 홈에서도 뒤로가기가 사이트 밖으로 바로 나가지 않게 기준 항목을 하나 쌓아둔다.
@@ -12469,7 +12502,11 @@ async function runAiFillAllDays(){
   const layer=rpHistStack[rpHistStack.length-1];
   // 플래너가 맨 위면 상단→중간→하단→토스트→메인 순서로 한 단계씩 간다.
   if(layer){rpCloseLayer(layer,'swipe');return true;} // AI 실행 중처럼 닫히지 않은 경우에도 뒤 화면으로 넘어가지 않는다
-  if(document.querySelector('#screen-planner.active')){showScreen('home');return true;}
+  if(document.querySelector('#screen-planner.active')){
+   // 히스토리 스택이 어긋나 비어 있어도 시트 단계를 건너뛰고 메인으로 나가지 않는다.
+   if(typeof rpLowerSheetForBack==='function'&&rpLowerSheetForBack())return true;
+   showScreen('home');return true;
+  }
   return false;
  }
  function isExcluded(target){
@@ -12482,8 +12519,9 @@ async function runAiFillAllDays(){
   const now=Date.now();
   // 같은 터치에서 pointer와 touch가 함께 들어오면 하나의 제스처로 합친다.
   if(swipe&&now-swipe.startedAt<600&&Math.abs(x-swipe.startX)<40&&Math.abs(y-swipe.startY)<40){
-   swipe.sources.add(source);swipe.ids[source]=id;return;
+   swipe.sources.add(source);swipe.ids[source]=id;rpSwipeTouchActive=true;return;
   }
+  rpSwipeGestureSeq++;rpSwipeTouchActive=true;
   swipe={sources:new Set([source]),ids:{[source]:id},startX:x,startY:y,startedAt:now,fired:false,claimed:false};
  }
  function moveSwipe(source,id,x,y,e){
@@ -12498,7 +12536,7 @@ async function runAiFillAllDays(){
   }
   if(dx>=THRESHOLD&&dx>Math.abs(dy)*1.4){
    swipe.fired=true;
-   lastFiredAt=Date.now();rpSwipeFiredAt=lastFiredAt;
+   lastFiredAt=Date.now();rpSwipeFiredAt=lastFiredAt;rpSwipeFiredSeq=rpSwipeGestureSeq;
    if(e.cancelable)e.preventDefault();
    e.stopPropagation();
    closeTopmost();
@@ -12507,7 +12545,7 @@ async function runAiFillAllDays(){
  function endSwipe(source,id){
   if(!swipe||swipe.ids[source]!==id)return;
   swipe.sources.delete(source);delete swipe.ids[source];
-  if(!swipe.sources.size)swipe=null;
+  if(!swipe.sources.size){swipe=null;rpSwipeTouchActive=false;rpSwipeTouchEndedAt=Date.now();}
  }
  document.addEventListener('pointerdown',e=>{
   if(!e.isPrimary)return;
