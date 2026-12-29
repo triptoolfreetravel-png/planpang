@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-367';
+window.__RP_BUILD='2026-12-15-368';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -1406,12 +1406,16 @@ setTimeout(function(){
   @media(max-width:430px){.route-list{grid-template-columns:1fr}.guest-card{padding:13px}.route-map{min-height:176px}}
   .mobile-home-map-preview{display:none}
   @media(max-width:900px),(pointer:coarse) and (max-width:1200px){
-    .mobile-home-map-preview{display:block;position:relative;height:200px;margin:0 0 12px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:linear-gradient(135deg,#e8f1fc,#f4f8fd);box-shadow:0 4px 16px rgba(23,32,42,.05);touch-action:pan-y}
-    .mobile-home-map-preview #mobileHomeMap{position:absolute;inset:0;width:100%;height:200px;pointer-events:none}
-    .mobile-home-map-fallback{position:absolute;inset:0;pointer-events:none}
+    .mobile-home-map-preview{display:block;position:relative;height:220px;margin:0 0 12px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:linear-gradient(135deg,#e8f1fc,#f4f8fd);box-shadow:0 4px 16px rgba(23,32,42,.05);touch-action:pan-y}
+    .mobile-home-map-preview #mobileHomeMap{position:absolute;inset:0;width:100%;height:220px;pointer-events:auto;touch-action:pan-y}
+    .mobile-home-map-fallback{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 22% 38%,#cfe3d8 0 12%,transparent 13%),radial-gradient(circle at 52% 30%,#d7e8d2 0 16%,transparent 17%),radial-gradient(circle at 78% 42%,#cfe3d8 0 13%,transparent 14%),linear-gradient(135deg,#dceefb,#eef6fd)}
     .mobile-home-map-fallback svg{position:absolute;inset:0;width:100%;height:100%}
     .mobile-home-map-label{position:absolute;left:12px;top:12px;z-index:2;border-radius:999px;background:rgba(255,255,255,.94);padding:7px 10px;color:var(--ink);font-size:12px;font-weight:900;box-shadow:0 4px 14px rgba(23,32,42,.12);pointer-events:none}
     .mobile-home-map-loading{position:absolute;right:12px;bottom:12px;z-index:2;border-radius:999px;background:rgba(255,255,255,.92);padding:6px 9px;color:var(--muted);font-size:11px;font-weight:800;pointer-events:none}
+    .mobile-home-map-count{position:absolute;right:12px;top:12px;z-index:2;border-radius:999px;background:rgba(239,246,255,.95);padding:6px 9px;color:var(--blue);font-size:11px;font-weight:900;pointer-events:none}
+    .mobile-home-map-count[hidden],.mobile-home-map-empty[hidden]{display:none}
+    .mobile-home-map-empty{position:absolute;left:12px;right:12px;bottom:12px;z-index:2;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.94);padding:9px 11px;color:var(--muted);font-size:12px;font-weight:700;text-align:center}
+    .mobile-home-map-empty button{margin-left:8px;border:0;border-radius:999px;background:var(--blue);color:#fff;padding:6px 10px;font-size:12px;font-weight:900;cursor:pointer}
     .guest-intro .route-map{display:none}
     .guest-intro .route-preview{grid-template-columns:1fr}
   }
@@ -1454,8 +1458,8 @@ setTimeout(function(){
 
 <section id="screen-splash" class="screen"><div class="splash"><div class="splash-card"><div class="splash-logo"><img src="/logo-pin-v296.svg" alt="" aria-hidden="true"></div><h1>트립툴</h1><p>잠시만 기다려주세요</p></div></div></section>
 <section id="screen-login" class="screen"><div class="phone-shell"><div class="auth"><div class="auth-logo"><span class="logo-mark"><img src="/logo-pin-v296.svg" alt="" aria-hidden="true"></span><b style="font-size:22px">트립툴</b></div><h1>여행을 저장하려면<br>한 번만 로그인해요</h1><p>내 여행, 저장한 장소, AI가 채워준 동선을 기기가 바뀌어도 그대로 이어볼 수 있어요.</p><button class="login-btn kakao" type="button" onclick="startLogin('kakao')">카카오로 시작하기</button><button class="login-btn google" type="button" onclick="startLogin('google')">Google로 시작하기</button><div class="auth-status" id="authStatus" aria-live="polite"></div><button class="login-btn guest" onclick="showScreen('home')">내 여행으로 돌아가기</button><div class="fine">둘러보기에서도 이 브라우저에는 여행이 저장돼요.<br>AI 일정은 로그인 후 무료로 쓸 수 있어요.</div><div class="auth-legal">로그인하면 <a href="https://www.triptoolai.kr/terms.html">이용약관</a>과 <a href="https://www.triptoolai.kr/privacy.html">개인정보처리방침</a>에 동의한 것으로 봐요.</div><footer class="site-footer"><div class="footer-links"><a href="https://www.triptoolai.kr/terms.html">이용약관</a><a href="https://www.triptoolai.kr/privacy.html">개인정보처리방침</a><a href="http://pf.kakao.com/_xaxbxnBn" target="_blank" rel="noopener noreferrer">문의하기</a></div><b>주식회사 트립툴여행</b> · 대표 김명식<br>사업자등록번호 844-88-03273<br>이메일 <a href="mailto:triptool.freetravel@gmail.com">triptool.freetravel@gmail.com</a></footer></div></div></section>
-<section id="screen-home" class="screen active"><div class="phone-shell"><div class="home"><div class="home-head"><div class="logo"><span class="logo-mark"><img src="/logo-pin-v296.svg" alt="" aria-hidden="true"></span>트립툴</div><div class="head-actions"><button class="help-btn" type="button" aria-label="도움말" title="도움말" onclick="openHelpModal()">?</button><button class="avatar" id="accountAvatar" type="button" aria-label="마이" title="마이" onclick="openAccount()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 3.8-6 8-6s7.2 2 8 6"/></svg></button></div></div><h1 class="home-slogan">가고 싶은 곳만 찍으면 동선 완성</h1><p class="sub">직접 짜기는 로그인 없이 무료예요. AI 채우기는 로그인하면 지금 무료로 쓸 수 있어요.</p><section class="mobile-home-map-preview" aria-label="오사카 하루 동선 지도 미리보기"><div class="mobile-home-map-fallback" aria-hidden="true"><svg viewBox="0 0 320 200" preserveAspectRatio="none"><polyline points="52,150 118,66 218,52 268,140" fill="none" stroke="#2563eb" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 10"/></svg><span class="route-pin" style="left:12%;top:68%"><span>1</span></span><span class="route-pin" style="left:34%;top:26%"><span>2</span></span><span class="route-pin" style="left:66%;top:20%"><span>3</span></span><span class="route-pin" style="left:82%;top:64%"><span>4</span></span></div><div class="mobile-home-map-loading">지도를 불러오는 중이에요</div><div id="mobileHomeMap" aria-hidden="true"></div><span class="mobile-home-map-label">오사카 하루 동선</span></section><section class="guest-intro" aria-label="트립툴 소개"><div class="guest-login-card"><div><h2>로그인하면 여행이 계정에 저장돼요</h2><p>기기가 바뀌어도 내 여행과 AI 채우기를 그대로 이어서 쓸 수 있어요.</p></div><div class="guest-login-actions"><button class="guest-login-btn kakao" type="button" onclick="startLogin('kakao')">카카오로 시작하기</button><button class="guest-login-btn google" type="button" onclick="startLogin('google')">Google로 시작하기</button></div></div><div class="guest-intro-grid"><article class="guest-card"><span class="guest-eyebrow">트립툴 추천 일정</span><h2>완성된 하루 동선이 지도에 이렇게 이어져요</h2><p>오사카 하루 예시예요. 장소를 찍으면 순서와 이동 흐름을 한눈에 볼 수 있어요.</p><div class="route-preview"><div class="route-map" aria-hidden="true"><svg viewBox="0 0 320 190" preserveAspectRatio="none"><polyline points="52,138 118,62 218,48 268,132" fill="none" stroke="#2563eb" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 10"/></svg><span class="route-pin" style="left:12%;top:66%"><span>1</span></span><span class="route-pin" style="left:34%;top:25%"><span>2</span></span><span class="route-pin" style="left:66%;top:18%"><span>3</span></span><span class="route-pin" style="left:82%;top:64%"><span>4</span></span></div><div class="route-list"><div class="route-stop"><i>1</i><div>오사카성 천수각<small>오전 · 오늘의 중심</small></div></div><div class="route-stop"><i>2</i><div>점심 맛집<small>직전 장소 근처에서</small></div></div><div class="route-stop"><i>3</i><div>우메다 공중정원<small>오후 · 전망</small></div></div><div class="route-stop"><i>4</i><div>도톤보리<small>저녁 · 야경과 식사</small></div></div></div></div><button class="guest-cta" type="button" onclick="openSampleTrip()">오사카 예시 바로 보기</button></article><article class="guest-card"><span class="guest-eyebrow">릴스·숏츠 링크</span><h2>저장해 둔 영상 속 장소를 지도로 옮겨요</h2><p>링크를 넣으면 장소 후보를 찾고, 고른 장소를 일정 지도에 핀으로 찍을 수 있어요.</p><div class="video-flow"><div class="video-step"><i>🎬</i><div>영상 링크 붙여넣기<small>instagram.com/reel/…</small></div></div><div class="video-arrow">↓</div><div class="video-step"><i>⌖</i><div>장소 후보 확인<small>간판·장면·설명을 함께 대조</small></div></div><div class="video-arrow">↓</div><div class="video-step"><i>📍</i><div>지도에 핀 찍기<small>내 여행 일정으로 바로 추가</small></div></div></div><button class="guest-cta secondary" type="button" onclick="openImportModal('link')">영상 링크로 장소 찾기</button></article></div><div class="guest-trust"><span>직접 짜기는 로그인 없이 무료예요. AI 채우기는 로그인하면 지금 무료로 쓸 수 있어요.</span><span>15분 단위 맞춤 일정을 짜 온 자유여행사 트립툴이 만든 지도 플래너예요.</span></div></section><div class="account-bar" id="accountBar"></div><div class="save-status" aria-live="polite"></div><div class="start-actions" aria-label="여행 시작하기"><button class="start-action" type="button" onclick="openImportModal('photo')"><b>📷 사진으로 장소 찾기</b><span>캡처한 사진 한 장으로 장소 찾기</span></button><button class="start-action" type="button" onclick="openImportModal('link')"><b>🎬 영상으로 장소 찾기</b><span>릴스·숏츠·롱폼 링크로 장소 찾기</span></button><button class="start-action primary-start" type="button" onclick="showScreen('create')"><b>+ 새 여행 만들기</b><span>도시와 날짜만 정하면 바로 동선 짜기</span></button><button class="start-action" type="button" onclick="openSampleTrip()"><b>✈ 오사카 예시 보기</b><span>완성된 동선을 바로 보고 복사하기</span></button></div>
-<div class="home-layout"><div class="home-trip-column"><div id="tripList"></div></div><section class="world-map-card" aria-label="내 여행 세계지도"><div class="world-map-head"><div><b>내 여행 지도</b><span id="worldMapSub">여행 도시가 핀으로 표시돼요.</span></div><span id="worldMapCount"></span></div><div id="worldMap"></div><div class="world-map-empty" id="worldMapEmpty" hidden>여행을 만들면 도시가 세계지도에 핀으로 표시돼요.</div></section></div><footer class="site-footer"><div class="footer-links"><a href="https://www.triptoolai.kr/terms.html">이용약관</a><a href="https://www.triptoolai.kr/privacy.html">개인정보처리방침</a><a href="http://pf.kakao.com/_xaxbxnBn" target="_blank" rel="noopener noreferrer">문의하기</a></div><b>주식회사 트립툴여행</b> · 대표 김명식<br>사업자등록번호 844-88-03273<br>이메일 <a href="mailto:triptool.freetravel@gmail.com">triptool.freetravel@gmail.com</a></footer>
+<section id="screen-home" class="screen active"><div class="phone-shell"><div class="home"><div class="home-head"><div class="logo"><span class="logo-mark"><img src="/logo-pin-v296.svg" alt="" aria-hidden="true"></span>트립툴</div><div class="head-actions"><button class="help-btn" type="button" aria-label="도움말" title="도움말" onclick="openHelpModal()">?</button><button class="avatar" id="accountAvatar" type="button" aria-label="마이" title="마이" onclick="openAccount()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 3.8-6 8-6s7.2 2 8 6"/></svg></button></div></div><h1 class="home-slogan">가고 싶은 곳만 찍으면 동선 완성</h1><p class="sub">직접 짜기는 로그인 없이 무료예요. AI 채우기는 로그인하면 지금 무료로 쓸 수 있어요.</p><section class="guest-intro" aria-label="트립툴 소개"><div class="guest-login-card"><div><h2>로그인하면 여행이 계정에 저장돼요</h2><p>기기가 바뀌어도 내 여행과 AI 채우기를 그대로 이어서 쓸 수 있어요.</p></div><div class="guest-login-actions"><button class="guest-login-btn kakao" type="button" onclick="startLogin('kakao')">카카오로 시작하기</button><button class="guest-login-btn google" type="button" onclick="startLogin('google')">Google로 시작하기</button></div></div><div class="guest-intro-grid"><article class="guest-card"><span class="guest-eyebrow">트립툴 추천 일정</span><h2>완성된 하루 동선이 지도에 이렇게 이어져요</h2><p>오사카 하루 예시예요. 장소를 찍으면 순서와 이동 흐름을 한눈에 볼 수 있어요.</p><div class="route-preview"><div class="route-map" aria-hidden="true"><svg viewBox="0 0 320 190" preserveAspectRatio="none"><polyline points="52,138 118,62 218,48 268,132" fill="none" stroke="#2563eb" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 10"/></svg><span class="route-pin" style="left:12%;top:66%"><span>1</span></span><span class="route-pin" style="left:34%;top:25%"><span>2</span></span><span class="route-pin" style="left:66%;top:18%"><span>3</span></span><span class="route-pin" style="left:82%;top:64%"><span>4</span></span></div><div class="route-list"><div class="route-stop"><i>1</i><div>오사카성 천수각<small>오전 · 오늘의 중심</small></div></div><div class="route-stop"><i>2</i><div>점심 맛집<small>직전 장소 근처에서</small></div></div><div class="route-stop"><i>3</i><div>우메다 공중정원<small>오후 · 전망</small></div></div><div class="route-stop"><i>4</i><div>도톤보리<small>저녁 · 야경과 식사</small></div></div></div></div><button class="guest-cta" type="button" onclick="openSampleTrip()">오사카 예시 바로 보기</button></article><article class="guest-card"><span class="guest-eyebrow">릴스·숏츠 링크</span><h2>저장해 둔 영상 속 장소를 지도로 옮겨요</h2><p>링크를 넣으면 장소 후보를 찾고, 고른 장소를 일정 지도에 핀으로 찍을 수 있어요.</p><div class="video-flow"><div class="video-step"><i>🎬</i><div>영상 링크 붙여넣기<small>instagram.com/reel/…</small></div></div><div class="video-arrow">↓</div><div class="video-step"><i>⌖</i><div>장소 후보 확인<small>간판·장면·설명을 함께 대조</small></div></div><div class="video-arrow">↓</div><div class="video-step"><i>📍</i><div>지도에 핀 찍기<small>내 여행 일정으로 바로 추가</small></div></div></div><button class="guest-cta secondary" type="button" onclick="openImportModal('link')">영상 링크로 장소 찾기</button></article></div><div class="guest-trust"><span>직접 짜기는 로그인 없이 무료예요. AI 채우기는 로그인하면 지금 무료로 쓸 수 있어요.</span><span>15분 단위 맞춤 일정을 짜 온 자유여행사 트립툴이 만든 지도 플래너예요.</span></div></section><div class="account-bar" id="accountBar"></div><div class="save-status" aria-live="polite"></div><div class="start-actions" aria-label="여행 시작하기"><button class="start-action" type="button" onclick="openImportModal('photo')"><b>📷 사진으로 장소 찾기</b><span>캡처한 사진 한 장으로 장소 찾기</span></button><button class="start-action" type="button" onclick="openImportModal('link')"><b>🎬 영상으로 장소 찾기</b><span>릴스·숏츠·롱폼 링크로 장소 찾기</span></button><button class="start-action primary-start" type="button" onclick="showScreen('create')"><b>+ 새 여행 만들기</b><span>도시와 날짜만 정하면 바로 동선 짜기</span></button><button class="start-action" type="button" onclick="openSampleTrip()"><b>✈ 오사카 예시 보기</b><span>완성된 동선을 바로 보고 복사하기</span></button></div>
+<section class="mobile-home-map-preview" aria-label="내 여행 세계지도"><div class="mobile-home-map-fallback" aria-hidden="true"></div><div id="mobileHomeMap"></div><span class="mobile-home-map-label">내 여행 지도</span><span class="mobile-home-map-count" id="mobileHomeMapCount" hidden></span><div class="mobile-home-map-empty" id="mobileHomeMapEmpty" hidden></div><div class="mobile-home-map-loading">지도를 불러오는 중이에요</div></section><div class="home-layout"><div class="home-trip-column"><div id="tripList"></div></div><section class="world-map-card" aria-label="내 여행 세계지도"><div class="world-map-head"><div><b>내 여행 지도</b><span id="worldMapSub">여행 도시가 핀으로 표시돼요.</span></div><span id="worldMapCount"></span></div><div id="worldMap"></div><div class="world-map-empty" id="worldMapEmpty" hidden>여행을 만들면 도시가 세계지도에 핀으로 표시돼요.</div></section></div><footer class="site-footer"><div class="footer-links"><a href="https://www.triptoolai.kr/terms.html">이용약관</a><a href="https://www.triptoolai.kr/privacy.html">개인정보처리방침</a><a href="http://pf.kakao.com/_xaxbxnBn" target="_blank" rel="noopener noreferrer">문의하기</a></div><b>주식회사 트립툴여행</b> · 대표 김명식<br>사업자등록번호 844-88-03273<br>이메일 <a href="mailto:triptool.freetravel@gmail.com">triptool.freetravel@gmail.com</a></footer>
 </div><nav class="bottom-nav" aria-label="주요 메뉴"><button class="active" type="button" onclick="showScreen('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>내 여행</button><button type="button" onclick="showScreen('explore')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>탐색</button><button type="button" onclick="showScreen('community')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.2 2.8-5 6-5s5.4 1.8 6 5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 15.2c2.6.2 4.4 1.8 5 4.8"/></svg>추천 일정</button><button type="button" onclick="openAccount()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 3.8-6 8-6s7.2 2 8 6"/></svg>마이</button></nav></div></section>
 
 <section id="screen-explore" class="screen"><div class="phone-shell"><div class="tab-page">
@@ -3828,50 +3832,64 @@ function worldTripCities(){
  });
  return [...byKey.values()];
 }
-let mobileHomeMap=null,mobileHomeMapSize='';
+let mobileHomeMap=null,mobileHomeMarkers=[],mobileHomeMapSignature='',mobileHomeMapSize='';
 function renderMobileHomeMapPreview(){
  if(!window.matchMedia||!window.matchMedia('(max-width:900px),(pointer:coarse) and (max-width:1200px)').matches)return;
  const home=document.querySelector('#screen-home');
  const el=document.querySelector('#mobileHomeMap');
  if(!home||!home.classList.contains('active')||!el)return;
+ const loggedIn=!!currentUser;
+ const cities=loggedIn?worldTripCities():[];
+ const count=document.querySelector('#mobileHomeMapCount');
+ if(count){count.hidden=!cities.length;count.textContent=cities.length?'도시 '+cities.length+'곳':'';}
+ const empty=document.querySelector('#mobileHomeMapEmpty');
+ if(empty){
+  if(cities.length){empty.hidden=true;empty.innerHTML='';}
+  else if(loggedIn){empty.hidden=false;empty.innerHTML='여행을 만들면 다녀온 도시가 핀으로 표시돼요.<button type="button" onclick="showScreen(\'create\')">새 여행 만들기</button>';}
+  else{empty.hidden=false;empty.textContent='로그인하면 내 여행 도시가 핀으로 표시돼요.';}
+ }
  if(!mapsReady||!window.google||!google.maps){if(typeof ensureMapsInit==='function')ensureMapsInit();return;}
  if(!el.clientWidth||!el.clientHeight)return;
- const stops=[
-  {name:'오사카성 천수각',lat:34.6873,lng:135.5262},
-  {name:'점심 맛집',lat:34.7053,lng:135.500976},
-  {name:'우메다 공중정원',lat:34.7053,lng:135.4905},
-  {name:'도톤보리',lat:34.6687,lng:135.5013}
- ];
+ const size=el.clientWidth+'x'+el.clientHeight;
+ const signature=(loggedIn?'user':'guest')+'|'+size+'|'+cities.map(c=>c.name+'|'+c.lat+'|'+c.lng+'|'+c.pinShape+'|'+c.trips.map(t=>t.id).join(',')).join(';');
+ if(mobileHomeMap&&signature===mobileHomeMapSignature){
+  const loading=document.querySelector('.mobile-home-map-loading');if(loading)loading.hidden=true;
+  return;
+ }
+ mobileHomeMapSignature=signature;mobileHomeMapSize=size;
  if(!mobileHomeMap){
   mobileHomeMap=new google.maps.Map(el,{
-   center:{lat:34.687,lng:135.505},zoom:12,minZoom:11,maxZoom:15,
-   disableDefaultUI:true,gestureHandling:'none',keyboardShortcuts:false,clickableIcons:false
+   center:{lat:22,lng:18},zoom:2,minZoom:2,maxZoom:6,
+   disableDefaultUI:true,gestureHandling:'none',draggable:false,scrollwheel:false,disableDoubleClickZoom:true,keyboardShortcuts:false,clickableIcons:false
   });
-  new google.maps.Polyline({
-   path:stops,map:mobileHomeMap,geodesic:true,strokeColor:'#2563eb',strokeOpacity:.9,strokeWeight:4,
-   icons:[{icon:{path:'M 0,-1 0,1',strokeOpacity:1,scale:3},offset:'0',repeat:'14px'}]
-  });
-  stops.forEach((stop,i)=>{
-   new google.maps.Marker({
-    position:stop,map:mobileHomeMap,title:stop.name,clickable:false,
-    label:{text:String(i+1),color:'#fff',fontSize:'12px',fontWeight:'900'},
-    icon:{path:google.maps.SymbolPath.CIRCLE,scale:13,fillColor:'#2563eb',fillOpacity:1,strokeColor:'#fff',strokeWeight:2}
-   });
+  google.maps.event.addListenerOnce(mobileHomeMap,'idle',()=>{
+   const fb=document.querySelector('.mobile-home-map-fallback');if(fb)fb.hidden=true;
+   const loading=document.querySelector('.mobile-home-map-loading');if(loading)loading.hidden=true;
   });
  }
- const size=el.clientWidth+'x'+el.clientHeight;
- if(size!==mobileHomeMapSize){
-  mobileHomeMapSize=size;
-  google.maps.event.trigger(mobileHomeMap,'resize');
+ google.maps.event.trigger(mobileHomeMap,'resize');
+ mobileHomeMarkers.forEach(m=>m.setMap(null));mobileHomeMarkers=[];
+ cities.forEach(city=>{
+  const marker=new google.maps.Marker({
+   position:{lat:city.lat,lng:city.lng},map:mobileHomeMap,title:city.name,
+   icon:{url:pinShapeDataUrl(city.pinShape),scaledSize:new google.maps.Size(30,30),anchor:new google.maps.Point(15,15)}
+  });
+  if(city.trips.length)marker.addListener('click',()=>openTrip(city.trips[0].id));
+  mobileHomeMarkers.push(marker);
+ });
+ if(!cities.length){mobileHomeMap.setCenter({lat:22,lng:18});mobileHomeMap.setZoom(2);}
+ else if(cities.length===1){mobileHomeMap.setCenter({lat:cities[0].lat,lng:cities[0].lng});mobileHomeMap.setZoom(4);}
+ else{
   const bounds=new google.maps.LatLngBounds();
-  stops.forEach(stop=>bounds.extend(stop));
-  mobileHomeMap.fitBounds(bounds,{top:42,right:34,bottom:28,left:34});
+  cities.forEach(c=>bounds.extend({lat:c.lat,lng:c.lng}));
+  mobileHomeMap.fitBounds(bounds,{top:46,right:30,bottom:30,left:30});
+  google.maps.event.addListenerOnce(mobileHomeMap,'idle',()=>{if(mobileHomeMap.getZoom()>5)mobileHomeMap.setZoom(5);});
  }
  const loading=document.querySelector('.mobile-home-map-loading');
  if(loading)loading.hidden=true;
 }
 function renderWorldMap(){
- try{renderMobileHomeMapPreview();}catch(e){console.warn('[routepang] 모바일 홈 지도 미리보기 렌더 실패',e);}
+ try{renderMobileHomeMapPreview();}catch(e){console.warn('[routepang] 모바일 내 여행 지도 렌더 실패',e);}
  if(window.matchMedia&&window.matchMedia('(max-width:760px)').matches)return;
  const el=document.querySelector('#worldMap');
  if(!el)return;
@@ -4775,6 +4793,7 @@ function renderAccountBar(){
   bar.style.display='';
   bar.innerHTML='<div><b>둘러보기 중</b><span>로그인하면 기기가 바뀌어도 여행이 이어져요.</span></div><button class="account-btn" type="button" onclick="showScreen(\'login\')">로그인</button>';
  }
+ try{renderWorldMap();}catch(e){}
 }
 function providerLabel(provider){return provider==='kakao'?'카카오':(provider==='google'?'Google':'소셜');}
 function renderProfile(){
