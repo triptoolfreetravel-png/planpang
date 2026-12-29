@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-344';
+window.__RP_BUILD='2026-12-15-345';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -848,6 +848,15 @@ setTimeout(function(){
   .ai-notice li{margin:4px 0;overflow-wrap:anywhere}
   .ai-notice .ai-notice-reason{color:var(--muted)}
   .ai-notice .ai-no-charge{font-weight:900;color:var(--blue)}
+  .ai-flight-question{border:1px solid var(--line);border-radius:14px;padding:12px 13px;margin:12px 0;background:#fbfcfe}
+  .ai-flight-question h4{margin:0 0 8px;font-size:14px}
+  .ai-flight-question p{margin:8px 0;color:var(--muted);font-size:12.5px;font-weight:700;line-height:1.55}
+  .ai-flight-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+  .ai-flight-grid button{border:1px solid var(--line);border-radius:12px;padding:11px 8px;background:#fff;color:var(--text);font:inherit;font-size:13px;font-weight:900;cursor:pointer;line-height:1.35}
+  .ai-flight-grid button.active{border-color:var(--blue);background:var(--blue-soft);color:var(--blue)}
+  .ai-flight-time{display:flex;align-items:center;gap:9px;margin:9px 0;font-size:13px;font-weight:800}
+  .ai-flight-time input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;background:#fff;color:var(--text)}
+  .ai-flight-edit{border:0;background:transparent;color:var(--blue);font:inherit;font-size:12px;font-weight:900;cursor:pointer;padding:2px 0}
   .ai-choice-list{display:grid;gap:9px;margin:12px 0}
   .ai-choice-option{width:100%;text-align:left;border:1px solid var(--line);border-radius:14px;padding:13px 14px;background:#fbfcfe;color:var(--text);font:inherit;cursor:pointer}
   .ai-choice-option b{display:block;font-size:15px;margin-bottom:3px}
@@ -10093,6 +10102,130 @@ let selectedPace='적당히';
 let aiFillScope='day';
 let aiExistingMode='replace';
 let aiStyleHint='';
+let aiFlightEditing=new Set();
+function normalizeAiFlightAnswer(day){
+ const raw=day&&day.aiFlightAnswer&&typeof day.aiFlightAnswer==='object'?day.aiFlightAnswer:{};
+ return {
+  arrival:raw.arrival==='flight'?'flight':(raw.arrival==='none'?'none':''),
+  arrivalTime:/^([01]\d|2[0-3]):[0-5]\d$/.test(raw.arrivalTime||'')?raw.arrivalTime:'',
+  departure:raw.departure==='flight'?'flight':(raw.departure==='none'?'none':''),
+  departureTime:/^([01]\d|2[0-3]):[0-5]\d$/.test(raw.departureTime||'')?raw.departureTime:'',
+  preference:raw.preference==='city'?'city':(raw.preference==='nearby'?'nearby':'')
+ };
+}
+function hasActualFlightForDate(flights,date,direction){
+ return (flights||[]).some(entry=>(entry.legs||[]).some((leg,legIndex)=>{
+  const round=entry.type==='roundtrip';
+  if(direction==='arrival')return leg.arrivalDate===date&&(!round||legIndex===0);
+  return leg.departureDate===date&&(!round||legIndex===1);
+ }));
+}
+function aiFlightQuestionTargets({dayCount=0,currentIndex=0,scope='day',flights=[],dates=[]}={}){
+ if(!dayCount)return [];
+ const indexes=scope==='all'?[...new Set([0,dayCount-1])]:[currentIndex];
+ return indexes.filter(index=>index===0||index===dayCount-1).map(index=>{
+  const date=dates[index]||'';
+  const directions=[];
+  if(index===0&&!hasActualFlightForDate(flights,date,'arrival'))directions.push('arrival');
+  if(index===dayCount-1&&!hasActualFlightForDate(flights,date,'departure'))directions.push('departure');
+  return {index,date,directions};
+ }).filter(target=>target.directions.length);
+}
+function currentAiFlightTargets(){
+ if(!activeTrip||!Array.isArray(daysData)||!daysData.length)return [];
+ return aiFlightQuestionTargets({dayCount:daysData.length,currentIndex:current,scope:aiFillScope,
+  flights:tripFlights(activeTrip),dates:daysData.map(day=>day.dateISO||day.date||'')});
+}
+function saveAiFlightAnswer(index,answer){
+ const day=daysData[index];if(!day)return;
+ day.aiFlightAnswer=normalizeAiFlightAnswer({aiFlightAnswer:answer});
+ schedulePersistActiveTrip();
+}
+function setAiFlightAnswer(index,direction,value){
+ const day=daysData[index];if(!day)return;
+ const answer=normalizeAiFlightAnswer(day);
+ answer[direction]=value;
+ if(value==='none'){answer[direction+'Time']='';}
+ if(answer.arrival!=='flight'&&answer.departure!=='flight')answer.preference='';
+ saveAiFlightAnswer(index,answer);
+ renderAiFlightQuestions();refreshAiModalState();
+}
+function setAiFlightTime(index,direction,value){
+ const day=daysData[index];if(!day)return;
+ const answer=normalizeAiFlightAnswer(day);
+ answer[direction+'Time']=/^([01]\d|2[0-3]):[0-5]\d$/.test(value||'')?value:'';
+ saveAiFlightAnswer(index,answer);
+}
+function setAiFlightPreference(index,value){
+ const day=daysData[index];if(!day)return;
+ const answer=normalizeAiFlightAnswer(day);
+ answer.preference=value;
+ saveAiFlightAnswer(index,answer);
+ renderAiFlightQuestions();refreshAiModalState();
+}
+function editAiFlightAnswer(index){
+ aiFlightEditing.add(index);
+ renderAiFlightQuestions();
+}
+function renderAiFlightQuestions(){
+ const box=document.querySelector('#aiFlightQuestions');
+ if(!box||!activeTrip||!Array.isArray(daysData))return;
+ const targets=currentAiFlightTargets();
+ if(!targets.length){box.innerHTML='';return;}
+ box.innerHTML=targets.map(({index,directions})=>{
+  const day=daysData[index],answer=normalizeAiFlightAnswer(day);
+  const answered=directions.every(direction=>answer[direction])
+   &&(!directions.some(direction=>answer[direction]==='flight')||answer.preference);
+  const editing=aiFlightEditing.has(index)||!answered;
+  const title=(day.label||((index+1)+'일차'))+' 항공편이 있나요?';
+  if(!editing){
+   const summary=directions.map(direction=>{
+    if(answer[direction]==='none')return direction==='arrival'?'도착 항공편 없음':'출국 항공편 없음';
+    const time=answer[direction+'Time'];
+    return (direction==='arrival'?'도착 항공편 있음':'출국 항공편 있음')+(time?' · '+time:' · 시간 미입력');
+   }).join(' · ')+(answer.preference?' · '+(answer.preference==='city'?'시내일정으로 짜주세요':'그래도 근교투어 원해요'):'');
+   return '<section class="ai-flight-question"><h4>'+esc(title)+'</h4><p>'+esc(summary)+'</p><button type="button" class="ai-flight-edit" onclick="editAiFlightAnswer('+index+')">항공 답변 수정</button></section>';
+  }
+  const directionHtml=directions.map(direction=>{
+   const isArrival=direction==='arrival';
+   const value=answer[direction];
+   return '<p>'+(isArrival?'도착 항공편이 있나요?':'출국 항공편이 있나요?')+'</p>'
+    +'<div class="ai-flight-grid">'
+    +'<button type="button" class="'+(value==='none'?'active':'')+'" aria-pressed="'+(value==='none')+'" onclick="setAiFlightAnswer('+index+',\''+direction+'\',\'none\')">항공편 없음</button>'
+    +'<button type="button" class="'+(value==='flight'?'active':'')+'" aria-pressed="'+(value==='flight')+'" onclick="setAiFlightAnswer('+index+',\''+direction+'\',\'flight\')">'+(isArrival?'도착 항공편 있음':'출국 항공편 있음')+'</button>'
+    +'</div>'
+    +(value==='flight'?'<label class="ai-flight-time"><span>'+(isArrival?'도착 시간':'출국 시간')+'</span><input type="time" value="'+esc(answer[direction+'Time'])+'" onchange="setAiFlightTime('+index+',\''+direction+'\',this.value)"></label><p>시간을 모르면 비워둘 수 있어요. 시간 없이 불가능하다고 단정하지 않아요.</p>':'');
+  }).join('');
+  const hasFlight=directions.some(direction=>answer[direction]==='flight');
+  const preferenceHtml=hasFlight
+   ?'<p>항공편이 있는 날에는 근교투어가 어려울 수 있어요.</p><div class="ai-flight-grid">'
+    +'<button type="button" class="'+(answer.preference==='nearby'?'active':'')+'" aria-pressed="'+(answer.preference==='nearby')+'" onclick="setAiFlightPreference('+index+',\'nearby\')">그래도 근교투어 원해요</button>'
+    +'<button type="button" class="'+(answer.preference==='city'?'active':'')+'" aria-pressed="'+(answer.preference==='city')+'" onclick="setAiFlightPreference('+index+',\'city\')">시내일정으로 짜주세요</button></div>'
+   :'';
+  return '<section class="ai-flight-question"><h4>'+esc(title)+'</h4>'+directionHtml+preferenceHtml+'</section>';
+ }).join('');
+}
+function validateAiFlightAnswers(){
+ const targets=currentAiFlightTargets();
+ for(const {index,directions} of targets){
+  const answer=normalizeAiFlightAnswer(daysData[index]);
+  if(directions.some(direction=>!answer[direction])){
+   aiFlightEditing.add(index);renderAiFlightQuestions();
+   setAiStatus('<b>'+esc(daysData[index].label||((index+1)+'일차'))+'</b> 항공편이 있는지 먼저 골라주세요. 항공편이 없으면 일반 날짜로 짜요.');
+   document.querySelector('#aiFlightQuestions')?.scrollIntoView({behavior:'smooth',block:'center'});
+   return false;
+  }
+  if(directions.some(direction=>answer[direction]==='flight')&&!answer.preference){
+   aiFlightEditing.add(index);renderAiFlightQuestions();
+   setAiStatus('항공편이 있는 날에는 근교투어가 어려울 수 있어요. <b>그래도 근교투어 원해요</b>와 <b>시내일정으로 짜주세요</b> 중 하나를 골라주세요.');
+   document.querySelector('#aiFlightQuestions')?.scrollIntoView({behavior:'smooth',block:'center'});
+   return false;
+  }
+  aiFlightEditing.delete(index);
+ }
+ renderAiFlightQuestions();
+ return true;
+}
 function toggleAiStyle(style){
  const idx=selectedStyles.indexOf(style);
  if(idx>=0){
@@ -10127,6 +10260,7 @@ function renderAiOptions(){
  document.querySelector('#aiStyleGrid').innerHTML=['맛집 중심','관광 중심','역사·문화','사진 스팟','쇼핑 중심','현지처럼'].map(g=>`<button type="button" class="city ${selectedStyles.includes(g)?'active':''}" aria-pressed="${selectedStyles.includes(g)}" onclick="toggleAiStyle('${g}')">${g}</button>`).join('');
  const hint=document.querySelector('#aiStyleHint');
  if(hint)hint.textContent=aiStyleHint||(selectedStyles.length>=2?'2개를 골랐어요. 다른 스타일을 누르면 먼저 고른 것부터 바뀌어요.':'최대 2개까지 고를 수 있어요.');
+ renderAiFlightQuestions();
  document.querySelector('#aiPaceGrid').innerHTML=['여유롭게','적당히','알차게'].map(g=>`<button type="button" class="city ${g===selectedPace?'active':''}" onclick="selectedPace='${g}';renderAiOptions()">${g}</button>`).join('');
 }
 let aiFillRunning=false;
@@ -10956,7 +11090,8 @@ function aiFillInputs(){
   avoid:(document.querySelector('#aiAvoid').value||'').trim(),
   extraRequest:(document.querySelector('#aiExtraRequest')?.value||'').trim(),
   styles:selectedStyles.slice(0,2),
-  pace:selectedPace
+  pace:selectedPace,
+  flightAnswers:Object.fromEntries((daysData||[]).map((day,index)=>[index,normalizeAiFlightAnswer(day)]))
  };
 }
 let aiFillChain=Promise.resolve();
@@ -10978,6 +11113,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
  const mustVisitText=inputs.mustVisitText;
  const mustItems=parseMustVisitItems(mustVisitText);
  const requestedItems=requestedAiItems(inputs);
+ const flightAnswer=(inputs.flightAnswers&&inputs.flightAnswers[dayIndex])||normalizeAiFlightAnswer(day);
  let usageConfirmationToken='';
  try{
   // 명백히 다른 도시만 요청한 경우는 AI를 부르기 전에 막는다.
@@ -11012,6 +11148,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
     extraRequest:inputs.extraRequest,
     requestedItems,
     selectedAnchor:selectedAnchor||'',
+    flightAnswer,
     lodging:lodgingWithoutAmount(lodgingEndpointsForDay(trip,dayIndex).end||lodgingEndpointsForDay(trip,dayIndex).start),
     startLodging:lodgingWithoutAmount(lodgingEndpointsForDay(trip,dayIndex).start),
     endLodging:lodgingWithoutAmount(lodgingEndpointsForDay(trip,dayIndex).end),
@@ -11401,7 +11538,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   };
   const requestedExcluded=requestedItems
    .filter(item=>!requestedReflected.includes(item)&&reasonForRequested(item))
-   .map(item=>({name:item,reason:reasonForRequested(item)}));
+   .map(item=>({name:item,reason:flightAnswer.preference==='city'?'항공편이 있는 날이라 시내 일정으로 짜달라고 선택해 제외했어요':reasonForRequested(item)}));
   const requestedMissed=requestedItems
    .filter(item=>!requestedReflected.includes(item)&&!requestedExcluded.some(entry=>entry.name===item))
    .map(item=>({name:item,reason:'실제 장소로 확인되지 않았어요'}));
@@ -11422,7 +11559,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    throw aiImpossibleError({dayLabel:day.label,hadExisting:originalHadExisting,
     items:[{name:selectedAnchor,reason:'선택한 곳을 실제 장소로 확인해 일정에 넣지 못했어요'}]});
   }
-  if(requestedItems.length&&!requestedReflected.length){
+  if(requestedItems.length&&!requestedReflected.length&&flightAnswer.preference!=='city'){
    // 요청한 특정 장소가 하나도 반영되지 않았으면 대체 일정으로 채우지 않는다.
    // 서버가 후보를 반환했더라도 실제 추가 성공으로 세지 않고 횟수도 확정하지 않는다.
    removeAddedThisRun();
@@ -11487,6 +11624,7 @@ async function runAiFillDay(options={}){
  // 튕기지 않는다. AI 요청에 토큰이 실려 가므로 서버가 최종 판정한다.
  if(!currentUser&&!sessionToken){savePendingAiLogin();closeAiModal();showScreen('login');setAuthStatus('로그인하면 아까 여행으로 돌아가 AI 채우기를 바로 이어서 할 수 있어요.');return;}
  if(activeTrip.sample)return; // 예시는 보기 전용이라 AI 채우기도 막는다.
+ if(!validateAiFlightAnswers())return;
  if(aiFillScope==='all'&&!options.rebuildMode)return runAiFillAllDays();
  const trip=activeTrip,dayIndex=current,day=daysData[dayIndex],city=dayCity(trip,dayIndex);
  const rebuildMode=(options&&options.rebuildMode)||(day.places.length?(aiExistingMode==='replace'?'clear-all':(aiExistingMode==='keep-manual'?'keep-manual':null)):null);
@@ -13670,7 +13808,7 @@ setTimeout(()=>{initAuthAndTrips().catch(e=>{console.warn('[routepang] 로그인
 <div class="modal-backdrop" id="voucherTargetModal" role="dialog" aria-modal="true" aria-labelledby="voucherTargetTitle" onclick="if(event.target===this)closeVoucherTargetModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start;gap:12px"><div><h2 id="voucherTargetTitle">어디에 연결할까요?</h2><p>연결한 곳과 바우처함에 같은 바우처가 함께 보여요.</p></div><button class="icon" type="button" aria-label="닫기" onclick="closeVoucherTargetModal()">×</button></div><div class="voucher-target-list" id="voucherTargetList"></div></div></div>
 <input id="voucherFileInput" type="file" accept=".pdf,application/pdf,image/*" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0">
 <div class="modal-backdrop" id="aiModal" onclick="if(event.target===this)closeAiModal()"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>AI에게 맡기기 전에</h2><p>취향을 알려주면 동선과 맛집을 더 잘 맞춰드릴게요. 로그인하면 AI 일정을 무료로 만들 수 있어요.</p></div><button class="icon" onclick="closeAiModal()">×</button></div>
-<div class="field-label">채울 범위</div><div class="city-grid" id="aiScopeGrid" style="grid-template-columns:repeat(2,1fr)"></div><div id="aiScopeHint" aria-live="polite" style="color:var(--muted);font-size:12px;font-weight:700;margin-top:8px;line-height:1.55"></div>
+<div class="field-label">채울 범위</div><div class="city-grid" id="aiScopeGrid" style="grid-template-columns:repeat(2,1fr)"></div><div id="aiScopeHint" aria-live="polite" style="color:var(--muted);font-size:12px;font-weight:700;margin-top:8px;line-height:1.55"></div><div id="aiFlightQuestions"></div>
 <div class="field-label">기존 일정이 있으면</div><div class="city-grid" id="aiExistingGrid" style="grid-template-columns:repeat(3,1fr)"></div><div id="aiExistingHint" style="color:var(--muted);font-size:12px;font-weight:700;margin-top:8px;line-height:1.55"></div><div class="field-label">여행 스타일 <span style="color:var(--muted);font-size:13px">최대 2개</span></div><div class="city-grid" id="aiStyleGrid"></div><div id="aiStyleHint" aria-live="polite" style="color:var(--muted);font-size:12px;font-weight:700;margin-top:8px"></div>
 <div class="field-label">일정 속도</div><div class="city-grid" id="aiPaceGrid"></div>
 <div class="field-label">꼭 가고 싶은 곳</div><input class="text-input" id="aiMustVisit" placeholder="예: 사그라다 파밀리아, 꿀대구 맛집">
