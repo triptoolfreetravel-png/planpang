@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-332';
+window.__RP_BUILD='2026-12-15-333';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -3262,8 +3262,12 @@ function attachDragList(container,onReorder){
    const gap=list.length>1?Math.max(0,rects[1].top-rects[0].bottom):8;
    const shiftAmount=rects[from].height+gap;
    const centers=rects.map(r=>r.top+r.height/2);
-   const minDy=rects[0].top-rects[from].top;
-   const maxDy=rects[rects.length-1].bottom-rects[from].bottom;
+   // 마지막 카드는 이동 줄이 없어 위 카드보다 짧다. 목록 끝에서 멈추면
+   // 끌고 있는 카드의 중심이 마지막 카드 중심을 넘지 못해 맨 아래로
+   // 내려도 순서가 바뀌지 않으므로, 끝 카드 중심을 살짝 넘을 만큼은
+   // 더 끌 수 있게 범위를 넓힌다. 맨 위로 올릴 때도 마찬가지다.
+   const minDy=Math.min(rects[0].top-rects[from].top,centers[0]-centers[from]-1);
+   const maxDy=Math.max(rects[rects.length-1].bottom-rects[from].bottom,centers[rects.length-1]-centers[from]+1);
    const scrollEl=container.closest('.sheet-scroll,.create,.modal,aside');
    const startY=e.clientY;
    const startScroll=scrollEl?scrollEl.scrollTop:0;
@@ -6545,8 +6549,10 @@ function startCitySegmentReorderDrag(e,segIndex){
  const rects=list.map(el=>el.getBoundingClientRect());
  const barRect=bar.getBoundingClientRect();
  const centers=rects.map(r=>r.left+r.width/2);
- const minDx=barRect.left-rects[segIndex].left;
- const maxDx=barRect.right-rects[segIndex].right;
+ // 넓은 구간을 좁은 마지막 구간 위로 끌 때도 중심이 넘어가야 순서가
+ // 바뀌므로, 양 끝 구간 중심을 살짝 넘을 만큼 끌 수 있게 한다.
+ const minDx=Math.min(barRect.left-rects[segIndex].left,centers[0]-centers[segIndex]-1);
+ const maxDx=Math.max(barRect.right-rects[segIndex].right,centers[rects.length-1]-centers[segIndex]+1);
  const startX=e.clientX,startY=e.clientY;
  let dragging=false,target=segIndex;
  const cleanup=()=>{
