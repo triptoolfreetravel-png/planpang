@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-352';
+window.__RP_BUILD='2026-12-15-353';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -167,8 +167,22 @@ setTimeout(function(){
   .custom-select-option.selected{border-color:#bfdbfe;background:var(--blue-soft);color:var(--blue)}
   .custom-select-option.selected::after{content:'✓';position:absolute;right:16px;top:50%;transform:translateY(-50%);font-weight:950}
   .custom-select-option:disabled{opacity:.45;cursor:not-allowed}
-  .custom-file-button{width:100%;min-height:52px;border:1.5px dashed #bfdbfe;border-radius:16px;background:var(--blue-soft);color:var(--blue);padding:13px 15px;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:15px;font-weight:900;text-align:center;cursor:pointer;margin-top:9px;word-break:break-all}
-  .custom-file-button.has-file{border-style:solid;background:#fff;color:var(--ink)}
+  .custom-file-button,.file-action-button{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.02em;cursor:pointer;transition:border-color .16s ease,background-color .16s ease,color .16s ease,box-shadow .16s ease,transform .12s ease}
+  .custom-file-button{width:100%;min-height:56px;border:1.5px dashed #93c5fd;border-radius:16px;background:linear-gradient(180deg,#f8fbff,var(--blue-soft));color:var(--blue);padding:11px 14px;font-size:15px;font-weight:900;text-align:left;margin-top:9px;display:flex;align-items:center;gap:11px;box-shadow:0 6px 18px rgba(37,99,235,.07)}
+  .custom-file-button:hover,.file-action-button:hover{border-color:#93c5fd;background:#eff6ff}
+  .custom-file-button:active,.file-action-button:active{transform:translateY(1px);background:var(--blue-soft)}
+  .custom-file-button:focus-visible,.file-action-button:focus-visible{outline:3px solid rgba(37,99,235,.24);outline-offset:2px}
+  .custom-file-button:disabled,.file-action-button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .custom-file-button.has-file{border-style:solid;border-color:#bfdbfe;background:#fff;color:var(--ink)}
+  .custom-file-icon{width:34px;height:34px;border-radius:11px;background:#fff;color:var(--blue);display:grid;place-items:center;font-size:17px;flex:0 0 auto;box-shadow:inset 0 0 0 1px #dbeafe}
+  .custom-file-copy{min-width:0;flex:1;display:grid;gap:2px}
+  .custom-file-label{line-height:1.3}
+  .custom-file-name{color:var(--muted);font-size:12px;font-weight:800;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .custom-file-action{color:var(--blue);font-size:12.5px;font-weight:950;white-space:nowrap}
+  .file-action-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #bfdbfe;border-radius:999px;background:var(--blue-soft);color:var(--blue);padding:9px 13px;font-size:13px;font-weight:900;line-height:1.25;box-shadow:0 5px 14px rgba(37,99,235,.07)}
+  .file-action-button.create-submit{width:100%;min-height:52px;border-radius:16px;padding:13px 16px;font-size:15px}
+  .file-action-button.compact{min-height:38px;padding:8px 12px}
+  .ai-flight-voucher{margin-top:9px;width:100%}
 
   .date-button{width:100%;border:0;background:transparent;text-align:left;font-weight:900;color:var(--ink);padding:0;cursor:pointer}
   .calendar-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.calendar-head b{font-size:18px}.calendar-nav{display:flex;gap:7px}
@@ -1714,10 +1728,21 @@ function enhanceCustomFileInput(input){
  if(style.includes('left:-9999px')||style.includes('opacity:0'))return;
  input.dataset.customEnhanced='1';input.classList.add('custom-select-native');input.setAttribute('aria-hidden','true');input.tabIndex=-1;
  const button=document.createElement('button');button.type='button';button.className='custom-file-button';
- const idle=input.id==='avatarInput'?'프로필 사진 고르기':(input.accept&&input.accept.includes('pdf')?'캡처 또는 PDF 파일 고르기':'사진 고르기');
- const refresh=()=>{const file=input.files&&input.files[0];const text=file?file.name:idle;if(button.textContent!==text)button.textContent=text;button.classList.toggle('has-file',!!file);};
+ const acceptsPdf=!!(input.accept&&input.accept.includes('pdf'));
+ const idle=input.id==='avatarInput'?'프로필 사진 고르기':(acceptsPdf?'캡처 또는 PDF 파일 고르기':'사진 고르기');
+ const icon=input.id==='avatarInput'?'📷':(acceptsPdf?'📄':'🖼️');
+ button.setAttribute('aria-label',idle);
+ const refresh=()=>{
+  const files=[...(input.files||[])];
+  const name=files.length>1?files[0].name+' 외 '+(files.length-1)+'개':(files[0]?files[0].name:'');
+  button.innerHTML='<span class="custom-file-icon" aria-hidden="true">'+icon+'</span><span class="custom-file-copy"><span class="custom-file-label">'+idle+'</span>'+(name?'<span class="custom-file-name"></span>':'')+'</span><span class="custom-file-action">'+(name?'바꾸기':'고르기')+'</span>';
+  const nameEl=button.querySelector('.custom-file-name');if(nameEl)nameEl.textContent=name;
+  button.title=name||idle;
+  button.classList.toggle('has-file',!!name);
+  button.disabled=!!input.disabled;
+ };
  input._customFileButton=button;input.insertAdjacentElement('afterend',button);
- button.addEventListener('click',e=>{e.preventDefault();input.click();});
+ button.addEventListener('click',e=>{e.preventDefault();if(!input.disabled)input.click();});
  input.addEventListener('change',refresh);refresh();
 }
 function enhanceNativeControls(root){
@@ -8537,14 +8562,14 @@ function renderInfoSection(){
   +(flights.length
    ?'<div class="info-saved-list">'+flights.map((entry,index)=>flightEntryFields(entry,index)).join('')+'</div>'
    :'<div class="info-empty">아직 추가한 항공이 없어요.</div>')
-  +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="addFlightEntry()">항공 추가 +</button><button class="soft create-submit" type="button" onclick="openImportModal(\'shot\')">📄 항공권 PDF·캡처로 넣기</button></div>'
+  +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="addFlightEntry()">항공 추가 +</button><button class="file-action-button create-submit" type="button" onclick="openImportModal(\'shot\')">📄 항공권 PDF·캡처로 넣기</button></div>'
   +'<p class="info-amount-note">금액을 비우거나 항공을 지우면 예산에 반영된 금액도 함께 사라져요. 같은 항공 건은 예산에 한 번만 들어가요.</p></div>'
   +'<div class="info-card"><h2>숙소</h2><p class="info-note">필요한 숙소만 직접 추가해주세요. 숙소를 옮긴다면 여러 곳을 추가하고 체크인·체크아웃 날짜 범위를 정해주세요. 이름이나 주소를 입력하면 구글지도 검색 결과가 바로 뜨고, 고르면 지도에 핀이 찍혀요. 그 날짜 AI 동선은 해당 숙소 기준으로 짜요. 금액은 예산 사전 지출에 자동으로 반영돼요.</p>'
   +(lodgings.length
    ?'<div class="info-saved-list">'+lodgings.map((lodging,index)=>lodgingEntryFields(lodging,index)).join('')+'</div>'
    :'<div class="info-empty">아직 추가한 숙소가 없어요.</div>')
   +(infoAffiliateHotelButtons()?'<p class="info-note">아직 숙소 없는 날짜예요.</p><div class="info-actions">'+infoAffiliateHotelButtons()+'</div>':'')
-  +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="addLodgingEntry()">숙소 추가 +</button><button class="soft create-submit" type="button" onclick="openImportModal(\'shot\')">📄 숙소 PDF·캡처로 넣기</button></div>'
+  +'<div class="info-actions"><button class="soft create-submit" type="button" onclick="addLodgingEntry()">숙소 추가 +</button><button class="file-action-button create-submit" type="button" onclick="openImportModal(\'shot\')">📄 숙소 PDF·캡처로 넣기</button></div>'
   +'<p class="info-amount-note">금액을 비우거나 숙소를 지우면 예산에 반영된 금액도 함께 사라져요. 같은 금액이 두 번 들어가지 않게 한 건으로만 관리해요.</p></div>'
   +'<div class="info-status" id="infoStatus" aria-live="polite"></div>';
  section.querySelectorAll('input,select').forEach(input=>{
@@ -8854,7 +8879,7 @@ function render(options={}){
   const main=custom
    ?`<div class="place-main">${mainInner}</div>`
    :`<a class="place-main" href="${esc(googlePlaceUrl({...p,cityName:p.cityName||city.name}))}" target="_blank" rel="noopener" title="구글지도에서 ${esc(p.name)} 보기" aria-label="구글지도에서 ${esc(p.name)} 보기">${mainInner}</a>`;
-  const actions=isSampleReadOnly()?'':`<div class="actions"><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button><button class="place-pin-btn${p.routeFixed?' active':''}" type="button" aria-pressed="${p.routeFixed?'true':'false'}" title="${p.routeFixed?'고정 해제':'이 자리 고정'}" aria-label="${esc(p.name)} ${p.routeFixed?'고정 해제':'이 자리 고정'}" onclick="event.preventDefault();event.stopPropagation();toggleRoutePin(${i})">📌</button><button class="drag-handle" type="button" data-drag-handle title="≡를 끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들, 끌어서 이동">≡</button></div><div class="place-menu" role="menu" hidden>${daysData.length>1?`<button type="button" role="menuitem" onclick="closePlaceMenus();openBulkMoveModal(${i})">다른 날짜로 이동</button>`:``}<button type="button" role="menuitem" onclick="closePlaceMenus();openPlaceMemoModal(${i})">${custom?'제목·메모 수정':(memo?'메모 수정':'메모 추가')}</button>${memo?`<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();deletePlaceMemo(${i})">메모 삭제</button>`:''}${canViewBudget(activeTrip)?`<button type="button" role="menuitem" onclick="closePlaceMenus();openPlaceExpense(${i})">지출 추가</button>`:''}${timeDisplayOn()?`<button type="button" role="menuitem" onclick="closePlaceMenus();openStayModal(${i})">체류시간 수정</button>`:''}<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();attachVoucher(${i})">바우처·입장권 첨부</button><button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();openBulkDeleteModal(${i})">삭제</button></div>`;
+  const actions=isSampleReadOnly()?'':`<div class="actions"><button class="place-menu-btn" type="button" aria-label="${esc(p.name)} 더보기" aria-haspopup="menu" onclick="togglePlaceMenu(event)">···</button><button class="place-pin-btn${p.routeFixed?' active':''}" type="button" aria-pressed="${p.routeFixed?'true':'false'}" title="${p.routeFixed?'고정 해제':'이 자리 고정'}" aria-label="${esc(p.name)} ${p.routeFixed?'고정 해제':'이 자리 고정'}" onclick="event.preventDefault();event.stopPropagation();toggleRoutePin(${i})">📌</button><button class="drag-handle" type="button" data-drag-handle title="≡를 끌어서 순서 변경" aria-label="${esc(p.name)} 순서 변경 핸들, 끌어서 이동">≡</button></div><div class="place-menu" role="menu" hidden>${daysData.length>1?`<button type="button" role="menuitem" onclick="closePlaceMenus();openBulkMoveModal(${i})">다른 날짜로 이동</button>`:``}<button type="button" role="menuitem" onclick="closePlaceMenus();openPlaceMemoModal(${i})">${custom?'제목·메모 수정':(memo?'메모 수정':'메모 추가')}</button>${memo?`<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();deletePlaceMemo(${i})">메모 삭제</button>`:''}${canViewBudget(activeTrip)?`<button type="button" role="menuitem" onclick="closePlaceMenus();openPlaceExpense(${i})">지출 추가</button>`:''}${timeDisplayOn()?`<button type="button" role="menuitem" onclick="closePlaceMenus();openStayModal(${i})">체류시간 수정</button>`:''}<button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();attachVoucher(${i})">📎 바우처·입장권 첨부</button><button type="button" role="menuitem" class="danger" onclick="closePlaceMenus();openBulkDeleteModal(${i})">삭제</button></div>`;
   return `<article class="place${custom?' custom-place':''}${i===selectedPlaceIndex?' selected':''}" style="--day-color:${dayPinColor(current)}"><button type="button" class="num" title="지도에서 보기" aria-label="지도에서 ${esc(p.name)} 보기" onclick="focusPlaceOnMap(${i})">${i+1}</button>${main}${actions}${voucherHtml(p,i)}${placeBookingHtml(p)}</article>`;
  };
  const placesHtml=d.places.length?d.places.map((p,i)=>`<div class="place-drag-wrap" data-drag-item>${placeCardHtml(p,i)}${i<d.places.length-1?travelLineHtml(d,p,d.places[i+1],i):''}</div>`).join(''):`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>위 검색창에서 장소를 검색하거나, 자유 일정으로 투어·예약 일정을 추가해보세요.<br>장소를 추가하면 지도에 핀과 동선이 바로 그려져요.</div>`;
@@ -10307,17 +10332,38 @@ function setAiFlightTime(index,direction,value){
  saveAiFlightAnswer(index,answer);
  refreshAiModalState();
 }
-function setAiFlightPreference(index,value,actualDirections=''){
+function setAiFlightPreference(index,value,actualDirections='',openTimeDirection=''){
  const day=daysData[index];if(!day)return;
  const answer=normalizeAiFlightAnswer(day);
  String(actualDirections||'').split(',').filter(Boolean).forEach(direction=>{answer[direction]='flight';});
  answer.preference=value;
  saveAiFlightAnswer(index,answer);
  renderAiFlightQuestions();refreshAiModalState();
+ if(openTimeDirection)openAiFlightTimePicker(index,openTimeDirection);
 }
 function editAiFlightAnswer(index){
  aiFlightEditing.add(index);
  renderAiFlightQuestions();
+}
+let pendingAiFlightVoucherReturn=null;
+function openAiFlightVoucherImport(index){
+ if(!activeTrip)return;
+ pendingAiFlightVoucherReturn={tripId:activeTrip.id,index,scope:aiFillScope,current};
+ document.querySelector('#aiModal').classList.remove('active');
+ openImportModal('shot');
+ const select=document.querySelector('#importTripSelect');
+ if(select&&[...select.options].some(option=>option.value===activeTrip.id)){select.value=activeTrip.id;onImportTripChange();}
+ const status=document.querySelector('#importStatus');
+ if(status)status.textContent='항공권 캡처나 PDF를 넣으면 읽은 항공 정보와 파일을 바우처로 연결하고 AI 창으로 돌아가요.';
+}
+function returnToAiFlightModal(){
+ const pending=pendingAiFlightVoucherReturn;pendingAiFlightVoucherReturn=null;
+ if(!pending||!activeTrip||activeTrip.id!==pending.tripId)return false;
+ aiFillScope=pending.scope||'day';
+ current=Math.max(0,Math.min(pending.current||0,daysData.length-1));
+ renderAiOptions();renderAiFlightQuestions();refreshAiModalState();
+ document.querySelector('#aiModal').classList.add('active');
+ return true;
 }
 function renderAiFlightQuestions(){
  const box=document.querySelector('#aiFlightQuestions');
@@ -10327,8 +10373,10 @@ function renderAiFlightQuestions(){
  box.innerHTML=targets.map(({index,directions,actualMissingTimeDirections=[]})=>{
   const day=daysData[index],answer=normalizeAiFlightAnswer(day);
   const effectiveValue=direction=>actualMissingTimeDirections.includes(direction)?'flight':answer[direction];
+  const flightDirections=directions.filter(direction=>effectiveValue(direction)==='flight');
+  const missingTimeDirections=flightDirections.filter(direction=>!answer[direction+'Time']);
   const answered=directions.every(direction=>effectiveValue(direction))
-   &&(!directions.some(direction=>effectiveValue(direction)==='flight')||answer.preference);
+   &&(!flightDirections.length||!missingTimeDirections.length||answer.preference==='city');
   const editing=aiFlightEditing.has(index)||!answered;
   const onlyActualMissing=directions.length&&directions.every(direction=>actualMissingTimeDirections.includes(direction));
   const title=(aiFillScope==='all'?(day.label||((index+1)+'일차'))+' ':'오늘 ')+(onlyActualMissing?'항공편 시간을 알려주세요':'항공편이 있나요?');
@@ -10337,15 +10385,17 @@ function renderAiFlightQuestions(){
     if(effectiveValue(direction)==='none')return direction==='arrival'?'도착 항공편 없음':'출국 항공편 없음';
     const time=answer[direction+'Time'];
     return (direction==='arrival'?'도착 항공편 있음':'출국 항공편 있음')+(time?' · '+formatAiFlightTime(time):' · 시간 미입력');
-   }).join(' · ')+(answer.preference?' · '+(answer.preference==='city'?'시내일정으로 짜주세요':'그래도 근교투어 원해요'):'');
-   return '<section class="ai-flight-question"><div class="ai-flight-summary"><span>'+esc((aiFillScope==='all'?(day.label||((index+1)+'일차'))+' · ':'')+summary)+'</span><button type="button" class="ai-flight-edit" onclick="editAiFlightAnswer('+index+')">수정</button></div></section>';
+   }).join(' · ')+(missingTimeDirections.length&&answer.preference==='city'?' · 시내 일정':'');
+   const summaryVoucher=directions.some(direction=>effectiveValue(direction)==='flight')
+    ?'<button type="button" class="file-action-button compact ai-flight-voucher" onclick="openAiFlightVoucherImport('+index+')">📄 항공권 바우처로 시간 확인하기</button>':'';
+   return '<section class="ai-flight-question"><div class="ai-flight-summary"><span>'+esc((aiFillScope==='all'?(day.label||((index+1)+'일차'))+' · ':'')+summary)+'</span><button type="button" class="ai-flight-edit" onclick="editAiFlightAnswer('+index+')">수정</button></div>'+summaryVoucher+'</section>';
   }
   const directionHtml=directions.map(direction=>{
    const isArrival=direction==='arrival';
    const actualMissing=actualMissingTimeDirections.includes(direction);
    const value=effectiveValue(direction);
    const selectedTime=answer[direction+'Time'];
-   const timeHtml='<div class="ai-flight-time"><span>'+(isArrival?'도착 시간':'출국 시간')+'</span><button type="button" class="ai-flight-time-button'+(selectedTime?'':' empty')+'" aria-label="'+(isArrival?'도착 시간 고르기':'출국 시간 고르기')+'" onclick="openAiFlightTimePicker('+index+',\''+direction+'\')"><b>'+esc(selectedTime?formatAiFlightTime(selectedTime):'시간 미입력')+'</b><span>'+(selectedTime?'바꾸기':'시간 고르기')+'</span></button></div><p>시간을 모르면 비워둘 수 있어요. 시간 없이 불가능하다고 단정하지 않아요.</p>';
+   const timeHtml='<div class="ai-flight-time"><span>'+(isArrival?'도착 시간':'출국 시간')+'</span><button type="button" class="ai-flight-time-button'+(selectedTime?'':' empty')+'" aria-label="'+(isArrival?'도착 시간 고르기':'출국 시간 고르기')+'" onclick="openAiFlightTimePicker('+index+',\''+direction+'\')"><b>'+esc(selectedTime?formatAiFlightTime(selectedTime):'시간 미입력')+'</b><span>'+(selectedTime?'바꾸기':'시간 고르기')+'</span></button></div>';
    if(actualMissing)return '<p>'+(isArrival?'도착 항공편이 있어요. 도착 시간을 알려주세요.':'출국 항공편이 있어요. 출발 시간을 알려주세요.')+'</p>'+timeHtml;
    return (directions.length>1?'<p>'+(isArrival?'도착 항공편':'출국 항공편')+'</p>':'')
     +'<div class="ai-flight-grid">'
@@ -10354,12 +10404,23 @@ function renderAiFlightQuestions(){
     +'</div>'
     +(value==='flight'?timeHtml:'');
   }).join('');
-  const hasFlight=directions.some(direction=>effectiveValue(direction)==='flight');
-  const preferenceHtml=hasFlight
-   ?'<p>항공편이 있어도 남은 시간 안에 근교 왕복·체류·식사가 들어가면 한 곳은 가능해요. 시간이 부족하면 시내 일정으로 안내해요.</p><div class="ai-flight-grid">'
-    +'<button type="button" class="'+(answer.preference==='nearby'?'active':'')+'" aria-pressed="'+(answer.preference==='nearby')+'" onclick="setAiFlightPreference('+index+',\'nearby\',\''+actualMissingTimeDirections.join(',')+'\')">그래도 근교투어 원해요</button>'
-    +'<button type="button" class="'+(answer.preference==='city'?'active':'')+'" aria-pressed="'+(answer.preference==='city')+'" onclick="setAiFlightPreference('+index+',\'city\',\''+actualMissingTimeDirections.join(',')+'\')">시내일정으로 짜주세요</button></div>'
-   :'';
+  const hasFlight=flightDirections.length>0;
+  const tightTime=flightDirections.some(direction=>{
+   const time=answer[direction+'Time'];if(!time)return false;
+   const minutes=Number(time.slice(0,2))*60+Number(time.slice(3,5));
+   return direction==='arrival'?minutes>=12*60:minutes<=16*60;
+  });
+  let preferenceHtml='';
+  if(hasFlight&&missingTimeDirections.length){
+   preferenceHtml='<p>시간을 모르면 시내 일정으로 짜드릴게요.</p><div class="ai-flight-grid">'
+    +'<button type="button" class="'+(answer.preference==='city'?'active':'')+'" aria-pressed="'+(answer.preference==='city')+'" onclick="setAiFlightPreference('+index+',\'city\',\''+actualMissingTimeDirections.join(',')+'\')">시간 모르겠어요 · 시내로 짜주세요</button>'
+    +'<button type="button" class="'+(answer.preference==='nearby'?'active':'')+'" aria-pressed="'+(answer.preference==='nearby')+'" onclick="setAiFlightPreference('+index+',\'nearby\',\''+actualMissingTimeDirections.join(',')+'\',\''+missingTimeDirections[0]+'\')">시간 입력하고 근교 볼게요</button></div>';
+  }else if(hasFlight&&tightTime){
+   preferenceHtml='<p>시간이 빠듯해요. 시내 일정이 안전해요.</p><div class="ai-flight-grid">'
+    +'<button type="button" class="'+(answer.preference==='city'?'active':'')+'" aria-pressed="'+(answer.preference==='city')+'" onclick="setAiFlightPreference('+index+',\'city\',\''+actualMissingTimeDirections.join(',')+'\')">시내로 짜주세요</button>'
+    +'<button type="button" class="'+(answer.preference==='nearby'?'active':'')+'" aria-pressed="'+(answer.preference==='nearby')+'" onclick="setAiFlightPreference('+index+',\'nearby\',\''+actualMissingTimeDirections.join(',')+'\')">그래도 근교 볼게요</button></div>';
+  }
+  if(hasFlight)preferenceHtml+='<button type="button" class="file-action-button compact ai-flight-voucher" onclick="openAiFlightVoucherImport('+index+')">📄 항공권 바우처로 시간 확인하기</button>';
   return '<section class="ai-flight-question"><h4>'+esc(title)+'</h4>'+directionHtml+preferenceHtml+'</section>';
  }).join('');
 }
@@ -10374,9 +10435,10 @@ function validateAiFlightAnswers(){
    document.querySelector('#aiFlightQuestions')?.scrollIntoView({behavior:'smooth',block:'center'});
    return false;
   }
-  if(directions.some(direction=>effectiveValue(direction)==='flight')&&!answer.preference){
+  const missingTime=directions.some(direction=>effectiveValue(direction)==='flight'&&!answer[direction+'Time']);
+  if(missingTime&&answer.preference!=='city'){
    aiFlightEditing.add(index);renderAiFlightQuestions();
-   setAiStatus('항공편이 있어도 남은 시간 안에 들어가면 근교 한 곳은 가능해요. <b>그래도 근교투어 원해요</b>와 <b>시내일정으로 짜주세요</b> 중 하나를 골라주세요.');
+   setAiStatus('시간을 넣거나 <b>시간 모르겠어요 · 시내로 짜주세요</b>를 골라주세요.');
    document.querySelector('#aiFlightQuestions')?.scrollIntoView({behavior:'smooth',block:'center'});
    return false;
   }
@@ -12538,7 +12600,7 @@ function renderPhotoSection(){
     :'공유받은 여행의 사진첩이에요. 보기 전용이라 사진을 추가하거나 지울 수는 없어요.');
  wrap.innerHTML=
   '<div class="photo-head"><h2>사진첩</h2>'
-  +(editable?'<button type="button" id="photoAddBtn" onclick="document.querySelector(\'#photoFileInput\').click()">+ 사진 추가</button>':'')
+  +(editable?'<button type="button" class="file-action-button compact" id="photoAddBtn" onclick="document.querySelector(\'#photoFileInput\').click()">📷 사진 추가</button>':'')
   +'</div><p class="photo-note">'+esc(note)+'</p>'
   +(editable?'<input id="photoFileInput" type="file" accept="image/*" multiple hidden onchange="addTripPhotos(this.files);this.value=\'\'">':'')
   +'<div class="photo-status'+(status.error?' error':'')+'" aria-live="polite">'+esc(status.text||(loading?'사진을 불러오는 중이에요…':''))+'</div>'
@@ -13320,7 +13382,7 @@ function voucherBoxHtml(){
   const ref=voucherRef(item.kind,item.ownerKey,item.voucher.id);
   return '<div class="voucher-box-item"><div class="voucher-box-main"><b>🎫 '+esc(item.voucher.name||'바우처')+'</b><span>'+esc(item.targetLabel)+'</span></div><div class="voucher-box-actions"><button type="button" onclick="openVoucherByRef(\''+ref+'\')">보기</button><button type="button" onclick="deleteVoucherByRef(\''+ref+'\')">삭제</button></div></div>';
  }).join(''):'<div class="info-empty">아직 보관한 바우처가 없어요. 일정 카드·항공·숙소에 붙인 바우처도 여기에 함께 모여요.</div>';
- return '<div class="info-card"><h2>바우처함</h2><p class="info-note">일정 카드, 항공, 숙소에 붙인 바우처와 연결 없이 보관한 바우처를 한곳에서 봐요. 여기서 삭제하면 연결된 카드에서도 함께 사라져요.</p><div class="info-actions"><button class="soft create-submit" type="button" onclick="openVoucherTargetModal()">바우처 추가 +</button></div><div class="voucher-box-list">'+items+'</div></div>';
+ return '<div class="info-card"><h2>바우처함</h2><p class="info-note">일정 카드, 항공, 숙소에 붙인 바우처와 연결 없이 보관한 바우처를 한곳에서 봐요. 여기서 삭제하면 연결된 카드에서도 함께 사라져요.</p><div class="info-actions"><button class="file-action-button create-submit" type="button" onclick="openVoucherTargetModal()">📎 바우처 추가 +</button></div><div class="voucher-box-list">'+items+'</div></div>';
 }
 function ownerVoucherLine(kind,ownerId,owner){
  const list=ownerVouchers(owner);
@@ -13328,7 +13390,7 @@ function ownerVoucherLine(kind,ownerId,owner){
   const ref=voucherRef(kind,ownerId,voucher.id);
   return '<button type="button" onclick="openVoucherByRef(\''+ref+'\')">🎫 '+esc(voucher.name||'바우처 보기')+'</button><button type="button" onclick="deleteVoucherByRef(\''+ref+'\')">삭제</button>';
  }).join('');
- return '<div class="voucher-line">'+buttons+'<button type="button" onclick="attachVoucherToOwner(\''+kind+'\',\''+esc(ownerId)+'\')">바우처 추가 +</button></div>';
+ return '<div class="voucher-line">'+buttons+'<button type="button" class="file-action-button compact" onclick="attachVoucherToOwner(\''+kind+'\',\''+esc(ownerId)+'\')">📎 바우처 추가 +</button></div>';
 }
 function voucherHtml(p,i){
  const list=ownerVouchers(p);if(!list.length)return '';
@@ -13601,9 +13663,10 @@ function openImportModal(tab='link'){
  document.querySelector('#importStatus').innerHTML='';
  document.querySelector('#importPreview').innerHTML='';importResult=null;
  document.querySelector('#importModal').classList.add('active');rpHistPush('modal:importModal');
+ enhanceNativeControls(document.querySelector('#importModal'));
  if(!currentUser&&sessionToken)ensureCurrentUser();
 }
-function closeImportModal(){stopImportLoading();document.querySelector('#importModal').classList.remove('active');rpHistClose('modal:importModal');}
+function closeImportModal(){stopImportLoading();document.querySelector('#importModal').classList.remove('active');rpHistClose('modal:importModal');if(pendingAiFlightVoucherReturn)returnToAiFlightModal();}
 function setImportTab(tab){
  importTab=tab;
  document.querySelector('#importPhotoPane').hidden=tab!=='photo';
@@ -13890,7 +13953,7 @@ function ensureImportTrip(data){
  ensureTripCities(trip);myTrips.unshift(trip);syncDisplayedTrips();renderTripList();
  return trip;
 }
-function applyScreenshotImport(existingTrip=null,selection=null){
+async function applyScreenshotImport(existingTrip=null,selection=null){
  if(!importResult)return;
  const d=importResult.data||{};
  const checkedCount=selection?((selection.flights||[]).length+(selection.lodgings||[]).length+(selection.items||[]).length):document.querySelectorAll('[data-import-flight]:checked,[data-import-lodging]:checked,[data-import-item]:checked').length;
@@ -13901,10 +13964,26 @@ function applyScreenshotImport(existingTrip=null,selection=null){
  const lodgingIdx=selection?selection.lodgings:[...document.querySelectorAll('[data-import-lodging]:checked')].map(cb=>Number(cb.dataset.importLodging));
  const itemIdx=selection?selection.items:[...document.querySelectorAll('[data-import-item]:checked')].map(cb=>Number(cb.dataset.importItem));
  const flights=tripFlights(trip);
+ const addedFlights=[];
  flightIdx.forEach(idx=>{
   const f=d.flights[idx];if(!f)return;
-  flights.push(normalizeFlightEntry({id:newFlightId(),type:'oneway',amount:f.amount||null,legs:[f]},newFlightId()));
+  const entry=normalizeFlightEntry({id:newFlightId(),type:'oneway',amount:f.amount||null,legs:[f]},newFlightId());
+  flights.push(entry);addedFlights.push(entry);
  });
+ let attachedFlightVoucher=false;
+ if(pendingAiFlightVoucherReturn&&addedFlights.length){
+  const file=document.querySelector('#importShotFile')?.files?.[0];
+  if(file){
+   try{
+    const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name||'');
+    if(!isPdf||file.size<=8000000){
+     const dataUrl=isPdf?String(await readFileDataUrl(file)).replace(/^data:[^;,]*/,'data:application/pdf'):await compressImageFile(file,1400,0.82);
+     const voucher=normalizeVoucher({id:newVoucherId(),name:file.name,type:isPdf?'application/pdf':(file.type||'image/jpeg'),dataUrl,createdAt:new Date().toISOString()});
+     if(voucher){setOwnerVouchers(addedFlights[0],[...ownerVouchers(addedFlights[0]),voucher]);attachedFlightVoucher=true;}
+    }
+   }catch(e){console.warn('[routepang] 항공권 바우처 파일 연결 실패',e);}
+  }
+ }
  trip.flights=normalizeFlights(flights);
  const lodgings=tripLodgings(trip);
  lodgingIdx.forEach(idx=>{
@@ -13918,8 +13997,11 @@ function applyScreenshotImport(existingTrip=null,selection=null){
   let day=trip.days.find((day,i)=>tripDayDateISO(trip,i)===item.date)||trip.days[0];
   if(day&&!day.places.some(p=>p.name===item.title))day.places.push({name:item.title,meta:[item.time,item.place].filter(Boolean).join(' · '),tag:'예약',type:'custom',custom:true,memo:item.memo||'',stayMinutes:60});
  });
+ const returnContext=pendingAiFlightVoucherReturn;pendingAiFlightVoucherReturn=null;
  closeImportModal();openTrip(trip.id);schedulePersistActiveTrip();
- showAppToast('예약 내용을 일정에 넣었어요. 바우처 탭에서 항공·숙소를 확인할 수 있어요.');
+ pendingAiFlightVoucherReturn=returnContext;
+ if(returnContext&&returnToAiFlightModal())showAppToast(attachedFlightVoucher?'항공권 바우처와 항공 정보를 넣었어요. AI 창 기준도 갱신했어요.':(addedFlights.length?'항공 정보를 넣었어요. AI 창 기준도 갱신했어요.':'AI 창으로 돌아왔어요. 항공 정보가 들어갔는지 확인해주세요.'));
+ else showAppToast('예약 내용을 일정에 넣었어요. 바우처 탭에서 항공·숙소를 확인할 수 있어요.');
 }
 async function applyLinkImport(existingTrip=null,selection=null,targetDayIndex=null){
  if(!importResult)return;
