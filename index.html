@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-368';
+window.__RP_BUILD='2026-12-15-369';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -3859,8 +3859,10 @@ function renderMobileHomeMapPreview(){
  mobileHomeMapSignature=signature;mobileHomeMapSize=size;
  if(!mobileHomeMap){
   mobileHomeMap=new google.maps.Map(el,{
-   center:{lat:22,lng:18},zoom:2,minZoom:2,maxZoom:6,
-   disableDefaultUI:true,gestureHandling:'none',draggable:false,scrollwheel:false,disableDoubleClickZoom:true,keyboardShortcuts:false,clickableIcons:false
+   center:{lat:22,lng:18},zoom:2,minZoom:2,maxZoom:12,
+   disableDefaultUI:false,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,
+   zoomControl:true,zoomControlOptions:{position:google.maps.ControlPosition.RIGHT_CENTER},
+   gestureHandling:'cooperative',draggable:true,scrollwheel:false,disableDoubleClickZoom:false,keyboardShortcuts:false,clickableIcons:false
   });
   google.maps.event.addListenerOnce(mobileHomeMap,'idle',()=>{
    const fb=document.querySelector('.mobile-home-map-fallback');if(fb)fb.hidden=true;
