@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-348';
+window.__RP_BUILD='2026-12-15-349';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -10245,7 +10245,7 @@ function renderAiFlightQuestions(){
   }).join('');
   const hasFlight=directions.some(direction=>effectiveValue(direction)==='flight');
   const preferenceHtml=hasFlight
-   ?'<p>항공편이 있는 날에는 근교투어가 어려울 수 있어요.</p><div class="ai-flight-grid">'
+   ?'<p>항공편이 있어도 남은 시간 안에 근교 왕복·체류·식사가 들어가면 한 곳은 가능해요. 시간이 부족하면 시내 일정으로 안내해요.</p><div class="ai-flight-grid">'
     +'<button type="button" class="'+(answer.preference==='nearby'?'active':'')+'" aria-pressed="'+(answer.preference==='nearby')+'" onclick="setAiFlightPreference('+index+',\'nearby\',\''+actualMissingTimeDirections.join(',')+'\')">그래도 근교투어 원해요</button>'
     +'<button type="button" class="'+(answer.preference==='city'?'active':'')+'" aria-pressed="'+(answer.preference==='city')+'" onclick="setAiFlightPreference('+index+',\'city\',\''+actualMissingTimeDirections.join(',')+'\')">시내일정으로 짜주세요</button></div>'
    :'';
@@ -10265,7 +10265,7 @@ function validateAiFlightAnswers(){
   }
   if(directions.some(direction=>effectiveValue(direction)==='flight')&&!answer.preference){
    aiFlightEditing.add(index);renderAiFlightQuestions();
-   setAiStatus('항공편이 있는 날에는 근교투어가 어려울 수 있어요. <b>그래도 근교투어 원해요</b>와 <b>시내일정으로 짜주세요</b> 중 하나를 골라주세요.');
+   setAiStatus('항공편이 있어도 남은 시간 안에 들어가면 근교 한 곳은 가능해요. <b>그래도 근교투어 원해요</b>와 <b>시내일정으로 짜주세요</b> 중 하나를 골라주세요.');
    document.querySelector('#aiFlightQuestions')?.scrollIntoView({behavior:'smooth',block:'center'});
    return false;
   }
