@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-356';
+window.__RP_BUILD='2026-12-15-357';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -11154,7 +11154,7 @@ function undoRouteOptimization(){lastRouteOptimization=null;undoItineraryChange(
 
 // AI 동선 최종 판정은 서버가 한다. 프론트는 검증된 장소 정보를 보내고
 // 서버가 확정한 순서·제거·설명만 적용한다. 수동 동선 최적화는 별도다.
-async function finalizeAiDayOnServer(day,addedPlaces,anchor,city,inputs){
+async function finalizeAiDayOnServer(day,addedPlaces,anchor,city,inputs,flightPlan=null){
  const addedSet=new Set(addedPlaces);
  if(!addedSet.size)return [];
  const keyOf=new Map(day.places.map((place,index)=>[place,'p'+index]));
@@ -11167,7 +11167,7 @@ async function finalizeAiDayOnServer(day,addedPlaces,anchor,city,inputs){
   city:city&&city.name||'',country:city&&(city.country||city.region)||'',pace:(inputs&&inputs.pace)||selectedPace,
   date:day.dateISO||day.date||'',
   extraRequest:(inputs&&inputs.extraRequest)||'',
-  mustVisit:(inputs&&inputs.mustVisitText)||'',
+  mustVisit:(inputs&&inputs.mustVisitText)||'',flightPlan:flightPlan||null,
   wantsBreakfast:/아침\s*식사|조식|브런치|breakfast|brunch/i.test(((inputs&&inputs.extraRequest)||'')+' '+((inputs&&inputs.mustVisitText)||'')),
   anchorStart:anchor&&anchor.start?{lat:anchor.start.lat,lng:anchor.start.lng}:null,
   anchorEnd:anchor&&anchor.end?{lat:anchor.end.lat,lng:anchor.end.lng}:null,
@@ -11484,6 +11484,8 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    throw err;
   }
   usageConfirmationToken=payload.usageConfirmationToken||'';
+  const flightPlan=payload.flightPlan&&Number.isFinite(Number(payload.flightPlan.maxPlaces))?payload.flightPlan:null;
+  const flightDayCapTotal=flightPlan?Math.max(day.places.length,Number(flightPlan.maxPlaces)):null;
   if(onVerify)onVerify();
   else{updateAiLoadingStep('장소 정보 확인 중');setAiStatus('AI가 고른 장소를 실제 장소인지 확인하고 있어요…');}
   day.places.forEach(p=>{delete p.aiOrderIndex;});
@@ -11510,7 +11512,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   };
   const mustCount=()=>mustItems.filter(item=>mustItemRepresented(item,day.places,city)).length;
   // 요청 장소가 많으면 속도 골격을 넘어서라도 우선 반영할 자리를 연다.
-  const dayPlaceCap=()=>Math.max(7,Math.min(11,Math.max(mustItems.length,verifiedCandidates.filter(v=>v.must).length)+4));
+  const dayPlaceCap=()=>flightDayCapTotal!==null?flightDayCapTotal:Math.max(7,Math.min(11,Math.max(mustItems.length,verifiedCandidates.filter(v=>v.must).length)+4));
   // 먼저 전부 검증한 뒤 우선순위를 정한다. 시내 꼭 가고 싶은 곳이
   // 원거리 장소나 비필수 장소에 밀려 빠지지 않게 하기 위해서다.
   const verifiedCandidates=[];
@@ -11727,7 +11729,8 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   // 점심·저녁 보장: 카드 수와 무관하게 저녁까지 먹어야 하루가 끝난다.
   // AI가 식당을 빠뜨리면 마지막 장소 근처 검증된 식당으로 채우고,
   // 자리가 부족하면 카페·쇼핑·관광부터 줄인다. 베이커리·카페로 끝내지 않는다.
-  if(day.places.length&&!/저녁\s*(생략|없이|안\s*먹)|점심까지만/.test(inputs.extraRequest||'')){
+  if(day.places.length&&!/저녁\s*(생략|없이|안\s*먹)|점심까지만/.test(inputs.extraRequest||'')
+    &&!(flightPlan&&Number(flightPlan.maxPlaces)<=2&&day.places.some(p=>p.tag==='맛집'))){
    const mealRoleOfPlace=p=>{
     if(!p||p.tag!=='맛집')return '';
     const t=[p.name,p.aiReason,p.mustVisitFor].filter(Boolean).join(' ');
@@ -11798,7 +11801,8 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
       aiOrderIndex:role==='dinner'?99:1.5};
     }catch(e){console.warn('[routepang] 식사 보완 검색 실패',e);return null;}
    };
-   for(const role of missingMealRoles()){
+   const mealRolesToFill=flightPlan&&Number(flightPlan.maxPlaces)<=2?(day.places.some(p=>p.tag==='맛집')?[]:[flightPlan.lateArrival?'dinner':'lunch']):missingMealRoles();
+   for(const role of mealRolesToFill){
     const meal=await findNearbyMeal(role);
     if(!meal)continue;
     // 자리가 부족하면 요청하지 않은 카페·쇼핑·관광부터 줄여 식사 자리를 만든다.
@@ -11819,7 +11823,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   const aiAnchor=(()=>{const endpoints=lodgingEndpointsForDay(trip,dayIndex);const center=cityCenterOf(city);return {start:lodgingHasCoords(endpoints.start)?endpoints.start:center,end:lodgingHasCoords(endpoints.end)?endpoints.end:center};})();
   // 권역·평점·식사 골격·최종 순서는 서버가 한 번만 판정한다.
   {
-   const finalizedRemoved=await finalizeAiDayOnServer(day,addedThisRun.map(a=>a.place),aiAnchor,city,inputs);
+   const finalizedRemoved=await finalizeAiDayOnServer(day,addedThisRun.map(a=>a.place),aiAnchor,city,inputs,flightPlan);
    if(finalizedRemoved.length){
     finalizedRemoved.forEach(place=>noteSkipped(place&&place.name,'동선·식사 시간에 맞지 않아 뺐어요'));
     const removedSet=new Set(finalizedRemoved);
@@ -11890,12 +11894,12 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    // 기존 장소 체크리스트를 AI 결과처럼 보여주지 않고, 횟수도 확정하지 않는다.
    removeAddedThisRun();
    const fullDay=day.places.length>=dayPlaceCap();
-   const emptyError=new Error(fullDay
+   const emptyError=new Error(payload.flightNotice?payload.flightNotice+' 새로 넣은 일정은 없어요.':fullDay
     ?'이 날짜 일정이 이미 가득 차서 AI 장소를 넣지 못했어요.'
     :'새로 추가된 일정이 없어요.');
    emptyError.code=fullDay?'ai_day_full':'ai_no_added';
    emptyError.resultHtml=aiNoAddedHtml({dayLabel:day.label,hadExisting:originalHadExisting,
-    reason:fullDay?'이 날짜 일정이 이미 가득 차 있어요':'AI 후보가 기존 일정과 겹치거나 실제 장소 확인을 통과하지 못했어요'});
+    reason:payload.flightNotice||(fullDay?'이 날짜 일정이 이미 가득 차 있어요':'AI 후보가 기존 일정과 겹치거나 실제 장소 확인을 통과하지 못했어요')});
    throw emptyError;
   }
   // 실제 장소가 일정에 들어간 뒤에만 서버에 사용 횟수 확정을 보낸다.
@@ -11908,6 +11912,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
     },8000);
    }catch(confirmError){console.warn('[routepang] AI 사용 횟수 확정 실패',confirmError);}
   }
+  if(flightPlan&&flightPlan.startTime&&(rebuildMode||!originalHadExisting))day.startTime=flightPlan.startTime;
   if(dayIndex===current){mapOverview=false;mapFitPending=true;}
   render();renderTripList(); // render가 자동 저장 흐름을 탄다
   const otherDateItems=[...requestedExcluded,...serverExcludedOnly];
