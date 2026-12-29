@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-355';
+window.__RP_BUILD='2026-12-15-356';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -10747,7 +10747,7 @@ function parseExtraRequestedPlaces(text){
   const sentence=clause.trim();
   if(!sentence||/안\s*가고|가지\s*말|빼\s*(?:줘|주세요)?|제외|말고|피하/.test(sentence))return;
   if(/유명한|맛있는|현지|근처|주변|어디|아무|대표적인|인기\s*있는/.test(sentence))return;
-  const match=sentence.match(/(.+?)(?:에|를|을)?\s*(?:가고\s*싶(?:어요|습니다|어)?|가보고\s*싶(?:어요|습니다|어)?|방문하고\s*싶(?:어요|습니다|어)?|들르고\s*싶(?:어요|습니다|어)?|보고\s*싶(?:어요|습니다|어)?|넣어\s*(?:줘|주세요)|포함해\s*(?:줘|주세요)|추가해\s*(?:줘|주세요)|방문해\s*(?:줘|주세요)|가\s*(?:줘|주세요))\s*$/);
+  const match=sentence.match(/(.+?)(?:에|를|을)?\s*(?:가고\s*싶(?:어요|습니다|어|다)?|가보고\s*싶(?:어요|습니다|어|다)?|방문하고\s*싶(?:어요|습니다|어|다)?|들르고\s*싶(?:어요|습니다|어|다)?|보고\s*싶(?:어요|습니다|어|다)?|넣어\s*(?:줘|주세요)|포함해\s*(?:줘|주세요)|추가해\s*(?:줘|주세요)|방문해\s*(?:줘|주세요)|가\s*(?:줘|주세요))\s*$/);
   if(!match)return;
   let head=match[1].trim()
    .replace(/^(?:추가\s*요청사항\s*[:：]?\s*)?(?:오늘은|내일은|첫날에는|도착일에는|출국일에는|이번에는|가능하면|제발|꼭)\s+/,'')
@@ -10779,10 +10779,12 @@ function parseExtraRequestedPlaces(text){
  });
  return out.slice(0,10);
 }
+const GENERIC_AI_ANCHOR_NAMES=new Set(['아침','점심','저녁','밤','새벽','오전','오후','오늘','내일','일정','하루','여행','관광','관광지','쇼핑','휴식','자유시간','와룽','마칸','식당','맛집','카페','커피','음식','현지음식','해산물','브런치','조식','디저트','베이커리','바다','해변','야경','숙소','호텔','공항','역','시장','공원','박물관','미술관','성당','사원','신사','전망대','거리','마을','섬','호수','폭포','다리','온천','정원','동네','대표명소','유명한곳','사진스팟']);
+function isGenericAiAnchorName(value){return GENERIC_AI_ANCHOR_NAMES.has(normPlaceText(value));}
 function requestedAiItems(inputs){
  const items=[];
  [...parseMustVisitItems(inputs&&inputs.mustVisitText),...parseExtraRequestedPlaces(inputs&&inputs.extraRequest)].forEach(item=>{
-  if(item&&!items.some(v=>normPlaceText(v)===normPlaceText(item)))items.push(item);
+  if(item&&!isGenericAiAnchorName(item)&&!items.some(v=>normPlaceText(v)===normPlaceText(item)))items.push(item);
  });
  return items.slice(0,10);
 }
@@ -10886,18 +10888,41 @@ function aiNoAddedHtml({dayLabel='',hadExisting=false,reason=''}={}){
 }
 let aiChoiceResolver=null;
 let aiChoiceOptions=[];
-function showAiChoice({dayLabel='',options=[],excluded=[],flightNotice=''}={}){
+function cleanAiChoiceReason(reason){
+ const kept=String(reason||'').split(/(?<=[.!?。])\s+|\s*·\s*/).map(v=>v.trim()).filter(sentence=>sentence&&!/항공\s*시간|시간\s*확인|확인\s*필요|시간.*입력되지|권역.*제외|제외했|다른\s*날짜|방향이\s*달라|함께\s*가기\s*어려|하루에\s*함께/.test(sentence));
+ return shortAiReason(kept.join(' '));
+}
+function showAiChoice({dayLabel='',options=[],excluded=[],flightNotice='',requestedItems=[]}={}){
  return new Promise(resolve=>{
   aiChoiceResolver=resolve;
-  aiChoiceOptions=(options||[]).filter(option=>option&&option.name).slice(0,6);
+  const requested=(requestedItems||[]).filter(name=>name&&!isGenericAiAnchorName(name));
+  const cleaned=[];
+  (options||[]).forEach(option=>{
+   if(!option||!option.name||isGenericAiAnchorName(option.name))return;
+   let name=String(option.name).trim(),centerName=option.centerName||'';
+   if(requested.length){
+    const match=requested.find(item=>{const a=normPlaceText(name),b=normPlaceText(item);return a===b||a.includes(b)||b.includes(a);});
+    if(!match)return;
+    if(normPlaceText(match)!==normPlaceText(name)&&!centerName)centerName=name;
+    name=match;
+   }
+   if(cleaned.some(v=>normPlaceText(v.name)===normPlaceText(name)))return;
+   cleaned.push({...option,name,centerName,reason:cleanAiChoiceReason(option.reason)});
+  });
+  const reasonCounts=new Map();
+  cleaned.forEach(option=>{if(option.reason)reasonCounts.set(option.reason,(reasonCounts.get(option.reason)||0)+1);});
+  cleaned.forEach(option=>{if(option.reason&&reasonCounts.get(option.reason)>1)option.reason='';});
+  aiChoiceOptions=cleaned.slice(0,6);
   const hint=document.querySelector('#aiChoiceHint');
   if(hint)hint.textContent=(dayLabel?dayLabel+'에는 ':'')+'각각은 갈 수 있지만 하루에 함께 가기 어려워요. 어느 곳으로 하루를 만들까요?';
+  const needsTimeCheck=aiChoiceOptions.some(option=>option.status==='needs_check');
+  const topNotice=flightNotice||(needsTimeCheck?'항공 시간을 넣으면 가능 여부를 정확히 판단할 수 있어요.':'');
   const body=document.querySelector('#aiChoiceBody');
-  if(body)body.innerHTML='<div class="ai-choice-list">'
-   +aiChoiceOptions.map((option,index)=>'<button type="button" class="ai-choice-option" onclick="chooseAiAnchor('+index+')"><b>'+esc(option.name)+'</b>'+(option.centerName&&normPlaceText(option.centerName)!==normPlaceText(option.name)?'<span>대표 중심지: '+esc(option.centerName)+' 중심으로 알아서 짜요</span>':'')+(option.status==='needs_check'?'<span>항공 시간 확인이 필요해요. 시간을 넣으면 정확히 판단할 수 있어요.</span>':'')+(option.reason?'<span>'+esc(shortAiReason(option.reason))+'</span>':'')+'</button>').join('')
+  if(body)body.innerHTML=(topNotice?'<p class="ai-notice-reason">'+esc(topNotice)+'</p>':'')
+   +'<div class="ai-choice-list">'
+   +aiChoiceOptions.map((option,index)=>'<button type="button" class="ai-choice-option" onclick="chooseAiAnchor('+index+')"><b>'+esc(option.name)+'</b>'+(option.centerName&&normPlaceText(option.centerName)!==normPlaceText(option.name)?'<span>대표 중심지: '+esc(option.centerName)+'</span>':'')+(option.reason?'<span>'+esc(option.reason)+'</span>':'')+'</button>').join('')
    +'</div>'
-   +(flightNotice?'<p class="ai-notice-reason">'+esc(flightNotice)+'</p>':'')
-   +aiNoticeSectionHtml('다른 날짜가 좋아요',expandAiExcludedItems(excluded||[]))
+   +aiNoticeSectionHtml('다른 날짜가 좋아요',expandAiExcludedItems(excluded||[],requested))
    +'<p class="ai-no-charge">고르기 전에는 일정이 만들어지지 않고 AI 횟수도 차감되지 않았어요.</p>';
   const modal=document.querySelector('#aiChoiceModal');
   modal.style.zIndex='3100';
@@ -11441,7 +11466,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    choiceError.code='ai_choice_required';
    choiceError.choiceOptions=Array.isArray(payload.decision.options)?payload.decision.options:[];
    choiceError.excludedItems=expandAiExcludedItems(Array.isArray(payload.excludedItems)?payload.excludedItems:(Array.isArray(payload.excludedMustVisit)?payload.excludedMustVisit:[]),requestedItems);
-   choiceError.flightNotice=payload.flightNotice||'';
+   choiceError.flightNotice=payload.flightNotice||'';choiceError.requestedItems=requestedItems;
    choiceError.dayLabel=day.label;
    choiceError.requestId=payload.requestId||'';
    throw choiceError;
@@ -11942,7 +11967,7 @@ async function runAiFillDay(options={}){
   }catch(choiceError){
    if(!choiceError||choiceError.code!=='ai_choice_required')throw choiceError;
    hideAiLoading();
-   const selectedOption=(choiceError.choiceOptions||[]).length===1?choiceError.choiceOptions[0]:await showAiChoice({dayLabel:choiceError.dayLabel||day.label,options:choiceError.choiceOptions,excluded:choiceError.excludedItems,flightNotice:choiceError.flightNotice});
+   const selectedOption=(choiceError.choiceOptions||[]).length===1?choiceError.choiceOptions[0]:await showAiChoice({dayLabel:choiceError.dayLabel||day.label,options:choiceError.choiceOptions,excluded:choiceError.excludedItems,flightNotice:choiceError.flightNotice,requestedItems:choiceError.requestedItems||[]});
    const selectedAnchor=selectedOption&&selectedOption.name;
    if(!selectedAnchor){
     setAiStatus('<section class="ai-notice"><h4>일정을 만들지 않았어요</h4><p>선택하지 않아 기존 일정은 그대로 뒀어요.</p><p class="ai-no-charge">AI 횟수는 차감되지 않았어요.</p></section>');
@@ -12025,7 +12050,7 @@ async function runAiFillAllDays(){
        if(!choiceError||choiceError.code!=='ai_choice_required')throw choiceError;
        day.places=placesSnapshot;
        hideAiLoading();
-       const selectedOption=(choiceError.choiceOptions||[]).length===1?choiceError.choiceOptions[0]:await showAiChoice({dayLabel:choiceError.dayLabel||day.label,options:choiceError.choiceOptions,excluded:choiceError.excludedItems,flightNotice:choiceError.flightNotice});
+       const selectedOption=(choiceError.choiceOptions||[]).length===1?choiceError.choiceOptions[0]:await showAiChoice({dayLabel:choiceError.dayLabel||day.label,options:choiceError.choiceOptions,excluded:choiceError.excludedItems,flightNotice:choiceError.flightNotice,requestedItems:choiceError.requestedItems||[]});
        const selectedAnchor=selectedOption&&selectedOption.name;
        if(!selectedAnchor){
         const skippedChoice=new Error('선택하지 않아 이 날짜는 만들지 않았어요.');
