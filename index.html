@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-378';
+window.__RP_BUILD='2026-12-15-379';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -1625,7 +1625,11 @@ function rpCloseLayer(layer){
  if(layer==='menu:planner'){closePlannerMenu();return;}
  if(layer==='menu:place'){closePlaceMenus();return;}
  if(layer.startsWith('ac:')){closeAutocomplete(layer.slice(3));return;}
- if(layer==='planner'){showScreen('home');return;}
+ if(layer==='planner'){
+  // 모바일 시트가 상단·중간 단계면 먼저 한 단계 낮추고, 하단에서만 메인으로 나간다.
+  if(typeof rpLowerSheetForBack==='function'&&rpLowerSheetForBack())return;
+  showScreen('home');return;
+ }
  if(layer.startsWith('modal:')){
   const id=layer.slice(6);
   const closers={aiModal:closeAiModal,aiResultModal:closeAiResult,aiChoiceModal:closeAiChoice,calendarModal:closeCalendar,dayCityModal:closeDayCityModal,addCityModal:closeAddCityModal,tripDatesModal:closeTripDatesModal,tripTitleModal:closeTripTitleModal,transferModal:closeTransferModal,segmentModal:closeSegmentModal,stayModal:closeStayModal,placeNoteModal:closePlaceNoteModal,deleteTripModal:closeDeleteTripModal,shareModal:closeShareModal,photoModal:closePhotoModal,budgetSettingsModal:closeBudgetSettingsModal,budgetExpenseModal:closeBudgetExpenseModal,commentModal:closeCommentModal,exploreSaveModal:closeExploreSaveModal,lodgingModal:closeLodgingModal,ticketChoiceModal:closeTicketChoiceModal,hotelChoiceModal:closeHotelChoiceModal,travelToolsModal:closeTravelToolsModal,moveDayModal:closeMoveDayModal,bulkMoveModal:closeBulkMoveModal,bulkDeleteModal:closeBulkDeleteModal,bulkDeleteConfirmModal:closeBulkDeleteConfirmModal,duplicatePlaceModal:closeDuplicatePlaceModal,customSelectModal:closeCustomSelectSheet,helpModal:closeHelpModal,importModal:closeImportModal,voucherModal:closeVoucherModal,voucherTargetModal:closeVoucherTargetModal,aiFlightTimeModal:closeAiFlightTimePicker};
@@ -1664,7 +1668,8 @@ window.addEventListener('popstate',e=>{
    const layer=rpHistStack[rpHistStack.length-1];
    rpHistPopping=true;
    try{rpCloseLayer(layer);}finally{rpHistPopping=false;}
-   rpHistRepush(null);
+   // 시트만 한 단계 낮아진 경우 다음 뒤로가기가 이어지도록 플래너 항목을 다시 쌓는다.
+   rpHistRepush(layer==='planner'&&rpHistStack.includes('planner')?'planner':null);
    return;
   }
   // 홈(또는 다른 메인 화면)에서 뒤로 간 경우: 사이트 밖으로 나가지 않고 홈에 머문다.
@@ -1682,9 +1687,20 @@ window.addEventListener('popstate',e=>{
   live.forEach(l=>rpHistRepush(l));
   return;
  }
+ if(layer==='planner'&&Date.now()-rpSwipeFiredAt<1500){
+  // 가장자리 스와이프가 이미 시트를 한 단계 낮췄거나 메인으로 나간 직후
+  // 브라우저 제스처가 플래너 항목까지 소비한 경우다. 두 단계가 한 번에
+  // 내려가지 않게 닫지 않고, 소비된 항목만 되돌려 다음 밀기를 받는다.
+  remaining.forEach(l=>{if(rpHistStack.includes(l))rpHistRepush(l);});
+  rpHistRepush(rpHistStack.includes('planner')?'planner':null);
+  return;
+ }
  rpHistPopping=true;
  try{rpCloseLayer(layer);}finally{rpHistPopping=false;}
  remaining.forEach(l=>{if(rpHistStack.includes(l))rpHistRepush(l);});
+ // 뒤로가기로 시트만 낮아졌으면 플래너 항목을 다시 쌓아 다음 뒤로가기에서
+ // 다음 단계(하단 또는 메인)로 이어지게 한다.
+ if(layer==='planner'&&rpHistStack.includes('planner'))rpHistRepush('planner');
  if(!rpHistStack.length&&!rpHistEntries.length)rpHistRepush(null);
 });
 // 홈에서도 뒤로가기가 사이트 밖으로 바로 나가지 않게 기준 항목을 하나 쌓아둔다.
@@ -10032,6 +10048,20 @@ function snapSheetRatio(startRatio,velocityY,mainHeight){
  try{localStorage.setItem('rp-sheet-ratio',String(snapped));}catch(e){}
  animateSheetTo(snapped,velocityY,mainHeight);
 }
+function rpLowerSheetForBack(){
+ // 왼쪽 가장자리 밀기/뒤로가기 전용: 상단(85)→중간(52)→하단(25) 한 단계씩 낮춘다.
+ // 하단이면 false를 돌려줘 플래너를 닫고 메인으로 나가게 한다.
+ if(!sheetMobileQuery||!sheetMobileQuery.matches)return false;
+ if(!document.querySelector('#screen-planner.active'))return false;
+ const idx=SHEET_SNAPS.reduce((best,v,i)=>Math.abs(v-sheetRatio)<Math.abs(SHEET_SNAPS[best]-sheetRatio)?i:best,0);
+ if(idx<=0)return false;
+ const target=SHEET_SNAPS[idx-1];
+ try{localStorage.setItem('rp-sheet-ratio',String(target));}catch(e){}
+ const mainEl=plannerAside?plannerAside.closest('main'):null;
+ animateSheetTo(target,-0.45,mainEl?mainEl.clientHeight:0);
+ return true;
+}
+window.__rpLowerSheetForBack=rpLowerSheetForBack;
 function sheetFlickVelocity(samples,endY,endT){
  if(!samples||!samples.length)return 0;
  const recent=samples.filter(p=>endT-p.t<=120);
@@ -12372,7 +12402,7 @@ async function runAiFillAllDays(){
  function closeTopmost(){
   // 히스토리 스택 맨 위 레이어부터 닫는다 (메뉴·자동완성·카드·목록·모달 공통 규칙).
   const layer=rpHistStack[rpHistStack.length-1];
-  // 플래너가 맨 위면 시트 높이 단계부터: 상단·중단은 맨 아래로, 맨 아래는 안내 후 한 번 더 밀어야 나간다.
+  // 플래너가 맨 위면 시트 높이 단계부터: 상단→중간→하단으로 한 단계씩 낮추고, 하단에서 다시 밀면 메인으로 나간다.
   if(layer){rpCloseLayer(layer);return true;} // AI 실행 중처럼 닫히지 않은 경우에도 뒤 화면으로 넘어가지 않는다
   if(document.querySelector('#screen-planner.active')){showScreen('home');return true;}
   return false;
