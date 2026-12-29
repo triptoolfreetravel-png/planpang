@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-333';
+window.__RP_BUILD='2026-12-15-334';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -426,8 +426,8 @@ setTimeout(function(){
   .trip-dates-warning[hidden]{display:none}
 
   /* 지도/일정 시트 높이 드래그 조절 */
-  #screen-planner aside{height:var(--sheet-h,52%);max-height:none;display:flex;flex-direction:column;overflow:hidden;padding:0 14px 12px;transition:height .25s ease}
-  #screen-planner aside.sheet-dragging{transition:none}
+  #screen-planner aside{height:var(--sheet-h,52%);max-height:none;display:flex;flex-direction:column;overflow:hidden;padding:0 14px 12px;transition:height .34s cubic-bezier(.22,1.12,.36,1)}
+  #screen-planner aside.sheet-dragging,#screen-planner aside.sheet-animating{transition:none}
   #screen-planner aside.searching{height:92%;max-height:none}
   .sheet-handle{flex:0 0 auto;height:26px;margin:0 -14px;padding:9px 0 7px;display:grid;place-items:center;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#fff;z-index:5}
   .sheet-handle:before{content:"";width:46px;height:5px;border-radius:999px;background:#cbd5e1;transition:background .15s ease,width .15s ease}
@@ -9640,24 +9640,72 @@ const sheetHandle=document.querySelector('#sheetHandle');
 const SHEET_SNAPS=[25,52,85];
 let sheetRatio=52;
 try{const savedSheetRatio=Number(localStorage.getItem('rp-sheet-ratio'));if(SHEET_SNAPS.includes(savedSheetRatio))sheetRatio=savedSheetRatio;}catch(e){}
-function applySheetRatio(ratio){
- sheetRatio=Math.max(20,Math.min(85,ratio));
+let sheetAnimId=0;
+function cancelSheetAnim(){
+ if(sheetAnimId)cancelAnimationFrame(sheetAnimId);
+ sheetAnimId=0;
+ if(plannerAside)plannerAside.classList.remove('sheet-animating');
+}
+function applySheetRatio(ratio,fromAnim){
+ // 스냅 애니메이션 중 다른 곳에서 높이를 정하면 애니메이션을 멈추고 그 값을 따른다.
+ if(!fromAnim)cancelSheetAnim();
+ // 애니메이션 중에는 목표를 살짝 넘어갔다 착 붙을 수 있게 범위를 조금 넓힌다.
+ sheetRatio=fromAnim?Math.max(19,Math.min(89,ratio)):Math.max(20,Math.min(85,ratio));
  if(sheetRatio>30)rpPlannerExitArmedAt=0; // 시트를 다시 올리면 나가기 안내 단계는 처음부터
  document.documentElement.style.setProperty('--sheet-h',sheetRatio+'%');
  if(sheetHandle)sheetHandle.setAttribute('aria-valuenow',String(Math.round(sheetRatio)));
 }
-function snapSheetRatio(startRatio,velocityY){
+function rubberBandSheetRatio(raw){
+ // 양 끝(25/85)을 넘어 끌면 고무줄처럼 저항이 걸려 손맛이 나고, 놓으면 되돌아온다.
+ if(raw>85)return Math.min(88.5,85+(raw-85)*0.32);
+ if(raw<25)return Math.max(21,25-(25-raw)*0.32);
+ return raw;
+}
+function animateSheetTo(target,velocityY,mainHeight){
+ // 던진 속도를 그대로 이어받아 목표 높이를 살짝 넘어갔다가 착 붙는 스프링.
+ // CSS ease 전환은 속도가 0에서 다시 시작해 던진 느낌이 끊기므로 쓰지 않는다.
+ cancelSheetAnim();
+ const reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(reduceMotion||Math.abs(target-sheetRatio)<0.05){applySheetRatio(target);return;}
+ let x=sheetRatio;
+ const dist=Math.abs(target-x);
+ // 속도 단위 변환: px/ms -> 화면 높이 %/s. 가까울수록 과하게 튀지 않게 상한을 둔다.
+ let v=(Number.isFinite(velocityY)&&mainHeight>0)?velocityY/mainHeight*100000:0;
+ const vCap=55+dist*4.5;
+ v=Math.max(-vCap,Math.min(vCap,v));
+ const omega=16,zeta=0.62; // 목표를 약 1~2% 넘어갔다 한 번에 가라앉는 값
+ let last=performance.now();
+ if(plannerAside)plannerAside.classList.add('sheet-animating');
+ const step=now=>{
+  const dt=Math.min(0.032,Math.max(0.001,(now-last)/1000));last=now;
+  const sub=Math.max(1,Math.round(dt*240)),h=dt/sub;
+  for(let i=0;i<sub;i++){
+   const a=-omega*omega*(x-target)-2*zeta*omega*v;
+   v+=a*h;x+=v*h;
+  }
+  if(Math.abs(x-target)<0.05&&Math.abs(v)<2.5){
+   sheetAnimId=0;
+   if(plannerAside)plannerAside.classList.remove('sheet-animating');
+   applySheetRatio(target,true);
+   return;
+  }
+  applySheetRatio(x,true);
+  sheetAnimId=requestAnimationFrame(step);
+ };
+ sheetAnimId=requestAnimationFrame(step);
+}
+function snapSheetRatio(startRatio,velocityY,mainHeight){
  // velocityY: 위로 던지는 속도(px/ms, 양수=위). 짧게 던져도 원래 자리로
  // 되돌아가지 않고 시작 높이에서 한 단계(하단→중앙→상단) 자석처럼 붙는다.
  // 천천히 멀리 끌었으면 끌고 간 위치에서 가장 가까운 높이에 붙는다.
  let snapped=SHEET_SNAPS.reduce((best,v)=>Math.abs(v-sheetRatio)<Math.abs(best-sheetRatio)?v:best,SHEET_SNAPS[0]);
- if(Number.isFinite(startRatio)&&Number.isFinite(velocityY)&&Math.abs(velocityY)>0.3){
+ if(Number.isFinite(startRatio)&&Number.isFinite(velocityY)&&Math.abs(velocityY)>0.22){
   const startIdx=SHEET_SNAPS.reduce((best,v,i)=>Math.abs(v-startRatio)<Math.abs(SHEET_SNAPS[best]-startRatio)?i:best,0);
   if(velocityY>0)snapped=Math.max(snapped,SHEET_SNAPS[Math.min(SHEET_SNAPS.length-1,startIdx+1)]);
   else snapped=Math.min(snapped,SHEET_SNAPS[Math.max(0,startIdx-1)]);
  }
- applySheetRatio(snapped);
  try{localStorage.setItem('rp-sheet-ratio',String(snapped));}catch(e){}
+ animateSheetTo(snapped,velocityY,mainHeight);
 }
 function sheetFlickVelocity(samples,endY,endT){
  if(!samples||!samples.length)return 0;
@@ -9674,6 +9722,7 @@ if(sheetHandle){
   const mainEl=plannerAside.closest('main');
   if(!mainEl||plannerAside.classList.contains('searching'))return;
   e.preventDefault();
+  cancelSheetAnim();
   sheetDrag={id:e.pointerId,startY:e.clientY,startRatio:plannerAside.offsetHeight/mainEl.clientHeight*100,startSnap:sheetRatio,mainHeight:mainEl.clientHeight,samples:[{y:e.clientY,t:e.timeStamp}]};
   plannerAside.classList.add('sheet-dragging');
   try{sheetHandle.setPointerCapture(e.pointerId);}catch(err){}
@@ -9683,14 +9732,14 @@ if(sheetHandle){
   e.preventDefault();
   sheetDrag.samples.push({y:e.clientY,t:e.timeStamp});
   if(sheetDrag.samples.length>12)sheetDrag.samples.shift();
-  applySheetRatio(sheetDrag.startRatio+(sheetDrag.startY-e.clientY)/sheetDrag.mainHeight*100);
+  applySheetRatio(rubberBandSheetRatio(sheetDrag.startRatio+(sheetDrag.startY-e.clientY)/sheetDrag.mainHeight*100),true);
  });
  const endSheetDrag=e=>{
   if(!sheetDrag||e.pointerId!==sheetDrag.id)return;
   const drag=sheetDrag;sheetDrag=null;
   plannerAside.classList.remove('sheet-dragging');
   const moved=Math.abs(e.clientY-drag.startY);
-  snapSheetRatio(drag.startSnap,moved>10?sheetFlickVelocity(drag.samples,e.clientY,e.timeStamp):0);
+  snapSheetRatio(drag.startSnap,moved>10?sheetFlickVelocity(drag.samples,e.clientY,e.timeStamp):0,drag.mainHeight);
  };
  sheetHandle.addEventListener('pointerup',endSheetDrag);
  sheetHandle.addEventListener('pointercancel',endSheetDrag);
@@ -9698,8 +9747,9 @@ if(sheetHandle){
   if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;
   e.preventDefault();
   const idx=SHEET_SNAPS.reduce((best,v,i)=>Math.abs(v-sheetRatio)<Math.abs(SHEET_SNAPS[best]-sheetRatio)?i:best,0);
-  applySheetRatio(SHEET_SNAPS[Math.max(0,Math.min(SHEET_SNAPS.length-1,idx+(e.key==='ArrowUp'?1:-1)))]);
-  try{localStorage.setItem('rp-sheet-ratio',String(sheetRatio));}catch(err){}
+  const target=SHEET_SNAPS[Math.max(0,Math.min(SHEET_SNAPS.length-1,idx+(e.key==='ArrowUp'?1:-1)))];
+  try{localStorage.setItem('rp-sheet-ratio',String(target));}catch(err){}
+  animateSheetTo(target,e.key==='ArrowUp'?0.45:-0.45,plannerAside.closest('main')?plannerAside.closest('main').clientHeight:0);
  });
 }
 if(sheetScroll){
@@ -9713,14 +9763,15 @@ if(sheetScroll){
   // (시트를 올리는 건 위쪽 손잡이를 끌어서 한다.)
   sheetTouch.samples.push({y:t.clientY,t:e.timeStamp});
   if(sheetTouch.samples.length>12)sheetTouch.samples.shift();
-  if(sheetTouch.atTop&&dy>8&&sheetTouch.ratio>25){
+  if(sheetTouch.atTop&&(sheetTouch.dragged||dy>8)&&sheetTouch.ratio>25){
    e.preventDefault();
+   if(!sheetTouch.dragged){cancelSheetAnim();sheetTouch.ratio=sheetRatio;sheetTouch.y=t.clientY;plannerAside.classList.add('sheet-dragging');return;}
    sheetTouch.dragged=true;
    const mainEl=plannerAside.closest('main');
-   applySheetRatio(sheetTouch.ratio-dy/(mainEl?mainEl.clientHeight:600)*100);
+   applySheetRatio(rubberBandSheetRatio(sheetTouch.ratio-dy/(mainEl?mainEl.clientHeight:600)*100),true);
   }
  },{passive:false});
- const endSheetTouch=e=>{if(sheetTouch){const touch=sheetTouch;sheetTouch=null;if(touch.dragged){const t=e.changedTouches&&e.changedTouches[0];const endY=t?t.clientY:touch.y;snapSheetRatio(touch.ratio,Math.abs(endY-touch.y)>10?sheetFlickVelocity(touch.samples,endY,e.timeStamp):0);}}};
+ const endSheetTouch=e=>{if(sheetTouch){const touch=sheetTouch;sheetTouch=null;plannerAside.classList.remove('sheet-dragging');if(touch.dragged){const t=e.changedTouches&&e.changedTouches[0];const endY=t?t.clientY:touch.y;const mainEl=plannerAside.closest('main');snapSheetRatio(touch.ratio,Math.abs(endY-touch.y)>10?sheetFlickVelocity(touch.samples,endY,e.timeStamp):0,mainEl?mainEl.clientHeight:0);}}};
  sheetScroll.addEventListener('touchend',endSheetTouch,{passive:true});
  sheetScroll.addEventListener('touchcancel',endSheetTouch,{passive:true});
 }
