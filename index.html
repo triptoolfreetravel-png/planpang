@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-338';
+window.__RP_BUILD='2026-12-15-339';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -11138,6 +11138,10 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   const mustExcludedFinal=mustItems.filter(item=>!mustReflected.includes(item)
    &&(isOtherCityMustItem(item,city)||excludedPool.some(v=>normPlaceText(v)===normPlaceText(item)||mustItemRepresented(item,[{name:v}],city))));
   const mustMissedFinal=mustItems.filter(item=>!mustReflected.includes(item)&&!mustExcludedFinal.includes(item));
+  // 추가 요청사항에 적은 근교 도시처럼 꼭 가고 싶은 곳 칸 밖의 제외도 안내한다.
+  const serverExcludedOnly=[...new Set(serverExcluded.map(v=>String(v||'').trim()).filter(Boolean))]
+   .filter(v=>!mustExcludedFinal.some(item=>normPlaceText(v)===normPlaceText(item)||mustItemRepresented(item,[{name:v}],city)))
+   .filter(v=>!mustReflected.some(item=>mustItemRepresented(item,[{name:v}],city)));
   if(added<=0){
    // 검증 탈락·중복·하루 상한으로 한 곳도 못 넣었으면 성공이 아니다.
    // 이번 실행에서 들어갔다 빠진 장소가 남지 않게 되돌리고 실패로 안내한다.
@@ -11156,6 +11160,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    +(mustItems.length?'<p>꼭 가고 싶은 곳 '+mustDone+'/'+mustItems.length+'곳 반영했어요.'
      +(mustReflected.length?'<br>반영: '+esc(mustReflected.join(', ')):'')+'</p>':'')
    +(mustExcludedFinal.length?'<p>제외: <b>'+esc(mustExcludedFinal.join(', '))+'</b><br>그날 동선에서 너무 멀거나 하루에 다 넣기 어려워 제외했어요. 다른 날짜로 옮겨 넣어보세요.</p>':'')
+   +(serverExcludedOnly.length?'<p>다른 날짜가 좋아요: <b>'+esc(serverExcludedOnly.join(', '))+'</b></p>':'')
    +((()=>{const paceName=(inputs&&inputs.pace)||selectedPace;const skelSights={'여유롭게':2,'적당히':3,'알차게':5}[paceName]??3;const sightCount=day.places.filter(p=>p.tag==='관광'||p.tag==='쇼핑').length;return mustDone>0&&sightCount>skelSights?'<p>요청한 곳을 우선 넣어서 이동이 빡빡한 날이에요. 힘들면 한 곳을 다른 날짜로 옮겨보세요.</p>':'';})())
    +(mustMissedFinal.length?'<p>찾지 못한 곳: <b>'+esc(mustMissedFinal.join(', '))+'</b></p>':'')
    +(skipped?'<p>확인되지 않은 '+skipped+'곳은 제외했어요.</p>':'');
