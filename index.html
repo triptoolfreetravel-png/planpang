@@ -26,7 +26,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-331';
+window.__RP_BUILD='2026-12-15-332';
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
 window.__rpFetchWithTimeout=function(url,options,ms){
@@ -4399,6 +4399,34 @@ function emptyLodgingSegments(trip=activeTrip){
  return segments;
 }
 const OFFICIAL_BOOKING_ONLY=['지브리','알함브라','최후의 만찬','라이히스타크','앙코르와트 입장권'];
+// 무료 입장이라 입장권을 사면 안 되고 공홈 무료 예약만 하면 되는 유럽 장소.
+// 투어 보기는 그대로 두고, 입장권 보기만 공홈 예약으로 바꾼다.
+const FREE_OFFICIAL_BOOKING=[
+ {names:['독일 국회의사당 돔','라이히스타크 돔','라이히스타크','Reichstag Dome','Bundestag Dome'],cities:['베를린','Berlin'],url:'https://www.bundestag.de/en/visittheBundestag/dome/registration-245686'},
+ {names:['CERN','세른','사이언스 게이트웨이','Science Gateway'],cities:['제네바','Geneva','Genève'],url:'https://visit.cern/families-individual-visitors/'},
+ {names:['사이언스 뮤지엄','Science Museum'],cities:['런던','London'],strict:true,url:'https://www.sciencemuseum.org.uk/see-and-do/welcome'},
+ {names:['유대인 박물관','Jewish Museum Berlin','Jüdisches Museum'],cities:['베를린','Berlin'],strict:true,url:'https://www.jmberlin.de/en/planning-your-visit'},
+ {names:['파를라멘타리움','Parlamentarium'],cities:['브뤼셀','Brussels'],url:'https://visiting.europarl.europa.eu/en/visitor-offer/brussels/parlamentarium'},
+ {names:['스카이 가든','Sky Garden'],cities:['런던','London'],strict:true,url:'https://skygarden.london/booking/'},
+ {names:['호라이즌 22','Horizon 22'],cities:['런던','London'],strict:true,url:'https://horizon22.co.uk/book'},
+ {names:['대영박물관','영국 박물관','British Museum'],cities:['런던','London'],strict:true,url:'https://www.britishmuseum.org/visit'},
+ {names:['내셔널 갤러리','National Gallery'],cities:['런던','London'],strict:true,url:'https://www.nationalgallery.org.uk/visiting/plan-your-visit'},
+ {names:['자연사박물관','Natural History Museum'],cities:['런던','London'],strict:true,url:'https://www.nhm.ac.uk/visit.html'},
+ {names:['국립 초상화 미술관','National Portrait Gallery'],cities:['런던','London'],strict:true,url:'https://www.npg.org.uk/visit/'},
+ {names:['노트르담 대성당','노트르담','Notre-Dame','Notre Dame'],cities:['파리','Paris'],strict:true,url:'https://www.notredamedeparis.fr/en/visit/reservation-free/'},
+ {names:['데보드 신전','Temple of Debod','Templo de Debod'],cities:['마드리드','Madrid'],url:'https://www.madrid.es/portales/munimadrid/es/Planifica-tu-visita/?vgnextchannel=c937f073808fe410VgnVCM2000000c205a0aRCRD&vgnextfmt=default&vgnextoid=8def953e27827510VgnVCM2000001f4a900aRCRD'},
+ {names:['오스트리아 국회의사당','Austrian Parliament'],cities:['빈','Vienna','Wien'],url:'https://www.parlament.gv.at/en/experience/guided-tours/individuals'},
+ {names:['유럽의회','European Parliament'],cities:['스트라스부르','Strasbourg'],strict:true,url:'https://visiting.europarl.europa.eu/en/visitor-offer/strasbourg/hemicycle-during-plenary-session'},
+ {names:['유럽의회','European Parliament'],cities:['브뤼셀','Brussels'],strict:true,url:'https://visiting.europarl.europa.eu/en/visitor-offer/brussels/hemicycle'}
+];
+function bookingNameKey(v){return String(v||'').toLowerCase().replace(/[\s\-·・.,'’_/()]/g,'');}
+function freeOfficialBookingUrl(p,cityName){
+ const name=bookingNameKey(p&&p.name);
+ if(!name)return '';
+ const where=bookingNameKey([cityName,p&&p.address,p&&p.meta,p&&p.cityName].filter(Boolean).join(' '));
+ const hit=FREE_OFFICIAL_BOOKING.find(e=>e.names.some(n=>name.includes(bookingNameKey(n)))&&(!e.strict||e.cities.some(c=>where.includes(bookingNameKey(c)))));
+ return hit?hit.url:'';
+}
 const ATTRACTION_PLACE_TYPES=new Set(['tourist_attraction','museum','art_gallery','historical_landmark','historical_place','landmark','monument','aquarium','zoo','amusement_park','water_park','observation_deck','performing_arts_theater','concert_hall','stadium','church','cathedral','hindu_temple','mosque','synagogue','place_of_worship','national_park','park','botanical_garden','garden','beach','marina','plaza','bridge','castle','palace','fortress','ruins','memorial','sculpture','fountain']);
 const NON_BOOKING_PLACE_TYPES=new Set(['restaurant','cafe','coffee_shop','bakery','bar','pub','food','meal_takeaway','meal_delivery','shopping_mall','department_store','clothing_store','store','supermarket','convenience_store','lodging','hotel','hostel','guest_house','pharmacy','hospital','doctor','transit_station','train_station','subway_station','bus_station','airport']);
 function placeTypesOf(p){
@@ -4461,11 +4489,15 @@ function placeBookingKind(p){
  return '';
 }
 function placeBookingHtml(p){
- const kind=placeBookingKind(p);
- if(!kind)return '';
- if(kind==='official')return '<div class="place-booking">공식 홈페이지에서 예약하는 곳이에요</div>';
  const cityName=(activeTrip&&dayCity(activeTrip,current)&&dayCity(activeTrip,current).name)||'';
- return '<div class="place-booking"><span>예약</span><a href="'+esc(myRealTripTourUrl(cityName))+'" target="_blank" rel="noopener sponsored">투어 보기</a><button type="button" data-ticket-choice data-ticket-query="'+esc(p.name||cityName)+'" data-ticket-city="'+esc(cityName)+'">입장권 보기</button><span class="booking-tag">제휴</span></div>';
+ const officialUrl=freeOfficialBookingUrl(p,cityName);
+ const kind=placeBookingKind(p);
+ if(!kind&&!officialUrl)return '';
+ if(kind==='official'&&!officialUrl)return '<div class="place-booking">공식 홈페이지에서 예약하는 곳이에요</div>';
+ const ticketButton=officialUrl
+  ?'<a href="'+esc(officialUrl)+'" target="_blank" rel="noopener">공홈 예약</a>'
+  :'<button type="button" data-ticket-choice data-ticket-query="'+esc(p.name||cityName)+'" data-ticket-city="'+esc(cityName)+'">입장권 보기</button>';
+ return '<div class="place-booking"><span>예약</span><a href="'+esc(myRealTripTourUrl(cityName))+'" target="_blank" rel="noopener sponsored">투어 보기</a>'+ticketButton+'<span class="booking-tag">제휴</span></div>';
 }
 function bookingChecklistHtml(trip=activeTrip){
  const items=[];
@@ -4476,11 +4508,13 @@ function bookingChecklistHtml(trip=activeTrip){
  (trip.days||[]).forEach((day,dayIndex)=>{
   (day.places||[]).forEach(p=>{
    const kind=placeBookingKind(p);
-   if(!kind||seen.has(p.name))return;
+   const dayCityName=(dayCity(trip,dayIndex)||{}).name||'';
+   const officialUrl=freeOfficialBookingUrl(p,dayCityName);
+   if((!kind&&!officialUrl)||seen.has(p.name))return;
    seen.add(p.name);
-   items.push(kind==='official'
+   items.push(kind==='official'&&!officialUrl
     ?'<li>'+esc(p.name)+' · 공식 홈페이지에서 예약해주세요</li>'
-    :'<li>'+esc(p.name)+' · <button type="button" data-ticket-choice data-ticket-query="'+esc(p.name)+'" data-ticket-city="'+esc((dayCity(trip,dayIndex)||{}).name||'')+'">입장권 보기</button> · <a href="'+esc(myRealTripTourUrl((dayCity(trip,dayIndex)||{}).name))+'" target="_blank" rel="noopener sponsored">투어 보기</a></li>');
+    :'<li>'+esc(p.name)+' · '+(officialUrl?'<a href="'+esc(officialUrl)+'" target="_blank" rel="noopener">공홈 예약</a>':'<button type="button" data-ticket-choice data-ticket-query="'+esc(p.name)+'" data-ticket-city="'+esc(dayCityName)+'">입장권 보기</button>')+' · <a href="'+esc(myRealTripTourUrl(dayCityName))+'" target="_blank" rel="noopener sponsored">투어 보기</a></li>');
   });
  });
  if(!items.length)return '';
