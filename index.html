@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-379';
+window.__RP_BUILD='2026-12-15-380';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -1582,7 +1582,7 @@ let rpHistEntries=[];    // pushState한 가짜 항목 순서 (레이어 이름 
 let rpHistOpenedAt={};   // 레이어가 열린 시각 (여는 클릭이 바깥 클릭으로 오인돼 바로 닫히는 것 방지)
 let rpHistPopping=false; // popstate로 닫는 중
 let rpSwipeFiredAt=0;    // 가장자리 제스처가 방금 닫았는지 (중복 popstate 방지)
-let rpPlannerExitArmedAt=0; // 예전 단계식 나가기 흔적 (지금은 한 번 밀면 바로 홈)
+let rpPlannerExitArmedAt=0; // 하단에서 토스트를 본 시각 (다시 밀면 메인으로 나간다)
 function rpPlannerBackGuard(){return false;}
 function rpHistPush(layer){
  rpHistOpenedAt[layer]=Date.now();
@@ -1626,7 +1626,7 @@ function rpCloseLayer(layer){
  if(layer==='menu:place'){closePlaceMenus();return;}
  if(layer.startsWith('ac:')){closeAutocomplete(layer.slice(3));return;}
  if(layer==='planner'){
-  // 모바일 시트가 상단·중간 단계면 먼저 한 단계 낮추고, 하단에서만 메인으로 나간다.
+  // 모바일 시트는 상단→중간→하단을 모두 거치고, 하단 토스트 뒤 다시 밀 때만 메인으로 나간다.
   if(typeof rpLowerSheetForBack==='function'&&rpLowerSheetForBack())return;
   showScreen('home');return;
  }
@@ -10049,12 +10049,19 @@ function snapSheetRatio(startRatio,velocityY,mainHeight){
  animateSheetTo(snapped,velocityY,mainHeight);
 }
 function rpLowerSheetForBack(){
- // 왼쪽 가장자리 밀기/뒤로가기 전용: 상단(85)→중간(52)→하단(25) 한 단계씩 낮춘다.
- // 하단이면 false를 돌려줘 플래너를 닫고 메인으로 나가게 한다.
+ // 왼쪽 가장자리 밀기/뒤로가기 전용: 상단(85)→중간(52)→하단(25)을 모두 거친다.
+ // 하단에서 처음 밀면 토스트만 보여주고, 토스트가 뜬 상태에서 다시 밀면 메인으로 나간다.
  if(!sheetMobileQuery||!sheetMobileQuery.matches)return false;
  if(!document.querySelector('#screen-planner.active'))return false;
  const idx=SHEET_SNAPS.reduce((best,v,i)=>Math.abs(v-sheetRatio)<Math.abs(SHEET_SNAPS[best]-sheetRatio)?i:best,0);
- if(idx<=0)return false;
+ if(idx<=0){
+  const now=Date.now();
+  if(rpPlannerExitArmedAt&&now-rpPlannerExitArmedAt<3000){rpPlannerExitArmedAt=0;return false;}
+  rpPlannerExitArmedAt=now;
+  if(typeof showAppToast==='function')showAppToast('한 번 더 밀면 메인으로 나가요.',null,null,3000);
+  return true;
+ }
+ rpPlannerExitArmedAt=0;
  const target=SHEET_SNAPS[idx-1];
  try{localStorage.setItem('rp-sheet-ratio',String(target));}catch(e){}
  const mainEl=plannerAside?plannerAside.closest('main'):null;
@@ -12402,7 +12409,7 @@ async function runAiFillAllDays(){
  function closeTopmost(){
   // 히스토리 스택 맨 위 레이어부터 닫는다 (메뉴·자동완성·카드·목록·모달 공통 규칙).
   const layer=rpHistStack[rpHistStack.length-1];
-  // 플래너가 맨 위면 시트 높이 단계부터: 상단→중간→하단으로 한 단계씩 낮추고, 하단에서 다시 밀면 메인으로 나간다.
+  // 플래너가 맨 위면 상단→중간→하단→토스트→메인 순서로 한 단계씩 간다.
   if(layer){rpCloseLayer(layer);return true;} // AI 실행 중처럼 닫히지 않은 경우에도 뒤 화면으로 넘어가지 않는다
   if(document.querySelector('#screen-planner.active')){showScreen('home');return true;}
   return false;
