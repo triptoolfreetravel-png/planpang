@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-370';
+window.__RP_BUILD='2026-12-15-371';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -3831,7 +3831,8 @@ function worldTripCities(){
  });
  return [...byKey.values()];
 }
-let mobileHomeMap=null,mobileHomeMarkers=[],mobileHomeMapSignature='',mobileHomeMapSize='';
+let mobileHomeMap=null,mobileHomeMarkers=[],mobileHomeMapSignature='',mobileHomeMapSize='',mobileHomeMapObserver=null;
+function mobileHomeMapInView(el){if(!el)return false;const r=el.getBoundingClientRect();return r.bottom>0&&r.top<window.innerHeight&&r.right>0&&r.left<window.innerWidth;}
 function renderMobileHomeMapPreview(){
  if(!window.matchMedia||!window.matchMedia('(max-width:900px),(pointer:coarse) and (max-width:1200px)').matches)return;
  const home=document.querySelector('#screen-home');
@@ -3847,11 +3848,25 @@ function renderMobileHomeMapPreview(){
   else if(loggedIn){empty.hidden=false;empty.innerHTML='여행을 만들면 다녀온 도시가 핀으로 표시돼요.<button type="button" onclick="showScreen(\'create\')">새 여행 만들기</button>';}
   else{empty.hidden=false;empty.textContent='로그인하면 내 여행 도시가 핀으로 표시돼요.';}
  }
+ if(!mobileHomeMapInView(el)){
+  // 화면에 들어올 때만 지도 JS와 지도를 불러온다. 이미 만든 지도는 그대로 재사용한다.
+  if(window.IntersectionObserver&&!mobileHomeMapObserver){
+   mobileHomeMapObserver=new IntersectionObserver(entries=>{
+    if(entries.some(e=>e.isIntersecting)){
+     mobileHomeMapObserver.disconnect();mobileHomeMapObserver=null;
+     renderMobileHomeMapPreview();
+    }
+   },{threshold:0.05});
+   mobileHomeMapObserver.observe(el);
+  }
+  return;
+ }
  if(!mapsReady||!window.google||!google.maps){if(typeof ensureMapsInit==='function')ensureMapsInit();return;}
  if(!el.clientWidth||!el.clientHeight)return;
  const size=el.clientWidth+'x'+el.clientHeight;
- const signature=(loggedIn?'user':'guest')+'|'+size+'|'+cities.map(c=>c.name+'|'+c.lat+'|'+c.lng+'|'+c.pinShape+'|'+c.trips.map(t=>t.id).join(',')).join(';');
+ const signature=(loggedIn?'user':'guest')+'|'+cities.map(c=>c.name+'|'+c.lat+'|'+c.lng+'|'+c.pinShape+'|'+c.trips.map(t=>t.id).join(',')).join(';');
  if(mobileHomeMap&&signature===mobileHomeMapSignature){
+  if(size!==mobileHomeMapSize){mobileHomeMapSize=size;google.maps.event.trigger(mobileHomeMap,'resize');}
   const loading=document.querySelector('.mobile-home-map-loading');if(loading)loading.hidden=true;
   return;
  }
@@ -13539,7 +13554,7 @@ function showScreen(name){
  window.scrollTo(0,0);
  if(name==='home'&&!window.__RP_KAKAO_INAPP&&!(window.matchMedia&&window.matchMedia('(max-width:760px)').matches))ensureMapsInit();
  if(name==='planner'||name==='create')ensureMapsInit();
- if(name==='home')[0,80,350,900].forEach(ms=>setTimeout(()=>{ensureMapsInit();renderWorldMap();},ms));
+ if(name==='home')[0,80,350,900].forEach(ms=>setTimeout(()=>{const mm=document.querySelector('#mobileHomeMap');const mobileOnly=window.matchMedia&&window.matchMedia('(max-width:900px),(pointer:coarse) and (max-width:1200px)').matches;if(!mobileOnly||(typeof mobileHomeMapInView==='function'&&mobileHomeMapInView(mm)))ensureMapsInit();renderWorldMap();},ms));
  if(name==='planner'){rpPlannerExitArmedAt=0;rpHistPush('planner');[0,80,350].forEach(ms=>setTimeout(()=>{if(!document.querySelector('#screen-planner.active'))return;ensureMapsInit();ensureGoogleMap();render()},ms))}
 }
 
@@ -14304,7 +14319,12 @@ attachAutocomplete();attachCityAutocomplete();attachPlannerCityAutocomplete();at
 // 카카오톡 인앱/모바일 홈에서는 지도·탐색·플래너 렌더를 첫 화면 뒤로 미룬다.
 const __deferInit=fn=>{if(window.requestIdleCallback)requestIdleCallback(fn,{timeout:3000});else setTimeout(fn,800);};
 __deferInit(()=>{try{renderExplore();render();}catch(e){console.warn('[routepang] 지연 초기화 실패',e);}});
-if(!window.__RP_KAKAO_INAPP)ensureMapsInit();
+if(!window.__RP_KAKAO_INAPP){
+ const __mm=document.querySelector('#mobileHomeMap');
+ const __mobileOnly=window.matchMedia&&window.matchMedia('(max-width:900px),(pointer:coarse) and (max-width:1200px)').matches;
+ if(document.querySelector('#screen-planner.active,#screen-create.active')||!__mobileOnly||mobileHomeMapInView(__mm))ensureMapsInit();
+ else renderMobileHomeMapPreview();
+}
 setTimeout(()=>{initAuthAndTrips().catch(e=>{console.warn('[routepang] 로그인/여행 초기화 실패',e);if(!userOpenedTrip&&!document.querySelector('#screen-planner.active'))showScreen('home');});},50);
 </script>
 
