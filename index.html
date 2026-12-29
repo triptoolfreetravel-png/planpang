@@ -27,7 +27,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-371';
+window.__RP_BUILD='2026-12-15-372';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -1404,17 +1404,29 @@ setTimeout(function(){
   .guest-trust span{flex:1 1 220px;border:1px solid #bfdbfe;background:#eff6ff;color:#1e40af;border-radius:14px;padding:10px 12px;font-size:12px;font-weight:850;line-height:1.45}
   @media(max-width:760px){.guest-intro-grid{grid-template-columns:1fr}.route-preview{grid-template-columns:1fr}.route-map{min-height:190px}.route-list{grid-template-columns:1fr 1fr}.route-stop{padding:8px}.video-step small{max-width:62vw}}
   @media(max-width:430px){.route-list{grid-template-columns:1fr}.guest-card{padding:13px}.route-map{min-height:176px}}
+
+  .static-world-map{position:relative;width:100%;height:100%;overflow:hidden;background:linear-gradient(180deg,#dceefb,#eaf5fd)}
+  .static-world-map>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .static-world-pin{position:absolute;z-index:3;width:26px;height:26px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;transform:translate(-50%,-50%);display:grid;place-items:center;cursor:pointer;filter:drop-shadow(0 2px 4px rgba(23,32,42,.28))}
+  .static-world-pin:hover,.static-world-pin:focus-visible{transform:translate(-50%,-50%) scale(1.14);outline:2px solid rgba(37,99,235,.55);outline-offset:1px}
+  .static-world-pin .trip-pin-ico{display:block}
+  .static-world-pin-count{position:absolute;right:-5px;top:-5px;min-width:15px;height:15px;padding:0 4px;border:2px solid #fff;border-radius:999px;background:var(--ink);color:#fff;font-size:9px;line-height:11px;font-weight:900;display:grid;place-items:center}
+  .static-world-pin:after{content:attr(data-label);position:absolute;left:50%;bottom:calc(100% + 5px);transform:translateX(-50%);max-width:170px;padding:5px 8px;border-radius:8px;background:rgba(23,32,42,.92);color:#fff;font-size:11px;font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;pointer-events:none;transition:opacity .15s}
+  .static-world-pin:hover:after,.static-world-pin:focus-visible:after{opacity:1}
+  .static-world-popover{position:absolute;z-index:6;width:min(230px,calc(100% - 24px));max-height:calc(100% - 24px);overflow-y:auto;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.97);box-shadow:0 12px 32px rgba(23,32,42,.18);padding:8px}
+  .static-world-popover b{display:block;padding:5px 7px 7px;font-size:12.5px}
+  .static-world-popover button{display:block;width:100%;border:0;border-radius:9px;background:transparent;padding:8px 7px;text-align:left;font-size:12.5px;font-weight:800;color:var(--ink);cursor:pointer}
+  .static-world-popover button:hover{background:var(--blue-soft);color:var(--blue)}
+  #worldMap{position:relative;overflow:hidden;background:#dceefb}
+  #worldMap .static-world-pin{width:30px;height:30px}
   .mobile-home-map-preview{display:none}
   @media(max-width:900px),(pointer:coarse) and (max-width:1200px){
-    .mobile-home-map-preview{display:block;position:relative;height:220px;margin:0 0 12px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:linear-gradient(135deg,#e8f1fc,#f4f8fd);box-shadow:0 4px 16px rgba(23,32,42,.05);touch-action:none}
-    .mobile-home-map-preview #mobileHomeMap{position:absolute;inset:0;width:100%;height:220px;pointer-events:auto;touch-action:none}
-    .mobile-home-map-fallback{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 22% 38%,#cfe3d8 0 12%,transparent 13%),radial-gradient(circle at 52% 30%,#d7e8d2 0 16%,transparent 17%),radial-gradient(circle at 78% 42%,#cfe3d8 0 13%,transparent 14%),linear-gradient(135deg,#dceefb,#eef6fd)}
-    .mobile-home-map-fallback svg{position:absolute;inset:0;width:100%;height:100%}
-    .mobile-home-map-label{position:absolute;left:12px;top:12px;z-index:2;border-radius:999px;background:rgba(255,255,255,.94);padding:7px 10px;color:var(--ink);font-size:12px;font-weight:900;box-shadow:0 4px 14px rgba(23,32,42,.12);pointer-events:none}
-    .mobile-home-map-loading{position:absolute;right:12px;bottom:12px;z-index:2;border-radius:999px;background:rgba(255,255,255,.92);padding:6px 9px;color:var(--muted);font-size:11px;font-weight:800;pointer-events:none}
-    .mobile-home-map-count{position:absolute;right:12px;top:12px;z-index:2;border-radius:999px;background:rgba(239,246,255,.95);padding:6px 9px;color:var(--blue);font-size:11px;font-weight:900;pointer-events:none}
+    .mobile-home-map-preview{display:block;position:relative;height:220px;margin:0 0 12px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#dceefb;box-shadow:0 4px 16px rgba(23,32,42,.05)}
+    .mobile-home-map-preview #mobileHomeMap{position:absolute;inset:0;width:100%;height:220px}
+    .mobile-home-map-label{position:absolute;left:12px;top:12px;z-index:4;border-radius:999px;background:rgba(255,255,255,.94);padding:7px 10px;color:var(--ink);font-size:12px;font-weight:900;box-shadow:0 4px 14px rgba(23,32,42,.12);pointer-events:none}
+    .mobile-home-map-count{position:absolute;right:12px;top:12px;z-index:4;border-radius:999px;background:rgba(239,246,255,.95);padding:6px 9px;color:var(--blue);font-size:11px;font-weight:900;pointer-events:none}
     .mobile-home-map-count[hidden],.mobile-home-map-empty[hidden]{display:none}
-    .mobile-home-map-empty{position:absolute;left:12px;right:12px;bottom:12px;z-index:2;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.94);padding:9px 11px;color:var(--muted);font-size:12px;font-weight:700;text-align:center}
+    .mobile-home-map-empty{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.94);padding:9px 11px;color:var(--muted);font-size:12px;font-weight:700;text-align:center}
     .mobile-home-map-empty button{margin-left:8px;border:0;border-radius:999px;background:var(--blue);color:#fff;padding:6px 10px;font-size:12px;font-weight:900;cursor:pointer}
     .guest-intro .route-map{display:none}
     .guest-intro .route-preview{grid-template-columns:1fr}
@@ -1459,7 +1471,7 @@ setTimeout(function(){
 <section id="screen-splash" class="screen"><div class="splash"><div class="splash-card"><div class="splash-logo"><img src="/logo-pin-v296.svg" alt="" aria-hidden="true"></div><h1>트립툴</h1><p>잠시만 기다려주세요</p></div></div></section>
 <section id="screen-login" class="screen"><div class="phone-shell"><div class="auth"><div class="auth-logo"><span class="logo-mark"><img src="/logo-pin-v296.svg" alt="" aria-hidden="true"></span><b style="font-size:22px">트립툴</b></div><h1>여행을 저장하려면<br>한 번만 로그인해요</h1><p>내 여행, 저장한 장소, AI가 채워준 동선을 기기가 바뀌어도 그대로 이어볼 수 있어요.</p><button class="login-btn kakao" type="button" onclick="startLogin('kakao')">카카오로 시작하기</button><button class="login-btn google" type="button" onclick="startLogin('google')">Google로 시작하기</button><div class="auth-status" id="authStatus" aria-live="polite"></div><button class="login-btn guest" onclick="showScreen('home')">내 여행으로 돌아가기</button><div class="fine">둘러보기에서도 이 브라우저에는 여행이 저장돼요.<br>AI 일정은 로그인 후 무료로 쓸 수 있어요.</div><div class="auth-legal">로그인하면 <a href="https://www.triptoolai.kr/terms.html">이용약관</a>과 <a href="https://www.triptoolai.kr/privacy.html">개인정보처리방침</a>에 동의한 것으로 봐요.</div><footer class="site-footer"><div class="footer-links"><a href="https://www.triptoolai.kr/terms.html">이용약관</a><a href="https://www.triptoolai.kr/privacy.html">개인정보처리방침</a><a href="http://pf.kakao.com/_xaxbxnBn" target="_blank" rel="noopener noreferrer">문의하기</a></div><b>주식회사 트립툴여행</b> · 대표 김명식<br>사업자등록번호 844-88-03273<br>이메일 <a href="mailto:triptool.freetravel@gmail.com">triptool.freetravel@gmail.com</a></footer></div></div></section>
 <section id="screen-home" class="screen active"><div class="phone-shell"><div class="home"><div class="home-head"><div class="logo"><span class="logo-mark"><img src="/logo-pin-v296.svg" alt="" aria-hidden="true"></span>트립툴</div><div class="head-actions"><button class="help-btn" type="button" aria-label="도움말" title="도움말" onclick="openHelpModal()">?</button><button class="avatar" id="accountAvatar" type="button" aria-label="마이" title="마이" onclick="openAccount()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 3.8-6 8-6s7.2 2 8 6"/></svg></button></div></div><h1 class="home-slogan">가고 싶은 곳만 찍으면 동선 완성</h1><p class="sub">직접 짜기는 로그인 없이 무료예요. AI 채우기는 로그인하면 지금 무료로 쓸 수 있어요.</p><section class="guest-intro" aria-label="트립툴 소개"><div class="guest-login-card"><div><h2>로그인하면 여행이 계정에 저장돼요</h2><p>기기가 바뀌어도 내 여행과 AI 채우기를 그대로 이어서 쓸 수 있어요.</p></div><div class="guest-login-actions"><button class="guest-login-btn kakao" type="button" onclick="startLogin('kakao')">카카오로 시작하기</button><button class="guest-login-btn google" type="button" onclick="startLogin('google')">Google로 시작하기</button></div></div><div class="guest-intro-grid"><article class="guest-card"><span class="guest-eyebrow">트립툴 추천 일정</span><h2>완성된 하루 동선이 지도에 이렇게 이어져요</h2><p>오사카 하루 예시예요. 장소를 찍으면 순서와 이동 흐름을 한눈에 볼 수 있어요.</p><div class="route-preview"><div class="route-map" aria-hidden="true"><svg viewBox="0 0 320 190" preserveAspectRatio="none"><polyline points="52,138 118,62 218,48 268,132" fill="none" stroke="#2563eb" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 10"/></svg><span class="route-pin" style="left:12%;top:66%"><span>1</span></span><span class="route-pin" style="left:34%;top:25%"><span>2</span></span><span class="route-pin" style="left:66%;top:18%"><span>3</span></span><span class="route-pin" style="left:82%;top:64%"><span>4</span></span></div><div class="route-list"><div class="route-stop"><i>1</i><div>오사카성 천수각<small>오전 · 오늘의 중심</small></div></div><div class="route-stop"><i>2</i><div>점심 맛집<small>직전 장소 근처에서</small></div></div><div class="route-stop"><i>3</i><div>우메다 공중정원<small>오후 · 전망</small></div></div><div class="route-stop"><i>4</i><div>도톤보리<small>저녁 · 야경과 식사</small></div></div></div></div><button class="guest-cta" type="button" onclick="openSampleTrip()">오사카 예시 바로 보기</button></article><article class="guest-card"><span class="guest-eyebrow">릴스·숏츠 링크</span><h2>저장해 둔 영상 속 장소를 지도로 옮겨요</h2><p>링크를 넣으면 장소 후보를 찾고, 고른 장소를 일정 지도에 핀으로 찍을 수 있어요.</p><div class="video-flow"><div class="video-step"><i>🎬</i><div>영상 링크 붙여넣기<small>instagram.com/reel/…</small></div></div><div class="video-arrow">↓</div><div class="video-step"><i>⌖</i><div>장소 후보 확인<small>간판·장면·설명을 함께 대조</small></div></div><div class="video-arrow">↓</div><div class="video-step"><i>📍</i><div>지도에 핀 찍기<small>내 여행 일정으로 바로 추가</small></div></div></div><button class="guest-cta secondary" type="button" onclick="openImportModal('link')">영상 링크로 장소 찾기</button></article></div><div class="guest-trust"><span>직접 짜기는 로그인 없이 무료예요. AI 채우기는 로그인하면 지금 무료로 쓸 수 있어요.</span><span>15분 단위 맞춤 일정을 짜 온 자유여행사 트립툴이 만든 지도 플래너예요.</span></div></section><div class="account-bar" id="accountBar"></div><div class="save-status" aria-live="polite"></div><div class="start-actions" aria-label="여행 시작하기"><button class="start-action" type="button" onclick="openImportModal('photo')"><b>📷 사진으로 장소 찾기</b><span>캡처한 사진 한 장으로 장소 찾기</span></button><button class="start-action" type="button" onclick="openImportModal('link')"><b>🎬 영상으로 장소 찾기</b><span>릴스·숏츠·롱폼 링크로 장소 찾기</span></button><button class="start-action primary-start" type="button" onclick="showScreen('create')"><b>+ 새 여행 만들기</b><span>도시와 날짜만 정하면 바로 동선 짜기</span></button><button class="start-action" type="button" onclick="openSampleTrip()"><b>✈ 오사카 예시 보기</b><span>완성된 동선을 바로 보고 복사하기</span></button></div>
-<section class="mobile-home-map-preview" aria-label="내 여행 세계지도"><div class="mobile-home-map-fallback" aria-hidden="true"></div><div id="mobileHomeMap"></div><span class="mobile-home-map-label">내 여행 지도</span><span class="mobile-home-map-count" id="mobileHomeMapCount" hidden></span><div class="mobile-home-map-empty" id="mobileHomeMapEmpty" hidden></div><div class="mobile-home-map-loading">지도를 불러오는 중이에요</div></section><div class="home-layout"><div class="home-trip-column"><div id="tripList"></div></div><section class="world-map-card" aria-label="내 여행 세계지도"><div class="world-map-head"><div><b>내 여행 지도</b><span id="worldMapSub">여행 도시가 핀으로 표시돼요.</span></div><span id="worldMapCount"></span></div><div id="worldMap"></div><div class="world-map-empty" id="worldMapEmpty" hidden>여행을 만들면 도시가 세계지도에 핀으로 표시돼요.</div></section></div><footer class="site-footer"><div class="footer-links"><a href="https://www.triptoolai.kr/terms.html">이용약관</a><a href="https://www.triptoolai.kr/privacy.html">개인정보처리방침</a><a href="http://pf.kakao.com/_xaxbxnBn" target="_blank" rel="noopener noreferrer">문의하기</a></div><b>주식회사 트립툴여행</b> · 대표 김명식<br>사업자등록번호 844-88-03273<br>이메일 <a href="mailto:triptool.freetravel@gmail.com">triptool.freetravel@gmail.com</a></footer>
+<section class="mobile-home-map-preview" aria-label="내 여행 세계지도"><div id="mobileHomeMap" class="static-world-map"></div><span class="mobile-home-map-label">내 여행 지도</span><span class="mobile-home-map-count" id="mobileHomeMapCount" hidden></span><div class="mobile-home-map-empty" id="mobileHomeMapEmpty" hidden></div></section><div class="home-layout"><div class="home-trip-column"><div id="tripList"></div></div><section class="world-map-card" aria-label="내 여행 세계지도"><div class="world-map-head"><div><b>내 여행 지도</b><span id="worldMapSub">여행 도시가 핀으로 표시돼요.</span></div><span id="worldMapCount"></span></div><div id="worldMap" class="static-world-map"></div><div class="world-map-empty" id="worldMapEmpty" hidden>여행을 만들면 도시가 세계지도에 핀으로 표시돼요.</div></section></div><footer class="site-footer"><div class="footer-links"><a href="https://www.triptoolai.kr/terms.html">이용약관</a><a href="https://www.triptoolai.kr/privacy.html">개인정보처리방침</a><a href="http://pf.kakao.com/_xaxbxnBn" target="_blank" rel="noopener noreferrer">문의하기</a></div><b>주식회사 트립툴여행</b> · 대표 김명식<br>사업자등록번호 844-88-03273<br>이메일 <a href="mailto:triptool.freetravel@gmail.com">triptool.freetravel@gmail.com</a></footer>
 </div><nav class="bottom-nav" aria-label="주요 메뉴"><button class="active" type="button" onclick="showScreen('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>내 여행</button><button type="button" onclick="showScreen('explore')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>탐색</button><button type="button" onclick="showScreen('community')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.2 2.8-5 6-5s5.4 1.8 6 5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 15.2c2.6.2 4.4 1.8 5 4.8"/></svg>추천 일정</button><button type="button" onclick="openAccount()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 3.8-6 8-6s7.2 2 8 6"/></svg>마이</button></nav></div></section>
 
 <section id="screen-explore" class="screen"><div class="phone-shell"><div class="tab-page">
@@ -3831,8 +3843,87 @@ function worldTripCities(){
  });
  return [...byKey.values()];
 }
-let mobileHomeMap=null,mobileHomeMarkers=[],mobileHomeMapSignature='',mobileHomeMapSize='',mobileHomeMapObserver=null;
-function mobileHomeMapInView(el){if(!el)return false;const r=el.getBoundingClientRect();return r.bottom>0&&r.top<window.innerHeight&&r.right>0&&r.left<window.innerWidth;}
+
+const STATIC_WORLD_LAND=[
+[[-168,66],[-158,71],[-140,70],[-125,70],[-115,68],[-105,68],[-95,69],[-85,69],[-80,73],[-75,72],[-70,62],[-65,60],[-55,52],[-60,46],[-68,44],[-70,42],[-74,39],[-76,35],[-80,32],[-81,26],[-84,30],[-89,30],[-94,29],[-97,26],[-97,22],[-94,18],[-90,21],[-87,21],[-88,16],[-83,9],[-79,9],[-83,15],[-87,13],[-92,15],[-97,16],[-102,18],[-105,20],[-110,23],[-114,29],[-117,33],[-122,37],[-124,42],[-124,48],[-130,54],[-140,60],[-152,60],[-162,58]],
+[[-58,64],[-52,60],[-43,60],[-32,68],[-22,70],[-20,76],[-30,82],[-50,80],[-58,76],[-55,70]],
+[[-79,9],[-72,12],[-64,10],[-52,5],[-44,-3],[-35,-8],[-39,-15],[-40,-22],[-48,-26],[-52,-33],[-58,-39],[-65,-41],[-65,-45],[-68,-50],[-69,-54],[-71,-54],[-74,-50],[-73,-44],[-73,-37],[-71,-30],[-70,-20],[-70,-18],[-75,-15],[-79,-8],[-81,-4],[-80,1],[-77,4]],
+[[-17,15],[-16,21],[-13,27],[-6,35],[3,37],[10,37],[11,34],[20,32],[30,31],[32,31],[35,28],[38,22],[40,15],[43,12],[48,11],[51,12],[51,10],[48,5],[42,-2],[40,-10],[39,-18],[36,-22],[33,-26],[28,-33],[20,-35],[17,-32],[15,-27],[12,-18],[13,-12],[9,-1],[9,4],[4,6],[-3,5],[-8,5],[-13,8],[-17,12]],
+[[-9,43],[-2,44],[0,46],[-5,48],[0,49],[5,50],[8,54],[8,57],[18,56],[21,60],[25,66],[30,70],[45,68],[60,69],[75,72],[90,75],[105,77],[120,73],[140,72],[160,70],[178,66],[178,64],[162,60],[156,51],[142,50],[141,45],[135,35],[129,33],[122,31],[120,25],[110,20],[108,12],[104,8],[100,6],[98,10],[94,17],[92,21],[88,22],[80,15],[77,8],[72,20],[66,25],[57,27],[52,26],[50,24],[55,24],[59,22],[55,17],[45,12],[43,12],[39,20],[35,28],[34,31],[36,36],[30,36],[27,37],[23,36],[19,40],[12,44],[7,44],[3,43],[0,38],[-2,37],[-6,36],[-9,37]],
+[[5,58],[5,60],[10,59],[18,56],[21,60],[25,66],[18,69],[10,64],[5,61]],
+[[-5,50],[-3,53],[-5,55],[-3,58],[-1,57],[1,52],[1,51]],
+[[-10,52],[-6,52],[-6,55],[-10,54]],
+[[129,32],[131,33],[134,34],[137,35],[140,36],[141,40],[142,44],[140,45],[139,40],[137,35],[133,34],[130,31]],
+[[95,5],[100,0],[104,-3],[106,-6],[110,-7],[114,-8],[119,-9],[124,-10],[119,-10],[112,-8],[105,-6],[100,-2],[96,3]],
+[[109,1],[113,4],[117,6],[119,2],[117,-2],[113,-3],[110,-2]],
+[[131,-1],[136,-2],[141,-3],[146,-6],[150,-9],[147,-9],[142,-8],[137,-7],[132,-4]],
+[[120,18],[122,16],[121,13],[122,10],[120,13],[119,16]],
+[[113,-22],[114,-28],[115,-34],[118,-35],[124,-33],[130,-32],[135,-35],[138,-36],[140,-38],[145,-38],[150,-37],[153,-30],[153,-25],[151,-24],[149,-20],[146,-19],[143,-15],[142,-11],[142,-17],[136,-15],[135,-12],[132,-11],[126,-14],[122,-17],[118,-20]],
+[[173,-35],[176,-38],[174,-41],[172,-40],[171,-37]],
+[[167,-45],[170,-43],[173,-42],[172,-44],[169,-46]],
+[[44,-16],[47,-15],[50,-16],[47,-24],[45,-25],[44,-20]],
+[[80,6],[82,9],[80,10],[79,8]]
+];
+function staticWorldProject(lat,lng){
+ const x=Math.max(1.5,Math.min(98.5,(Number(lng)+180)/360*100));
+ const y=Math.max(3,Math.min(97,(84-Number(lat))/144*100));
+ return {x,y};
+}
+function staticWorldMapSvg(){
+ const paths=STATIC_WORLD_LAND.map(poly=>'<path d="'+poly.map((pt,i)=>{
+  const x=((pt[0]+180)/360*1000).toFixed(1),y=((84-pt[1])/144*400).toFixed(1);
+  return (i?'L':'M')+x+' '+y;
+ }).join(' ')+' Z"/>').join('');
+ return '<svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><rect width="1000" height="400" fill="#dceefb"/><g fill="#cfe3d2" stroke="#a9c8b4" stroke-width="2" stroke-linejoin="round">'+paths+'</g></svg>';
+}
+function staticWorldClusters(cities,el){
+ const w=(el&&el.clientWidth)||360,h=(el&&el.clientHeight)||220;
+ const threshold=30,clusters=[];
+ (cities||[]).forEach(city=>{
+  const pos=staticWorldProject(city.lat,city.lng);
+  const px=pos.x/100*w,py=pos.y/100*h;
+  let cluster=clusters.find(c=>Math.hypot(c.px-px,c.py-py)<threshold);
+  if(!cluster){cluster={cities:[],trips:[],px,py,x:pos.x,y:pos.y,pinShape:city.pinShape};clusters.push(cluster);}
+  cluster.cities.push(city);
+  city.trips.forEach(t=>{if(!cluster.trips.some(x=>x.id===t.id))cluster.trips.push(t);});
+  const n=cluster.cities.length;
+  cluster.px+=(px-cluster.px)/n;cluster.py+=(py-cluster.py)/n;
+  cluster.x=cluster.px/w*100;cluster.y=cluster.py/h*100;
+ });
+ return clusters;
+}
+function closeStaticWorldPopover(el){
+ const pop=el&&el.querySelector('.static-world-popover');
+ if(pop)pop.remove();
+}
+function renderStaticWorldMap(el,cities,pinSize){
+ if(!el)return;
+ const clusters=staticWorldClusters(cities,el);
+ el._staticWorldClusters=clusters;
+ el.innerHTML=staticWorldMapSvg()+clusters.map((cluster,i)=>{
+  const label=cluster.cities.map(c=>c.name).join(' · ');
+  const count=cluster.cities.length>1?'<span class="static-world-pin-count">'+cluster.cities.length+'</span>':'';
+  return '<button type="button" class="static-world-pin" data-static-cluster="'+i+'" data-label="'+esc(label)+'" title="'+esc(label)+'" aria-label="'+esc(label)+' 여행 열기" style="left:'+cluster.x.toFixed(2)+'%;top:'+cluster.y.toFixed(2)+'%">'+pinShapeSvg(cluster.pinShape,pinSize)+count+'</button>';
+ }).join('');
+ el.querySelectorAll('[data-static-cluster]').forEach(btn=>{
+  btn.addEventListener('click',ev=>{
+   ev.stopPropagation();
+   const cluster=clusters[Number(btn.dataset.staticCluster)];
+   if(!cluster||!cluster.trips.length)return;
+   if(cluster.trips.length===1){openTrip(cluster.trips[0].id);return;}
+   closeStaticWorldPopover(el);
+   const pop=document.createElement('div');
+   pop.className='static-world-popover';
+   pop.innerHTML='<b>'+esc(cluster.cities.map(c=>c.name).join(' · '))+'</b>'+cluster.trips.map(t=>'<button type="button" data-static-trip="'+esc(t.id)+'">'+esc(t.title)+'</button>').join('');
+   const left=Math.max(12,Math.min((el.clientWidth||360)-242,cluster.x/100*(el.clientWidth||360)-90));
+   const top=cluster.y>58?12:Math.min((el.clientHeight||220)-150,cluster.y/100*(el.clientHeight||220)+22);
+   pop.style.left=left+'px';pop.style.top=Math.max(12,top)+'px';
+   el.appendChild(pop);
+   pop.querySelectorAll('[data-static-trip]').forEach(item=>item.addEventListener('click',e=>{e.stopPropagation();openTrip(item.dataset.staticTrip);}));
+  });
+ });
+ el.onclick=()=>closeStaticWorldPopover(el);
+}
 function renderMobileHomeMapPreview(){
  if(!window.matchMedia||!window.matchMedia('(max-width:900px),(pointer:coarse) and (max-width:1200px)').matches)return;
  const home=document.querySelector('#screen-home');
@@ -3848,119 +3939,25 @@ function renderMobileHomeMapPreview(){
   else if(loggedIn){empty.hidden=false;empty.innerHTML='여행을 만들면 다녀온 도시가 핀으로 표시돼요.<button type="button" onclick="showScreen(\'create\')">새 여행 만들기</button>';}
   else{empty.hidden=false;empty.textContent='로그인하면 내 여행 도시가 핀으로 표시돼요.';}
  }
- if(!mobileHomeMapInView(el)){
-  // 화면에 들어올 때만 지도 JS와 지도를 불러온다. 이미 만든 지도는 그대로 재사용한다.
-  if(window.IntersectionObserver&&!mobileHomeMapObserver){
-   mobileHomeMapObserver=new IntersectionObserver(entries=>{
-    if(entries.some(e=>e.isIntersecting)){
-     mobileHomeMapObserver.disconnect();mobileHomeMapObserver=null;
-     renderMobileHomeMapPreview();
-    }
-   },{threshold:0.05});
-   mobileHomeMapObserver.observe(el);
-  }
-  return;
- }
- if(!mapsReady||!window.google||!google.maps){if(typeof ensureMapsInit==='function')ensureMapsInit();return;}
- if(!el.clientWidth||!el.clientHeight)return;
- const size=el.clientWidth+'x'+el.clientHeight;
- const signature=(loggedIn?'user':'guest')+'|'+cities.map(c=>c.name+'|'+c.lat+'|'+c.lng+'|'+c.pinShape+'|'+c.trips.map(t=>t.id).join(',')).join(';');
- if(mobileHomeMap&&signature===mobileHomeMapSignature){
-  if(size!==mobileHomeMapSize){mobileHomeMapSize=size;google.maps.event.trigger(mobileHomeMap,'resize');}
-  const loading=document.querySelector('.mobile-home-map-loading');if(loading)loading.hidden=true;
-  return;
- }
- mobileHomeMapSignature=signature;mobileHomeMapSize=size;
- if(!mobileHomeMap){
-  mobileHomeMap=new google.maps.Map(el,{
-   center:{lat:22,lng:18},zoom:2,minZoom:2,maxZoom:12,
-   disableDefaultUI:false,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,
-   zoomControl:true,zoomControlOptions:{position:google.maps.ControlPosition.RIGHT_CENTER},
-   gestureHandling:'greedy',draggable:true,scrollwheel:false,disableDoubleClickZoom:false,keyboardShortcuts:false,clickableIcons:false
-  });
-  google.maps.event.addListenerOnce(mobileHomeMap,'idle',()=>{
-   const fb=document.querySelector('.mobile-home-map-fallback');if(fb)fb.hidden=true;
-   const loading=document.querySelector('.mobile-home-map-loading');if(loading)loading.hidden=true;
-  });
- }
- google.maps.event.trigger(mobileHomeMap,'resize');
- mobileHomeMarkers.forEach(m=>m.setMap(null));mobileHomeMarkers=[];
- cities.forEach(city=>{
-  const marker=new google.maps.Marker({
-   position:{lat:city.lat,lng:city.lng},map:mobileHomeMap,title:city.name,
-   icon:{url:pinShapeDataUrl(city.pinShape),scaledSize:new google.maps.Size(30,30),anchor:new google.maps.Point(15,15)}
-  });
-  if(city.trips.length)marker.addListener('click',()=>openTrip(city.trips[0].id));
-  mobileHomeMarkers.push(marker);
- });
- if(!cities.length){mobileHomeMap.setCenter({lat:22,lng:18});mobileHomeMap.setZoom(2);}
- else if(cities.length===1){mobileHomeMap.setCenter({lat:cities[0].lat,lng:cities[0].lng});mobileHomeMap.setZoom(4);}
- else{
-  const bounds=new google.maps.LatLngBounds();
-  cities.forEach(c=>bounds.extend({lat:c.lat,lng:c.lng}));
-  mobileHomeMap.fitBounds(bounds,{top:46,right:30,bottom:30,left:30});
-  google.maps.event.addListenerOnce(mobileHomeMap,'idle',()=>{if(mobileHomeMap.getZoom()>5)mobileHomeMap.setZoom(5);});
- }
- const loading=document.querySelector('.mobile-home-map-loading');
- if(loading)loading.hidden=true;
+ renderStaticWorldMap(el,cities,22);
 }
+
 function renderWorldMap(){
  try{renderMobileHomeMapPreview();}catch(e){console.warn('[routepang] 모바일 내 여행 지도 렌더 실패',e);}
  if(window.matchMedia&&window.matchMedia('(max-width:760px)').matches)return;
  const el=document.querySelector('#worldMap');
  if(!el)return;
- const cities=worldTripCities();
+ const loggedIn=!!currentUser;
+ const cities=loggedIn?worldTripCities():[];
  const count=document.querySelector('#worldMapCount');
  const sub=document.querySelector('#worldMapSub');
  const empty=document.querySelector('#worldMapEmpty');
  if(count)count.textContent=cities.length?'도시 '+cities.length+'곳':'';
- if(sub)sub.textContent=cities.length?'핀을 누르면 해당 여행을 볼 수 있어요.':'여행 도시가 핀으로 표시돼요.';
- if(empty)empty.hidden=cities.length>0;
- if(!mapsReady||!window.google||!google.maps){if(typeof ensureMapsInit==='function')ensureMapsInit();return;}
+ if(sub)sub.textContent=cities.length?'핀을 누르면 해당 여행을 볼 수 있어요.':(loggedIn?'여행 도시가 핀으로 표시돼요.':'로그인하면 내 여행 도시가 핀으로 표시돼요.');
+ if(empty){empty.hidden=cities.length>0;empty.textContent=loggedIn?'여행을 만들면 도시가 세계지도에 핀으로 표시돼요.':'로그인하면 내 여행 도시가 세계지도에 핀으로 표시돼요.';}
  const home=document.querySelector('#screen-home');
  if(!home||!home.classList.contains('active'))return;
- if(!el.clientWidth||!el.clientHeight){
-  // 화면 전환 직후 지도 칸 크기가 아직 0이면 빈 지도로 굳지 않게 잠시 뒤 다시 만든다.
-  if(worldMapRetries<20){worldMapRetries++;clearTimeout(worldMapRetryTimer);worldMapRetryTimer=setTimeout(renderWorldMap,150);}
-  return;
- }
- worldMapRetries=0;
- if(!worldMap){
-  worldMap=new google.maps.Map(el,{
-   center:{lat:22,lng:18},zoom:2,minZoom:2,maxZoom:18,
-   mapTypeControl:false,streetViewControl:false,fullscreenControl:false,
-   zoomControl:true,zoomControlOptions:{position:google.maps.ControlPosition.RIGHT_TOP},
-   gestureHandling:'cooperative'
-  });
-  worldInfo=new google.maps.InfoWindow();
- }
- google.maps.event.trigger(worldMap,'resize');
- [80,300].forEach(ms=>setTimeout(()=>{if(worldMap&&document.querySelector('#screen-home.active'))google.maps.event.trigger(worldMap,'resize');},ms));
- worldMarkers.forEach(m=>m.setMap(null));worldMarkers=[];
- cities.forEach(city=>{
-  const marker=new google.maps.Marker({
-   position:{lat:city.lat,lng:city.lng},map:worldMap,title:city.name,
-   icon:{url:pinShapeDataUrl(city.pinShape),scaledSize:new google.maps.Size(32,32),anchor:new google.maps.Point(16,16)}
-  });
-  marker.addListener('click',()=>{
-   const titles=city.trips.map(t=>esc(t.title)).join('<br>');
-   worldInfo.setContent('<div class="map-info-bubble"><b>'+esc(city.name)+'</b><span>'+titles+'</span></div>');
-   worldInfo.open(worldMap,marker);
-  });
-  worldMarkers.push(marker);
- });
- const signature=cities.map(c=>c.name+'|'+c.lat+'|'+c.lng).join(';');
- if(signature!==worldMapSignature){
-  worldMapSignature=signature;
-  if(!cities.length){worldMap.setCenter({lat:22,lng:18});worldMap.setZoom(2);}
-  else if(cities.length===1){worldMap.setCenter({lat:cities[0].lat,lng:cities[0].lng});worldMap.setZoom(5);}
-  else{
-   const bounds=new google.maps.LatLngBounds();
-   cities.forEach(c=>bounds.extend({lat:c.lat,lng:c.lng}));
-   worldMap.fitBounds(bounds,36);
-   google.maps.event.addListenerOnce(worldMap,'idle',()=>{if(worldMap.getZoom()>6)worldMap.setZoom(6);});
-  }
- }
+ renderStaticWorldMap(el,cities,26);
 }
 let userOpenedTrip=false;
 function openTrip(id){
@@ -5765,7 +5762,7 @@ let __mapsInitStarted=false,__mapsInitRetries=0,__mapsRetryTimer=null;
 loadLocalTrips();
 
 function ensureMapsInit(){
- if(mapsReady){if(document.querySelector('#screen-planner.active'))ensureGoogleMap();if(document.querySelector('#screen-home.active'))renderWorldMap();return;}
+ if(mapsReady){if(document.querySelector('#screen-planner.active'))ensureGoogleMap();if(document.querySelector('#screen-home.active'))renderWorldMap();return;} if(document.querySelector('#screen-home.active')&&!document.querySelector('#screen-planner.active,#screen-create.active')){renderWorldMap();return;}
  if(__mapsInitStarted)return;
  __mapsInitStarted=true;initGoogleMaps();
 }
@@ -13552,9 +13549,8 @@ function showScreen(name){
  document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));
  document.querySelector('#screen-'+name).classList.add('active');
  window.scrollTo(0,0);
- if(name==='home'&&!window.__RP_KAKAO_INAPP&&!(window.matchMedia&&window.matchMedia('(max-width:760px)').matches))ensureMapsInit();
  if(name==='planner'||name==='create')ensureMapsInit();
- if(name==='home')[0,80,350,900].forEach(ms=>setTimeout(()=>{const mm=document.querySelector('#mobileHomeMap');const mobileOnly=window.matchMedia&&window.matchMedia('(max-width:900px),(pointer:coarse) and (max-width:1200px)').matches;if(!mobileOnly||(typeof mobileHomeMapInView==='function'&&mobileHomeMapInView(mm)))ensureMapsInit();renderWorldMap();},ms));
+ if(name==='home')[0,80,350].forEach(ms=>setTimeout(renderWorldMap,ms));
  if(name==='planner'){rpPlannerExitArmedAt=0;rpHistPush('planner');[0,80,350].forEach(ms=>setTimeout(()=>{if(!document.querySelector('#screen-planner.active'))return;ensureMapsInit();ensureGoogleMap();render()},ms))}
 }
 
@@ -14319,12 +14315,8 @@ attachAutocomplete();attachCityAutocomplete();attachPlannerCityAutocomplete();at
 // 카카오톡 인앱/모바일 홈에서는 지도·탐색·플래너 렌더를 첫 화면 뒤로 미룬다.
 const __deferInit=fn=>{if(window.requestIdleCallback)requestIdleCallback(fn,{timeout:3000});else setTimeout(fn,800);};
 __deferInit(()=>{try{renderExplore();render();}catch(e){console.warn('[routepang] 지연 초기화 실패',e);}});
-if(!window.__RP_KAKAO_INAPP){
- const __mm=document.querySelector('#mobileHomeMap');
- const __mobileOnly=window.matchMedia&&window.matchMedia('(max-width:900px),(pointer:coarse) and (max-width:1200px)').matches;
- if(document.querySelector('#screen-planner.active,#screen-create.active')||!__mobileOnly||mobileHomeMapInView(__mm))ensureMapsInit();
- else renderMobileHomeMapPreview();
-}
+if(document.querySelector('#screen-planner.active,#screen-create.active'))ensureMapsInit();
+else renderWorldMap();
 setTimeout(()=>{initAuthAndTrips().catch(e=>{console.warn('[routepang] 로그인/여행 초기화 실패',e);if(!userOpenedTrip&&!document.querySelector('#screen-planner.active'))showScreen('home');});},50);
 </script>
 
