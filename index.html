@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-396';
+window.__RP_BUILD='2026-12-15-397';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -148,7 +148,7 @@ setTimeout(function(){
   .map-wrap{position:relative;min-width:0}#map{position:absolute;inset:0;background:#e8eef5}
   .map-card{position:absolute;z-index:600;left:18px;top:18px;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border:1px solid rgba(230,234,240,.9);box-shadow:var(--shadow);border-radius:18px;padding:14px 16px;max-width:330px}
   .map-card b{display:block;font-size:15px;margin-bottom:4px}.map-card span{color:var(--muted);font-size:12px;line-height:1.45}
-  .map-actions{position:absolute;z-index:760;pointer-events:auto;right:18px;top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px)}.map-actions button{box-shadow:0 10px 28px rgba(23,32,42,.14)}.map-actions .food-pin-toggle{border:1px solid var(--line);background:rgba(255,255,255,.94);color:#64748b;border-radius:999px;padding:9px 11px;font:inherit;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap}.map-actions .food-pin-toggle.active{background:#fff7ed;border-color:#fdba74;color:#9a3412}.map-actions button.overview-toggle.active{background:#eff6ff;border:1px solid #93c5fd;color:#1d4ed8}.map-actions .food-pin-toggle,.map-actions .overview-toggle{display:inline-flex;align-items:center;gap:7px}.map-actions .switch{position:relative;flex:0 0 auto;width:34px;height:20px;border-radius:999px;background:#cbd5e1;transition:background .18s ease}.map-actions .switch-knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(23,32,42,.28);transition:transform .18s ease}.map-actions button.active .switch{background:#2563eb}.map-actions button.active .switch-knob{transform:translateX(14px)}.map-actions .my-location-btn{display:inline-flex;align-items:center;justify-content:center;padding:9px 11px}.map-actions .my-location-btn svg{width:18px;height:18px;display:block}
+  .map-actions{position:absolute;z-index:760;pointer-events:auto;right:18px;top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px)}.map-actions button{box-shadow:0 10px 28px rgba(23,32,42,.14);border:1px solid #93c5fd;background:rgba(255,255,255,.94);color:var(--ink);border-radius:999px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}.map-actions .food-pin-toggle{padding:9px 11px}.map-actions button.food-pin-toggle.active,.map-actions button.overview-toggle.active{background:#eff6ff;border:1px solid #93c5fd;color:#1d4ed8}.map-actions .food-pin-toggle,.map-actions .overview-toggle{display:inline-flex;align-items:center;gap:7px}.map-actions .switch{position:relative;flex:0 0 auto;width:34px;height:20px;border-radius:999px;background:#cbd5e1;transition:background .18s ease}.map-actions .switch-knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(23,32,42,.28);transition:transform .18s ease}.map-actions button.active .switch{background:#2563eb}.map-actions button.active .switch-knob{transform:translateX(14px)}.map-actions .my-location-btn{display:inline-flex;align-items:center;justify-content:center;padding:9px 11px}.map-actions .my-location-btn svg{width:18px;height:18px;display:block}
   .route-summary{position:absolute;z-index:600;left:18px;bottom:18px;display:flex;gap:8px}.pill{background:rgba(23,32,42,.92);color:#fff;border-radius:999px;padding:10px 13px;font-weight:800;font-size:12px;box-shadow:var(--shadow)}
   #map{background:linear-gradient(0deg,rgba(37,99,235,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(37,99,235,.07) 1px,transparent 1px),linear-gradient(160deg,#eef6ff,#e7f6ef);background-size:34px 34px,34px 34px,cover}#mapPins{position:absolute;inset:0}.map-pin{position:absolute;transform:translate(-50%,-50%);background:var(--blue);color:#fff;border:3px solid #fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font-weight:900;box-shadow:0 8px 20px rgba(23,32,42,.28)}.pin-label{background:var(--blue);color:#fff;border:3px solid #fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font-weight:900;box-shadow:0 8px 20px rgba(23,32,42,.28)}
   @media(max-width:860px){.app{height:100dvh;grid-template-rows:58px 1fr}header{padding:0 14px}.trip-title-wrap{display:none}main{display:block;position:relative}.map-wrap{position:absolute;inset:0}aside{position:absolute;z-index:700;left:10px;right:10px;bottom:10px;max-height:52%;border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);padding:16px}.hero h1{font-size:22px}.map-card{display:none}.map-actions{top:12px;right:12px}.route-summary{left:12px;bottom:auto;top:12px}.pill{padding:8px 10px}}
@@ -264,7 +264,7 @@ setTimeout(function(){
   /* 이동 배지를 지도 버튼 아래 줄로 분리해 겹침 방지 */
   .map-actions{top:12px;right:12px;gap:6px;white-space:nowrap}
   .map-actions button{padding:8px 10px;font-size:12px;white-space:nowrap}
-  .map-actions .food-pin-toggle{padding:8px 9px;font-size:11.5px}
+  .map-actions .food-pin-toggle{padding:8px 10px;font-size:12px}
   .map-actions .switch{width:30px;height:18px}.map-actions .switch-knob{width:14px;height:14px}.map-actions button.active .switch-knob{transform:translateX(12px)}
   .route-summary{top:60px;left:12px;bottom:auto;gap:6px;white-space:nowrap}
   .route-summary .pill{padding:7px 10px;font-size:11.5px;white-space:nowrap}
@@ -577,6 +577,7 @@ setTimeout(function(){
   .icon{min-width:32px;min-height:32px}
   .back-btn{min-height:36px}
   .map-actions button{min-height:38px}
+  @media(max-width:760px){.map-actions{top:10px;right:10px;gap:5px;max-width:calc(100% - 20px)}.map-actions button{min-height:34px;padding:6px 8px;font-size:11.5px}.map-actions .food-pin-toggle,.map-actions .overview-toggle{gap:5px}.map-actions .switch{width:28px;height:17px}.map-actions .switch-knob{width:13px;height:13px}.map-actions button.active .switch-knob{transform:translateX(11px)}.map-actions .my-location-btn{padding:6px 8px}.map-actions .my-location-btn svg{width:16px;height:16px}}
   .bottom-nav{padding:7px}
   .bottom-nav button{min-height:48px;padding:8px 4px}
 
@@ -1593,7 +1594,7 @@ setTimeout(function(){
     </aside>
     <section class="map-wrap">
       <div id="map"></div><div id="mapPins"></div>
-      <div class="map-actions"><button class="food-pin-toggle active" id="foodPinToggleBtn" type="button" aria-pressed="true" onclick="toggleFoodPins()">🥄☕ 맛집·카페 핀<span class="switch" aria-hidden="true"><span class="switch-knob"></span></span></button><button class="ghost my-location-btn" type="button" aria-label="내 위치" title="내 위치" onclick="goMyLocation()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><button class="ghost overview-toggle" id="overviewToggleBtn" type="button" aria-pressed="false" onclick="fitAllPlaces()">전체 보기<span class="switch" aria-hidden="true"><span class="switch-knob"></span></span></button></div>
+      <div class="map-actions"><button class="food-pin-toggle active" id="foodPinToggleBtn" type="button" aria-pressed="true" onclick="toggleFoodPins()">맛집·카페 핀<span class="switch" aria-hidden="true"><span class="switch-knob"></span></span></button><button class="ghost overview-toggle" id="overviewToggleBtn" type="button" aria-pressed="false" onclick="fitAllPlaces()">전체 보기<span class="switch" aria-hidden="true"><span class="switch-knob"></span></span></button><button class="ghost my-location-btn" type="button" aria-label="내 위치" title="내 위치" onclick="goMyLocation()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div>
       <div class="poi-card" id="poiCard" hidden></div>
       <div class="search-results" id="searchResults" hidden></div>
       
