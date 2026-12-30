@@ -29,7 +29,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-388';
+window.__RP_BUILD='2026-12-15-389';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -11246,10 +11246,11 @@ function aiImpossibleError(options){
  error.excludedItems=(options&&options.items)||[];
  return error;
 }
-function aiNoAddedHtml({dayLabel='',hadExisting=false,reason=''}={}){
+function aiNoAddedHtml({dayLabel='',hadExisting=false,reason='',fullDay=false}={}){
  return '<section class="ai-notice"><h4>새로 추가된 일정이 없어요</h4>'
   +(dayLabel?'<p>'+esc(dayLabel)+'에 AI 장소가 새로 들어가지 않았어요.</p>':'')
-  +aiNoticeSectionHtml('추가되지 않은 이유',[{name:reason||'AI 후보가 기존 일정과 겹치거나 실제 장소 확인을 통과하지 못했어요'}])
+  +'<h4>추가되지 않은 이유</h4><p>'+esc(reason||'AI 후보가 기존 일정과 겹치거나 실제 장소 확인을 통과하지 못했어요.')+'</p>'
+  +(fullDay?'<p>기존 일정 일부를 비우거나 다른 날짜를 골라 다시 시도해주세요.</p>':'')
   +(hadExisting?'<p>기존 일정은 그대로 뒀어요.</p>':'')
   +'<p class="ai-no-charge">AI 횟수는 차감되지 않았어요.</p></section>';
 }
@@ -11851,7 +11852,8 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    throw err;
   }
   usageConfirmationToken=payload.usageConfirmationToken||'';
-  const flightPlan=payload.flightPlan&&Number.isFinite(Number(payload.flightPlan.maxPlaces))?payload.flightPlan:null;
+  const flightMaxPlaces=payload.flightPlan?payload.flightPlan.maxPlaces:null;
+  const flightPlan=flightMaxPlaces!==null&&flightMaxPlaces!==undefined&&Number.isFinite(Number(flightMaxPlaces))?payload.flightPlan:null;
   const flightDayCapTotal=flightPlan?Math.max(day.places.length,Number(flightPlan.maxPlaces)):null;
   if(onVerify)onVerify();
   else{updateAiLoadingStep('장소 정보 확인 중');setAiStatus('AI가 고른 장소를 실제 장소인지 확인하고 있어요…');}
@@ -12265,8 +12267,8 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
     ?'이 날짜 일정이 이미 가득 차서 AI 장소를 넣지 못했어요.'
     :'새로 추가된 일정이 없어요.');
    emptyError.code=fullDay?'ai_day_full':'ai_no_added';
-   emptyError.resultHtml=aiNoAddedHtml({dayLabel:day.label,hadExisting:originalHadExisting,
-    reason:payload.flightNotice||(fullDay?'이 날짜 일정이 이미 가득 차 있어요':'AI 후보가 기존 일정과 겹치거나 실제 장소 확인을 통과하지 못했어요')});
+   emptyError.resultHtml=aiNoAddedHtml({dayLabel:day.label,hadExisting:originalHadExisting,fullDay,
+    reason:payload.flightNotice||(fullDay?'이 날짜 일정이 이미 가득 차 있어요.':'AI 후보가 기존 일정과 겹치거나 실제 장소 확인을 통과하지 못했어요.')});
    throw emptyError;
   }
   // 실제 장소가 일정에 들어간 뒤에만 서버에 사용 횟수 확정을 보낸다.
