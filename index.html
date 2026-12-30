@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-400';
+window.__RP_BUILD='2026-12-15-401';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -3986,6 +3986,13 @@ function attachSharedGoogleMap(slot,mode,center,zoom){
    if(sharedMapMode!=='planner')return;
    const z=gmap.getZoom()||12;
    gmap.setOptions({styles:z>=15?[]:[{featureType:'poi.business',elementType:'labels',stylers:[{visibility:'off'}]}]});
+   // 핀 벌림은 픽셀 기준이라 줌이 바뀌면 다시 그려 실제 좌표에 붙인다.
+   if(window.__rpPinZoom===z)return;
+   window.__rpPinZoom=z;
+   clearTimeout(window.__rpPinZoomTimer);
+   window.__rpPinZoomTimer=setTimeout(()=>{
+    if(sharedMapMode==='planner'&&document.querySelector('#screen-planner.active')&&typeof renderMap==='function')renderMap();
+   },280);
   });
   gmap.addListener('click',e=>{
    if(sharedMapMode!=='planner'||!document.querySelector('#screen-planner.active'))return;
@@ -6030,6 +6037,53 @@ function addMapMarker(p,label,title,color='#2563eb',scale=17,onClick=null,zIndex
  });
  if(trackDayMarker)gmarkers.push(marker);return marker;
 }
+// 핀은 실제 장소 좌표에 찍는다. 화면에서 겹치는 핀만 픽셀 기준으로 최소한 벌리고,
+// 원래 위치에는 작은 점과 연결선을 남겨 실제 장소를 알 수 있게 한다.
+function spreadPinPositions(items){
+ // items: [{lat,lng,scale}] → [{lat,lng,moved}]
+ const proj=gmap&&gmap.getProjection&&gmap.getProjection();
+ if(!proj||items.length<2)return items.map(p=>({lat:p.lat,lng:p.lng,moved:false}));
+ const zoom=gmap.getZoom()||12,worldScale=Math.pow(2,zoom);
+ const pts=items.map(p=>{
+  const w=proj.fromLatLngToPoint(new google.maps.LatLng(p.lat,p.lng));
+  return {ox:w.x*worldScale,oy:w.y*worldScale,x:w.x*worldScale,y:w.y*worldScale,r:(p.scale||15)+3};
+ });
+ for(let iter=0;iter<40;iter++){
+  let movedAny=false;
+  for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
+   const a=pts[i],b=pts[j],minDist=a.r+b.r;
+   let dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy);
+   if(dist>=minDist)continue;
+   if(dist<0.01){const ang=(i*2.4+j);dx=Math.cos(ang);dy=Math.sin(ang);dist=1;}
+   const push=(minDist-dist)/2,ux=dx/dist,uy=dy/dist;
+   a.x-=ux*push;a.y-=uy*push;b.x+=ux*push;b.y+=uy*push;movedAny=true;
+  }
+  // 원래 위치에서 44px 넘게는 벌리지 않는다.
+  pts.forEach(p=>{
+   const dx=p.x-p.ox,dy=p.y-p.oy,d=Math.hypot(dx,dy);
+   if(d>44){p.x=p.ox+dx/d*44;p.y=p.oy+dy/d*44;}
+  });
+  if(!movedAny)break;
+ }
+ return pts.map((p,i)=>{
+  const moved=Math.hypot(p.x-p.ox,p.y-p.oy)>2;
+  if(!moved)return {lat:items[i].lat,lng:items[i].lng,moved:false};
+  const ll=proj.fromPointToLatLng(new google.maps.Point(p.x/worldScale,p.y/worldScale));
+  return {lat:ll.lat(),lng:ll.lng(),moved:true};
+ });
+}
+function addPinLeader(from,to,color){
+ const dot=new google.maps.Marker({
+  position:{lat:from.lat,lng:from.lng},map:gmap,clickable:false,zIndex:60,
+  icon:{path:google.maps.SymbolPath.CIRCLE,scale:3.5,fillColor:color,fillOpacity:1,strokeColor:'#fff',strokeWeight:1.5}
+ });
+ gmarkers.push(dot);
+ const line=new google.maps.Polyline({
+  path:[{lat:from.lat,lng:from.lng},{lat:to.lat,lng:to.lng}],map:gmap,
+  strokeColor:color,strokeOpacity:.65,strokeWeight:1.5,clickable:false,zIndex:59
+ });
+ gpolylines.push(line);
+}
 function dashedLine(path,color='#2563eb',weight=4){
  if(path.length<2)return;
  const line=new google.maps.Polyline({
@@ -6047,26 +6101,26 @@ function renderOverviewMap(bottomPad){
  ensureTripCities(activeTrip);
  const bounds=new google.maps.LatLngBounds();let hasPoint=false;
  const dayPoints=daysData.map(d=>d.places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)));
- // 날짜별 장소 핀(색=일차, 라벨=그날 순서)과 도시 내 동선
- const shownPins=[];
+ // 날짜별 장소 핀(색=일차, 라벨=그날 순서)과 도시 내 동선.
+ // 핀은 실제 좌표에 찍고, 겹치는 핀만 픽셀 기준으로 최소한 벌린다.
+ const allPinItems=[];
+ dayPoints.forEach((places,di)=>places.forEach(p=>allPinItems.push({lat:p.lat,lng:p.lng,scale:13.5})));
+ const allPinShown=spreadPinPositions(allPinItems);
+ let pinCursor=0;
  dayPoints.forEach((places,di)=>{
-  const shownPlaces=[];
   places.forEach((p,pi)=>{
-   // 전체 보기에서 가까운 핀은 살짝 벌려 번호가 겹쳐 읽히지 않게 한다.
-   let lat=p.lat,lng=p.lng,tries=0;
-   while(shownPins.some(q=>Math.abs(q.lat-lat)<0.00055&&Math.abs(q.lng-lng)<0.00055)&&tries<10){
-    tries++;const ang=tries*2.4;lat=p.lat+Math.sin(ang)*0.00028*Math.sqrt(tries);lng=p.lng+Math.cos(ang)*0.00028*Math.sqrt(tries);
-   }
-   shownPins.push({lat,lng});shownPlaces.push({lat,lng});
-   addMapMarker({...p,lat,lng},isLodgingMovePlace(p)?'⌂':pi+1,(di+1)+'일차 '+(pi+1)+'번째 · '+p.name,isLodgingMovePlace(p)?'#0f766e':dayPinColor(di),13.5,()=>openSavedPlaceCard(di,daysData[di].places.indexOf(p)),100+di);
+   const shown=allPinShown[pinCursor++];
+   const color=isLodgingMovePlace(p)?'#0f766e':dayPinColor(di);
+   if(shown.moved)addPinLeader(p,shown,color);
+   addMapMarker({...p,lat:shown.lat,lng:shown.lng},isLodgingMovePlace(p)?'⌂':pi+1,(di+1)+'일차 '+(pi+1)+'번째 · '+p.name,color,13.5,()=>openSavedPlaceCard(di,daysData[di].places.indexOf(p)),100+di);
    bounds.extend({lat:p.lat,lng:p.lng});hasPoint=true;
   });
   const overviewEndpoints=lodgingEndpointsForDay(activeTrip,di);
-  const routePath=shownPlaces.length?[
+  const routePath=places.length?[
    ...(lodgingHasCoords(overviewEndpoints.start)?[overviewEndpoints.start]:[]),
-   ...shownPlaces,
+   ...places,
    ...(lodgingHasCoords(overviewEndpoints.end)?[overviewEndpoints.end]:[])
-  ]:shownPlaces;
+  ]:places;
   dashedLine(routePath,dayPinColor(di),5);
  });
  // 장소가 없는 도시는 도시 중심점으로 표시
@@ -6133,7 +6187,13 @@ function renderMap(options={}){
  syncOverviewToggle();
  if(mapOverview&&plannerVisible){gsearchMarkers.forEach(m=>m.setMap(null));renderOverviewMap(bottomPad0);return;}
  const places=daysData[current].places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
- daysData[current].places.forEach((p,i)=>{if(Number.isFinite(p.lat)&&Number.isFinite(p.lng))addMapMarker(p,isLodgingMovePlace(p)?'⌂':i+1,(current+1)+'일차 · '+p.name,isLodgingMovePlace(p)?'#0f766e':dayPinColor(current),i===selectedPlaceIndex?22:17,()=>openSavedPlaceCard(current,i),i===selectedPlaceIndex?900:100+i);});
+ const dayPinShown=spreadPinPositions(daysData[current].places.map((p,i)=>({lat:p.lat,lng:p.lng,scale:i===selectedPlaceIndex?22:17})));
+ daysData[current].places.forEach((p,i)=>{
+  if(!Number.isFinite(p.lat)||!Number.isFinite(p.lng))return;
+  const shown=dayPinShown[i],color=isLodgingMovePlace(p)?'#0f766e':dayPinColor(current);
+  if(shown&&shown.moved)addPinLeader(p,shown,color);
+  addMapMarker({...p,lat:shown?shown.lat:p.lat,lng:shown?shown.lng:p.lng},isLodgingMovePlace(p)?'⌂':i+1,(current+1)+'일차 · '+p.name,color,i===selectedPlaceIndex?22:17,()=>openSavedPlaceCard(current,i),i===selectedPlaceIndex?900:100+i);
+ });
  const dayEndpoints=lodgingEndpointsForDay(activeTrip,current);
  const dayLodging=dayEndpoints.end;
  [dayEndpoints.start,dayEndpoints.end].filter((lodging,index,arr)=>lodgingHasCoords(lodging)&&arr.findIndex(item=>item&&item.id===lodging.id)===index)
