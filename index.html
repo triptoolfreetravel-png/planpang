@@ -29,7 +29,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-389';
+window.__RP_BUILD='2026-12-15-390';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -337,6 +337,10 @@ setTimeout(function(){
   .transfer-card b{display:block;font-size:15px;margin-bottom:4px}
   .transfer-card span{display:block;color:#9a3412;font-size:12px;line-height:1.5;font-weight:700}
   .transfer-card small{display:block;color:var(--muted);margin-top:6px;font-weight:800}
+  .transfer-card{cursor:pointer;box-sizing:border-box}
+  .transfer-omio{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:11px}
+  .transfer-omio a{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:var(--blue);color:#fff;padding:9px 14px;font-size:12.5px;font-weight:900;text-decoration:none}
+  .transfer-omio .affiliate-note{margin-top:0;flex:1;min-width:180px}
   .city-option{width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:15px;padding:14px;margin:8px 0;font-weight:900}
   .city-option.active{border-color:var(--blue);background:var(--blue-soft);color:var(--blue)}
   .city-option span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -7063,6 +7067,17 @@ function transferSummary(t){
  if(!t||!Object.keys(t).length)return '';
  return [t.mode,t.code,t.depTime&&t.arrTime?t.depTime+' → '+t.arrTime:(t.depTime||t.arrTime),t.from&&t.to?t.from+' → '+t.to:(t.from||t.to),t.note].filter(Boolean).join(' · ');
 }
+function omioAvailableCity(city){
+ const center=actualCityCenter(city);
+ // 좌표를 모르면 지역을 단정하지 않고 이동 카드에서만 보여준다.
+ if(!center)return true;
+ const {lat,lng}=center;
+ const europe=lat>=35&&lat<=72&&lng>=-25&&lng<=45;
+ const japan=lat>=30&&lat<=46&&lng>=129&&lng<=146;
+ const australia=lat>=-44&&lat<=-10&&lng>=112&&lng<=154;
+ const brazil=lat>=-34&&lat<=6&&lng>=-74&&lng<=-34;
+ return europe||japan||australia||brazil;
+}
 function transferCardHtml(){
  const transfer=daysData[current]&&daysData[current].transfer;
  const summary=transferSummary(transfer);
@@ -7071,7 +7086,9 @@ function transferCardHtml(){
  if(!cityChanged&&!summary)return '';
  const title=(transfer&&transfer.title)||(prev?prev.name+' → '+city.name+' 이동':city.name+' 이동');
  const hint=summary?(isSampleReadOnly()?'예시 이동 일정이에요':'눌러서 수정하기'):'눌러서 입력하기 · 비워둬도 돼요';
- return `<button class="transfer-card" type="button" onclick="openTransferModal()"><b>${esc(title)}</b><span>${esc(summary||'기차·버스 등 이동 방법을 직접 입력해보세요')}</span><small>${hint}</small></button>`;
+ const omio=cityChanged&&omioAvailableCity(prev)&&omioAvailableCity(city)
+  ?`<div class="transfer-omio"><a href="https://omio.sjv.io/n40ob7" target="_blank" rel="noopener sponsored" onclick="event.stopPropagation()">기차·버스 표 보기</a><span class="affiliate-note">제휴 링크예요. 예약 시 트립툴이 수수료를 받을 수 있어요.</span></div>`:'';
+ return `<div class="transfer-card" role="button" tabindex="0" onclick="openTransferModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTransferModal()}"><b>${esc(title)}</b><span>${esc(summary||'기차·버스 등 이동 방법을 직접 입력해보세요')}</span><small>${hint}</small>${omio}</div>`;
 }
 
 // ── 도시 내 이동 시간 (도보·택시/대중교통) ─────────────────
