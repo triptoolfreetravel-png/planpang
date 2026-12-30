@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-397';
+window.__RP_BUILD='2026-12-15-398';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -855,6 +855,7 @@ setTimeout(function(){
   .country-info.planner{margin:0 0 10px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-width:100%;-webkit-overflow-scrolling:touch}.country-info.planner button{flex:0 0 auto;white-space:nowrap}
 
   .country-info button{background:#eef4ff;border:1px solid #dbe7ff;border-radius:999px;padding:5px 9px;font:inherit;font-size:11.5px;font-weight:800;color:#31527f;cursor:pointer}
+  .country-info-detail{display:contents}.country-info-detail[hidden]{display:none}.country-info-toggle .country-info-arrow{display:inline-block;margin-left:4px;transition:transform .16s ease}.country-info-toggle[aria-expanded="true"] .country-info-arrow{transform:rotate(180deg)}
   .country-info button:active{background:#dbe7ff}
   .travel-tools-modal .modal{width:min(560px,100%);max-height:92dvh}
   .travel-tools-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:4px 0 14px}
@@ -4423,6 +4424,13 @@ function loadCountryInfo(city){
  setTimeout(()=>{if(countryInfoCache.get(key)===promise)countryInfoCache.delete(key);},30*60*1000);
  return promise;
 }
+function togglePlannerCountryInfo(btn){
+ const detail=btn&&btn.parentElement?btn.parentElement.querySelector('.country-info-detail'):null;
+ if(!detail)return;
+ const open=detail.hidden;
+ detail.hidden=!open;
+ btn.setAttribute('aria-expanded',open?'true':'false');
+}
 function hydrateCountryInfo(root){
  if(!root)return;
  root.querySelectorAll('[data-country-info]').forEach(el=>{
@@ -4433,7 +4441,12 @@ function hydrateCountryInfo(root){
   loadCountryInfo({name,country,center:{lat:Number(lat),lng:Number(lng)},utcOffsetMinutes:utcOffset===''?null:Number(utcOffset)})
    .then(parts=>{
     if(el.dataset.countryInfo!==key)return;
-    el.innerHTML=parts.map(part=>'<button type="button" data-travel-tool="'+esc(part.type)+'" data-country-key="'+esc(key)+'" title="여행 도구 열기" onclick="event.preventDefault();event.stopPropagation();openTravelToolsFromKey(this.dataset.countryKey,this.dataset.travelTool)">'+esc(part.label)+'</button>').join('');
+    const chips=parts.map(part=>'<button type="button" data-travel-tool="'+esc(part.type)+'" data-country-key="'+esc(key)+'" title="여행 도구 열기" onclick="event.preventDefault();event.stopPropagation();openTravelToolsFromKey(this.dataset.countryKey,this.dataset.travelTool)">'+esc(part.label)+'</button>').join('');
+    if(el.id==='plannerCountryInfo'&&parts.length){
+     el.innerHTML='<button type="button" class="country-info-toggle" aria-expanded="false" onclick="event.preventDefault();event.stopPropagation();togglePlannerCountryInfo(this)">여행지 정보<span class="country-info-arrow" aria-hidden="true">▾</span></button><span class="country-info-detail" hidden>'+chips+'</span>';
+    }else{
+     el.innerHTML=chips;
+    }
    }).catch(()=>{});
  });
 }
