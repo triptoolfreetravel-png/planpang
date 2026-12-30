@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-394';
+window.__RP_BUILD='2026-12-15-395';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -148,7 +148,7 @@ setTimeout(function(){
   .map-wrap{position:relative;min-width:0}#map{position:absolute;inset:0;background:#e8eef5}
   .map-card{position:absolute;z-index:600;left:18px;top:18px;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border:1px solid rgba(230,234,240,.9);box-shadow:var(--shadow);border-radius:18px;padding:14px 16px;max-width:330px}
   .map-card b{display:block;font-size:15px;margin-bottom:4px}.map-card span{color:var(--muted);font-size:12px;line-height:1.45}
-  .map-actions{position:absolute;z-index:600;right:18px;top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px)}.map-actions button{box-shadow:0 10px 28px rgba(23,32,42,.14)}.map-actions .food-pin-toggle{border:1px solid var(--line);background:rgba(255,255,255,.94);color:#64748b;border-radius:999px;padding:9px 11px;font:inherit;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap}.map-actions .food-pin-toggle.active{background:#fff7ed;border-color:#fdba74;color:#9a3412}.map-actions .overview-toggle.active{background:#2563eb;border-color:#2563eb;color:#fff}.map-actions .my-location-btn{display:inline-flex;align-items:center;justify-content:center;padding:9px 11px}.map-actions .my-location-btn svg{width:18px;height:18px;display:block}
+  .map-actions{position:absolute;z-index:760;pointer-events:auto;right:18px;top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px)}.map-actions button{box-shadow:0 10px 28px rgba(23,32,42,.14)}.map-actions .food-pin-toggle{border:1px solid var(--line);background:rgba(255,255,255,.94);color:#64748b;border-radius:999px;padding:9px 11px;font:inherit;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap}.map-actions .food-pin-toggle.active{background:#fff7ed;border-color:#fdba74;color:#9a3412}.map-actions button.overview-toggle.active{background:#2563eb;border:1px solid #2563eb;color:#fff}.map-actions .my-location-btn{display:inline-flex;align-items:center;justify-content:center;padding:9px 11px}.map-actions .my-location-btn svg{width:18px;height:18px;display:block}
   .route-summary{position:absolute;z-index:600;left:18px;bottom:18px;display:flex;gap:8px}.pill{background:rgba(23,32,42,.92);color:#fff;border-radius:999px;padding:10px 13px;font-weight:800;font-size:12px;box-shadow:var(--shadow)}
   #map{background:linear-gradient(0deg,rgba(37,99,235,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(37,99,235,.07) 1px,transparent 1px),linear-gradient(160deg,#eef6ff,#e7f6ef);background-size:34px 34px,34px 34px,cover}#mapPins{position:absolute;inset:0}.map-pin{position:absolute;transform:translate(-50%,-50%);background:var(--blue);color:#fff;border:3px solid #fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font-weight:900;box-shadow:0 8px 20px rgba(23,32,42,.28)}.pin-label{background:var(--blue);color:#fff;border:3px solid #fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font-weight:900;box-shadow:0 8px 20px rgba(23,32,42,.28)}
   @media(max-width:860px){.app{height:100dvh;grid-template-rows:58px 1fr}header{padding:0 14px}.trip-title-wrap{display:none}main{display:block;position:relative}.map-wrap{position:absolute;inset:0}aside{position:absolute;z-index:700;left:10px;right:10px;bottom:10px;max-height:52%;border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);padding:16px}.hero h1{font-size:22px}.map-card{display:none}.map-actions{top:12px;right:12px}.route-summary{left:12px;bottom:auto;top:12px}.pill{padding:8px 10px}}
@@ -5437,7 +5437,7 @@ async function repairLodgingCoords(){
   }
   if(changed&&activeTrip===trip){
    setTripLodgings(trip,lodgings);
-   mapOverview=false;mapFitPending=true;
+   mapFitPending=true;
    render();renderTripList();
    syncInfoBudget('숙소 위치를 구글 장소 좌표로 다시 맞췄어요.');
   }
@@ -5990,12 +5990,10 @@ function ensureGoogleMap(){
 }
 function fitAllPlaces(){
  closePoiCard();closeSearchResults();
- if(mapOverview){mapOverview=false;mapFitPending=true;syncOverviewToggle();renderMap();return;}
- mapOverview=true;mapFitPending=true;syncOverviewToggle();
- // 모바일에서는 일정 시트를 가장 낮은 단계로 접어 핀이 가려지지 않게 한다.
- if(window.matchMedia&&window.matchMedia('(max-width:760px)').matches&&typeof applySheetRatio==='function')applySheetRatio(25);
- renderMap();
- setTimeout(()=>{if(mapOverview)renderMap();},280);
+ mapOverview=!mapOverview;mapFitPending=true;syncOverviewToggle();
+ if(mapOverview&&window.matchMedia&&window.matchMedia('(max-width:760px)').matches&&typeof applySheetRatio==='function')applySheetRatio(25);
+ if(!mapsReady||!gmap){ensureMapsInit();return;}
+ ensureGoogleMap();
 }
 function panToPlaceVisible(p,bottomPad,leftPad){
  // 핀이 하단 시트/왼쪽 카드에 가려지지 않도록 중심을 옮겨 핀을 보이는 영역 가운데에 둔다. 줌은 바꾸지 않는다.
@@ -6039,9 +6037,9 @@ function dashedLine(path,color='#2563eb',weight=4){
  });
  gpolylines.push(line);return line;
 }
-function fitMapBounds(bounds,bottomPad,minZoom){
+function fitMapBounds(bounds,bottomPad,maxZoom){
  gmap.fitBounds(bounds,{top:76,right:60,bottom:bottomPad,left:60});
- google.maps.event.addListenerOnce(gmap,'idle',()=>{if((gmap.getZoom()||0)<minZoom)gmap.setZoom(minZoom);});
+ if(maxZoom)google.maps.event.addListenerOnce(gmap,'idle',()=>{if((gmap.getZoom()||0)>maxZoom)gmap.setZoom(maxZoom);});
 }
 function renderOverviewMap(bottomPad){
  ensureTripCities(activeTrip);
@@ -6091,7 +6089,7 @@ function renderOverviewMap(bottomPad){
   dashedLine([from,to],'#f97316',5);
   bounds.extend({lat:from.lat,lng:from.lng});bounds.extend({lat:to.lat,lng:to.lng});hasPoint=true;
  }
- if(hasPoint)fitMapBounds(bounds,Math.min(bottomPad,220),10);
+ if(hasPoint&&mapFitPending)fitMapBounds(bounds,Math.min(bottomPad,220),15);
  mapFitPending=false;
 }
 let selectedPlaceIndex=-1;
@@ -6127,7 +6125,7 @@ function renderMap(options={}){
  clearMapOverlays();
  const mapEl0=document.querySelector('#map'),sheet0=document.querySelector('#screen-planner aside');
  const bottomPad0=mapEl0?Math.min((sheet0?sheet0.offsetHeight:0)+28,Math.round(mapEl0.clientHeight*0.82)):70;
- const plannerVisible=document.querySelector('#screen-planner').classList.contains('active')&&mapEl0&&mapEl0.clientHeight>0;
+ const plannerVisible=document.querySelector('#screen-planner').classList.contains('active')&&mapEl0&&mapEl0.clientHeight>0&&sharedMapMode==='planner';
  if(options.focusPlace)mapOverview=false;
  syncOverviewToggle();
  if(mapOverview&&plannerVisible){renderOverviewMap(bottomPad0);if(typeof renderFoodMarkers==='function')renderFoodMarkers();restoreSearchMarkers();return;}
@@ -6149,6 +6147,16 @@ function renderMap(options={}){
   ...(lodgingHasCoords(dayEndpoints.end)?[dayEndpoints.end]:[])
  ]:places;
  if(routePath.length>1)gpolyline=dashedLine(routePath,dayPinColor(current),4);
+ const prevCity=current>0?dayCity(activeTrip,current-1):null,curCity=dayCity(activeTrip,current);
+ const transferFrom=prevCity&&prevCity.name!==curCity.name?actualCityCenter(prevCity):null;
+ const transferTo=transferFrom?actualCityCenter(curCity):null;
+ if(transferFrom&&transferTo){
+  dashedLine([transferFrom,transferTo],'#f97316',5);
+  [[prevCity,transferFrom],[curCity,transferTo]].forEach(([city,center])=>{
+   if(!places.some(place=>Math.abs(place.lat-center.lat)<0.35&&Math.abs(place.lng-center.lng)<0.35))
+    addMapMarker({lat:center.lat,lng:center.lng,name:city.name,meta:'이동 도시'},city.name.slice(0,1),city.name,'#f97316',15,null,80);
+  });
+ }
  if(typeof renderFoodMarkers==='function')renderFoodMarkers();
  if(options.focusPlace){
   if(options.firstPlace){
@@ -6161,20 +6169,25 @@ function renderMap(options={}){
   }
   mapFitPending=false;
  }else if(mapFitPending&&plannerVisible){
-  if(!places.length&&(lodgingHasCoords(dayEndpoints.start)||lodgingHasCoords(dayEndpoints.end))){
+  if(transferFrom&&transferTo){
+   const bounds=new google.maps.LatLngBounds();
+   bounds.extend(transferFrom);bounds.extend(transferTo);
+   places.forEach(p=>bounds.extend({lat:p.lat,lng:p.lng}));
+   [dayEndpoints.start,dayEndpoints.end].forEach(lodging=>{if(lodgingHasCoords(lodging))bounds.extend({lat:lodging.lat,lng:lodging.lng});});
+   fitMapBounds(bounds,Math.min(bottomPad0,220),16);
+  }else if(!places.length&&(lodgingHasCoords(dayEndpoints.start)||lodgingHasCoords(dayEndpoints.end))){
    const lodgingCenter=dayEndpoints.end&&lodgingHasCoords(dayEndpoints.end)?dayEndpoints.end:dayEndpoints.start;
    gmap.setCenter({lat:lodgingCenter.lat,lng:lodgingCenter.lng});gmap.setZoom(15);
   }else if(!places.length){
    const c=cityCenterOf(dayCity());
-   gmap.setCenter({lat:c.lat,lng:c.lng});gmap.setZoom(c.zoom||12);
    const latDelta=0.045,lngDelta=0.06/Math.max(0.35,Math.cos(c.lat*Math.PI/180));
    const b=new google.maps.LatLngBounds({lat:c.lat-latDelta,lng:c.lng-lngDelta},{lat:c.lat+latDelta,lng:c.lng+lngDelta});
-   fitMapBounds(b,Math.min(bottomPad0,220),12);
+   fitMapBounds(b,Math.min(bottomPad0,220),14);
   }else{
    const bounds=new google.maps.LatLngBounds();
    places.forEach(p=>bounds.extend({lat:p.lat,lng:p.lng}));
    [dayEndpoints.start,dayEndpoints.end].forEach(lodging=>{if(lodgingHasCoords(lodging))bounds.extend({lat:lodging.lat,lng:lodging.lng});});
-   fitMapBounds(bounds,Math.min(bottomPad0,220),13);
+   fitMapBounds(bounds,Math.min(bottomPad0,220),16);
   }
   mapFitPending=false;
  }
@@ -9170,6 +9183,7 @@ async function saveLodgingInfo(lodgingId=''){
 }
 
 function render(options={}){
+ if(typeof syncOverviewToggle==='function')syncOverviewToggle();
  const sb=document.querySelector('#sampleBanner');if(sb)sb.hidden=!(activeTrip&&activeTrip.sample);
  const datesBtn=document.querySelector('#tripDatesMenuBtn');if(datesBtn)datesBtn.hidden=isSampleReadOnly();
  const customAddBtn=document.querySelector('#customPlaceAddBtn');if(customAddBtn)customAddBtn.hidden=isSampleReadOnly();
