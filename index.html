@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-402';
+window.__RP_BUILD='2026-12-15-404';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -6493,15 +6493,18 @@ async function runTextSearch(query){
  try{
   const {Place}=await google.maps.importLibrary('places');
   // '아리역'처럼 역 이름만 쳐도 찾도록 도시명을 함께 검색한다.
-  const textQuery=query.includes(city.name)?query:query+' '+city.name;
+  const cityC=cityCenterOf(city);
+  const nearCity=haversineMeters(center,cityC)<=50000;
+  const textQuery=(query.includes(city.name)||!nearCity)?query:query+' '+city.name;
   const {places}=await Place.searchByText({
    textQuery,
    fields:SEARCH_LIST_FIELDS,
-   locationBias:{center,radius:30000},
+   locationBias:{center,radius:20000},
    language:'ko',
    maxResultCount:10
   });
   const pairs=(places||[]).map(p=>({place:p,item:normalizeSearchPlace(p,center)})).filter(x=>x.item);
+  pairs.sort((a,b)=>(a.item.dist||0)-(b.item.dist||0));
   searchResultPlaces=pairs.map(x=>x.place);
   renderSearchResults("'"+query+"' 검색 결과",pairs.map(x=>x.item),
    pairs.length?'':'찾지 못했어요. 장소 이름을 조금 바꿔서 검색해보세요.');
@@ -6832,9 +6835,10 @@ function attachAutocomplete(){
   wrapSelector:'#placeSearch',
   // includedPrimaryTypes를 제한하지 않는다. 제한하면 역(transit_station)·공항 등이 빠질 수 있고,
   // 타입은 최대 5개까지만 지정할 수 있어 전체 장소를 담을 수 없다. 기본값이 모든 타입이다.
+  region:null,
   locationBias:()=>{
-   const c=cityCenterOf(dayCity());
-   return{center:{lat:c.lat,lng:c.lng},radius:30000};
+   const c=searchCenter();
+   return{center:{lat:c.lat,lng:c.lng},radius:20000};
   },
   onEnter:()=>runPlaceSearch(),
   onSelect:async(placePrediction)=>{
@@ -8561,9 +8565,10 @@ function attachLodgingAutocomplete(){
   region:null,
   inputSelector:'#lodgingSearchInput',
   wrapSelector:'#lodgingSearchWrap',
+  region:null,
   locationBias:()=>{
-   const c=cityCenterOf(dayCity());
-   return{center:{lat:c.lat,lng:c.lng},radius:30000};
+   const c=searchCenter();
+   return{center:{lat:c.lat,lng:c.lng},radius:20000};
   },
   onEnter:()=>runLodgingSearch(),
   onSelect:async(placePrediction)=>{
@@ -14338,7 +14343,7 @@ function renderImportPreview(){
   box.innerHTML=lines.length?`<div class="import-preview">${lines.join('')}<button class="primary create-submit" type="button" onclick="applyScreenshotImport()">${document.querySelector('#importTripSelect').value==='__new__'?'새 여행 만들고 넣기':'선택한 내용 일정에 넣기'}</button></div>`:'';
  }else{
   const places=(d.places||[]).filter(pl=>!isGenericImportPlace(pl)); d.places=places;
-  if(places.length)status.textContent=((d.source&&d.source.videoKindLabel)?d.source.videoKindLabel+'에서 ':'')+(d.city?d.city+' 장소 ':'')+places.length+'곳을 찾았어요. 넣을 장소를 골라주세요.'+(d.note?' '+d.note:'');
+  if(places.length)status.innerHTML=esc(((d.source&&d.source.videoKindLabel)?d.source.videoKindLabel+'에서 ':'')+(d.city?d.city+' 장소 ':'')+places.length+'곳을 찾았어요. 넣을 장소를 골라주세요.')+(d.note?'<ul style="margin:8px 0 0;padding-left:18px;line-height:1.6;font-weight:400">'+String(d.note).split('\n').filter(Boolean).map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>':'');
   else status.innerHTML=esc('확정할 장소를 찾지 못했어요.'+(d.note?' '+d.note:' 영상 설명을 같이 붙여넣어보세요.'))+(d.requestId?'<br><span style="opacity:.65;font-size:12px">문의 코드 '+esc(d.requestId)+'</span>':'');
   const hasSimilar=places.some(pl=>pl.similarCandidate);
   box.innerHTML=places.length?`<div class="import-preview">${hasSimilar?'<p style="margin:0 0 10px;line-height:1.55"><b>비슷하게 생긴 장소가 있어요.</b><br><small>간판이 없어 한 곳으로 확정하지 않았어요. 맞는 곳 하나만 골라주세요.</small></p>':''}<label class="import-select-all"><input type="checkbox" id="importSelectAll" onchange="toggleImportSelectAll(this)"><span>모두 선택</span><span class="import-select-count" id="importSelectCount"></span></label>${renderImportPlaceOptions(places)}<button class="primary create-submit" id="importApplyBtn" type="button" onclick="applyLinkImport()">${document.querySelector('#importTripSelect').value==='__new__'?'새 여행 만들고 넣기':'선택한 장소 일정에 넣기'}</button></div>`:'';
