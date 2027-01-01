@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-407';
+window.__RP_BUILD='2026-12-15-408';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -1540,7 +1540,7 @@ setTimeout(function(){
   <button class="back-btn" id="createBackBtn" onclick="createBack()">‹ 내 여행</button>
   <h1 id="createHeading">어디로 떠나세요?</h1><p class="sub">도시와 날짜만 정하면 지도에서 바로 동선을 짤 수 있어요. 나중에 언제든 바꿀 수 있습니다.</p>
   <div class="field-label"><label for="createTripTitle">여행 이름</label> <span style="color:var(--muted);font-size:13px">선택 · 비워두면 자동 제목</span></div><input class="text-input" id="createTripTitle" maxlength="60" placeholder="예: 엄마와 파리 여행" autocomplete="off">
-  <div class="field-label">도시 <span style="color:var(--muted);font-size:13px">여러 개 추가 가능</span></div><div class="create-hint">가고 싶은 도시를 검색해서 추가해보세요. 여러 도시도 순서대로 넣을 수 있어요.</div><div class="selected-cities" id="selectedCities"><div class="empty-state" style="padding:14px"><b>아직 도시가 없어요</b>검색하거나 아래 인기 도시를 눌러 추가해보세요.</div></div><div class="search" id="citySearchWrap" style="margin:0 0 12px"><input id="citySearch" placeholder="도시 검색해서 추가 (예: 리옹, 드레스덴)" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="city-grid" id="cityGrid"><button class="city">바르셀로나</button><button class="city ">파리</button><button class="city ">로마</button><button class="city ">프라하</button><button class="city ">런던</button><button class="city ">리스본</button><button class="city ">방콕</button><button class="city ">다낭</button><button class="city ">발리</button><button class="city ">싱가포르</button><button class="city ">호치민</button><button class="city ">치앙마이</button></div>
+  <div class="field-label">도시 <span style="color:var(--muted);font-size:13px">여러 개 추가 가능</span></div><div class="create-hint">가고 싶은 도시를 검색해서 추가해보세요. 여러 도시도 순서대로 넣을 수 있어요.</div><div class="selected-cities" id="selectedCities"><div class="empty-state" style="padding:14px"><b>아직 도시가 없어요</b>검색하거나 아래 인기 도시를 눌러 추가해보세요.</div></div><div class="search" id="citySearchWrap" style="margin:0 0 12px"><input id="citySearch" placeholder="도시 검색해서 추가 (예: 리옹, 드레스덴)" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="city-grid" id="cityGrid"><button class="city">오사카</button><button class="city">도쿄</button><button class="city">후쿠오카</button><button class="city">파리</button><button class="city">로마</button><button class="city">바르셀로나</button><button class="city">방콕</button><button class="city">다낭</button><button class="city">발리</button><button class="city">런던</button><button class="city">프라하</button><button class="city">싱가포르</button></div>
   <div class="field-label">여행 날짜</div><div class="date-grid"><div class="date-box"><label>출발</label><button class="date-button" id="startDateBtn" onclick="openCalendar('start')">12월 14일</button><input type="hidden" id="startDate" value="2026-12-14"></div><div class="date-box"><label>도착</label><button class="date-button" id="endDateBtn" onclick="openCalendar('end')">12월 16일</button><input type="hidden" id="endDate" value="2026-12-16"></div></div>
   <div class="create-allocation" id="createAllocation" hidden><div class="field-label">도시별 날짜 배정</div><div class="create-hint">구간 경계를 끌어서 도시마다 머무는 날짜 수를 조정해보세요.</div><div class="city-bar" id="createCityBar" aria-label="도시별 날짜 배정"></div></div>
   <div class="field-label">누구와 가세요?</div><div class="city-grid" id="groupGrid"><button class="city ">혼자</button><button class="city ">연인과</button><button class="city ">친구들과</button><button class="city ">가족과</button><button class="city ">부모님과</button><button class="city ">아이와</button></div><input class="text-input" id="groupText" placeholder="직접 입력 (예: 엄마와 둘이, 친구 4명)">
@@ -4246,6 +4246,10 @@ function myRealTripTourUrl(cityName){
  const name=String(cityName||'').trim();
  return 'https://www.myrealtrip.com/search?q='+encodeURIComponent(name?name+' 투어':'투어')+'&mkt_id='+MYREALTRIP_MKT_ID;
 }
+function myRealTripPlaceTourUrl(placeName,cityName){
+ const query=[String(placeName||'').trim(),String(cityName||'').trim()].filter(Boolean).join(' ');
+ return 'https://www.myrealtrip.com/search?q='+encodeURIComponent(query?query+' 투어':'투어')+'&mkt_id='+MYREALTRIP_MKT_ID;
+}
 function affiliateTourButton(cityName,label,extraClass='',showNote=true){
  return '<a class="affiliate-tour-link'+(extraClass?' '+extraClass:'')+'" href="'+esc(myRealTripTourUrl(cityName))+'" target="_blank" rel="noopener sponsored">'+esc(label)+'</a>'
   +(showNote?affiliateNoteHtml():'');
@@ -4842,10 +4846,15 @@ function placeBookingKind(p){
  if(p.officialBooking||OFFICIAL_BOOKING_ONLY.some(k=>name.includes(k))||/공홈|공식\s*홈페이지.*예약|공식\s*사이트.*예약/.test(meta))return 'official';
  // 맛집·카페·쇼핑·숙소·교통시설은 유명해도 투어/입장권 버튼을 붙이지 않는다.
  if(/맛집|카페|쇼핑|숙소/.test(tag)||p.cls==='food'||NON_BOOKING_PLACE_TYPES.has(primaryType))return '';
+ // 공원·광장·해변처럼 그냥 들어가는 무료 장소는 입장권을 팔지 않는다.
+ // 투어 보기만 남기고, 입장권·예약 필수라고 적힌 곳만 예외로 둔다.
+ const paidSignal=/입장권|티켓|예약\s*필수|사전\s*예약|유료\s*입장/.test(name+' '+meta);
+ const freeOpenTypes=new Set(['park','plaza','beach','bridge','fountain','sculpture','memorial','marina']);
+ if(!paidSignal&&(types.some(t=>freeOpenTypes.has(t))||/공원|광장|해변|해수욕장|산책로|강변|호숫가|분수|전망\s*데크/.test(name)||/산책/.test(tag)))return 'tour';
  if(types.some(t=>ATTRACTION_PLACE_TYPES.has(t)))return 'ticket';
  if(/관광|전망|랜드마크|명소|유적|문화|역사/.test(tag)||p.cls==='view')return 'ticket';
  // 타입이 저장되지 않은 기존 장소(예: 빅 벤·웨스트민스터 홀)도 이름으로 알아본다.
- if(/빅\s*벤|웨스트민스터|국회의사당|박물관|미술관|전망대|타워|테마파크|유니버설|디즈니|수족관|동물원|케이블카|곤돌라|유람선|크루즈|공연|뮤지컬|온천|궁전|왕궁|성당|사원|신사|유적|기념비|기념관|동상|분수|랜드마크|명소|광장|다리|공원|정원|해변|폭포|입장권|티켓|예약\s*필수|사전\s*예약/.test(name+' '+meta))return 'ticket';
+ if(/빅\s*벤|웨스트민스터|국회의사당|박물관|미술관|전망대|타워|테마파크|유니버설|디즈니|수족관|동물원|케이블카|곤돌라|유람선|크루즈|공연|뮤지컬|온천|궁전|왕궁|성당|사원|신사|유적|기념비|기념관|동상|랜드마크|명소|정원|폭포|입장권|티켓|예약\s*필수|사전\s*예약/.test(name+' '+meta))return 'ticket';
  return '';
 }
 function placeBookingHtml(p){
@@ -4854,10 +4863,12 @@ function placeBookingHtml(p){
  const kind=placeBookingKind(p);
  if(!kind&&!officialUrl)return '';
  if(kind==='official'&&!officialUrl)return '<div class="place-booking">공식 홈페이지에서 예약하는 곳이에요</div>';
+ const tourLink='<a href="'+esc(myRealTripPlaceTourUrl(p.name,cityName))+'" target="_blank" rel="noopener sponsored">투어 보기</a>';
+ if(kind==='tour'&&!officialUrl)return '<div class="place-booking"><span>예약</span>'+tourLink+'<span class="booking-tag">제휴</span></div>';
  const ticketButton=officialUrl
   ?'<a href="'+esc(officialUrl)+'" target="_blank" rel="noopener">공홈 예약</a>'
   :'<button type="button" data-ticket-choice data-ticket-query="'+esc(p.name||cityName)+'" data-ticket-city="'+esc(cityName)+'">입장권 보기</button>';
- return '<div class="place-booking"><span>예약</span><a href="'+esc(myRealTripTourUrl(cityName))+'" target="_blank" rel="noopener sponsored">투어 보기</a>'+ticketButton+'<span class="booking-tag">제휴</span></div>';
+ return '<div class="place-booking"><span>예약</span>'+tourLink+ticketButton+'<span class="booking-tag">제휴</span></div>';
 }
 function bookingChecklistHtml(trip=activeTrip){
  const groups=new Map();
@@ -4875,11 +4886,11 @@ function bookingChecklistHtml(trip=activeTrip){
    const dayCityName=(dayCity(trip,dayIndex)||{}).name||'';
    const officialUrl=freeOfficialBookingUrl(p,dayCityName);
    const seenKey=p.placeId||(normPlaceText(p.name)+'|'+normPlaceText(dayCityName));
-   if((!kind&&!officialUrl)||seen.has(seenKey))return;
+   if((!kind&&!officialUrl)||kind==='tour'||seen.has(seenKey))return;
    seen.add(seenKey);
    groupFor(dayIndex).push(kind==='official'&&!officialUrl
     ?'<li>'+esc(p.name)+' · 공식 홈페이지에서 예약해주세요</li>'
-    :'<li>'+esc(p.name)+' · '+(officialUrl?'<a href="'+esc(officialUrl)+'" target="_blank" rel="noopener">공홈 예약</a>':'<button type="button" data-ticket-choice data-ticket-query="'+esc(p.name)+'" data-ticket-city="'+esc(dayCityName)+'">입장권 보기</button>')+' · <a href="'+esc(myRealTripTourUrl(dayCityName))+'" target="_blank" rel="noopener sponsored">투어 보기</a></li>');
+    :'<li>'+esc(p.name)+' · '+(officialUrl?'<a href="'+esc(officialUrl)+'" target="_blank" rel="noopener">공홈 예약</a>':'<button type="button" data-ticket-choice data-ticket-query="'+esc(p.name)+'" data-ticket-city="'+esc(dayCityName)+'">입장권 보기</button>')+' · <a href="'+esc(myRealTripPlaceTourUrl(p.name,dayCityName))+'" target="_blank" rel="noopener sponsored">투어 보기</a></li>');
   });
  });
  const groupHtml=[...groups.entries()].sort((a,b)=>a[0]-b[0]).filter(([,items])=>items.length).map(([dayIndex,items])=>{
@@ -7655,7 +7666,8 @@ function requestTravelTime(a,b,mode,departureTime){
    const request={
     origin:directionsEndpoint(a),
     destination:directionsEndpoint(b),
-    travelMode:google.maps.TravelMode[mode]
+    travelMode:google.maps.TravelMode[mode],
+    provideRouteAlternatives:true
    };
    // 대중교통·택시는 여행 날짜 현지 오전 8시 기준이다.
    // 도보는 출발 시각 옵션이 없어 경로 시간만 계산된다.
@@ -7665,10 +7677,26 @@ function requestTravelTime(a,b,mode,departureTime){
     request.drivingOptions={departureTime:when,trafficModel:google.maps.TrafficModel.BEST_GUESS};
    }
    directionsService.route(request,(result,status)=>{
-    const leg=result&&result.routes&&result.routes[0]&&result.routes[0].legs&&result.routes[0].legs[0];
-    const duration=leg&&(leg.duration_in_traffic||leg.duration);
-    const seconds=duration&&duration.value;
-    if(status==='OK'&&Number.isFinite(seconds))resolve({status:'ok',minutes:Math.ceil(seconds/60)});
+    // 여러 경로 중 가장 짧은 것을 쓴다. 대중교통은 오전 8시 출발 기준으로
+    // 조회하므로 첫 차를 기다리는 시간까지 이동시간에 들어가 부풀려진다.
+    // 역까지 걷는 시간은 남기고, 차를 기다리는 시간만 빼서 실제 이동시간으로 맞춘다.
+    const legSeconds=leg=>{
+     const duration=leg&&(leg.duration_in_traffic||leg.duration);
+     let seconds=duration&&duration.value;
+     if(!Number.isFinite(seconds))return NaN;
+     if(mode==='TRANSIT'&&departureTime&&Array.isArray(leg.steps)){
+      const idx=leg.steps.findIndex(step=>step&&step.transit&&step.transit.departure_time&&step.transit.departure_time.value);
+      if(idx>=0){
+       const walkBefore=leg.steps.slice(0,idx).reduce((sum,step)=>sum+((step.duration&&step.duration.value)||0),0);
+       const wait=(new Date(leg.steps[idx].transit.departure_time.value).getTime()-departureTime.getTime())/1000-walkBefore;
+       if(wait>0&&wait<seconds)seconds-=wait;
+      }
+     }
+     return seconds;
+    };
+    const all=(result&&result.routes||[]).map(route=>route&&route.legs&&route.legs[0]).map(legSeconds).filter(Number.isFinite);
+    const seconds=all.length?Math.min(...all):NaN;
+    if(status==='OK'&&Number.isFinite(seconds))resolve({status:'ok',minutes:Math.max(1,Math.ceil(seconds/60))});
     else resolve({status:'error',googleStatus:status||'UNKNOWN'});
    });
   }catch(e){
@@ -9599,7 +9627,7 @@ function renderPlannerCityChips(){
  if(cur){cur.innerHTML=activeTrip.cities.map((c,ci)=>`<div class="city-option-wrap" data-drag-item><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(c.name)} 순서 변경 핸들" ${activeTrip.cities.length<2?'disabled':''}>≡</button><button class="city-option" type="button" onclick="closeAddCityModal();openDayCityModal(current)"><span>${ci+1}. ${esc(c.name)}</span><small>${esc(c.country||c.region||'')}</small></button><button class="icon" type="button" title="위로" aria-label="${esc(c.name)} 위로" ${ci===0?'disabled':''} onclick="moveTripCity(${ci},-1)">↑</button><button class="icon" type="button" title="아래로" aria-label="${esc(c.name)} 아래로" ${ci===activeTrip.cities.length-1?'disabled':''} onclick="moveTripCity(${ci},1)">↓</button><button class="city-option-delete" type="button" title="도시 삭제" aria-label="${esc(c.name)} 삭제" ${activeTrip.cities.length<=1?'disabled':''} onclick="event.stopPropagation();removeTripCity(${ci},'add')">삭제</button></div>`).join('');
  attachCityDrag(cur,reorderTripCity);}
  const wrap=document.querySelector('#plannerCityChips');if(!wrap)return;
- const names=Object.values(regionCities).flat().slice(0,12);
+ const names=POPULAR_CITIES.slice();
  wrap.innerHTML=names.map(name=>`<button class="city" type="button" onclick="addPlannerCityByName('${name}')">${name}</button>`).join('');
 }
 function addPlannerCityByName(name){
@@ -10360,6 +10388,8 @@ const aiBtnEl=document.querySelector('#aiBtn');if(aiBtnEl)aiBtnEl.onclick=()=>op
 let __resizeTimer=null;window.addEventListener('resize',()=>{clearTimeout(__resizeTimer);__resizeTimer=setTimeout(()=>{if(mapsReady&&gmap&&document.querySelector('#screen-planner').classList.contains('active')){google.maps.event.trigger(gmap,'resize');renderMap();}if(document.querySelector('#screen-home').classList.contains('active'))renderWorldMap();},200)});
 
 const regionCities={'유럽':['바르셀로나','파리','로마','프라하','런던','리스본'],'동남아':['방콕','다낭','발리','싱가포르','호치민','치앙마이'],'일본':['도쿄','오사카','후쿠오카','교토','삿포로','오키나와'],'호주':['시드니','멜버른','브리즈번','퍼스','골드코스트','케언스']};
+// 새 여행 첫 화면 인기 도시 12곳. 일본을 찾는 사람이 많아 오사카·도쿄·후쿠오카를 앞에 둔다.
+const POPULAR_CITIES=['오사카','도쿄','후쿠오카','파리','로마','바르셀로나','방콕','다낭','발리','런던','프라하','싱가포르'];
 let selectedRegion='',selectedCity='',selectedGroup='',selectedStyles=['맛집 중심'];
 let selectedCityCenter=null,selectedCountry='';
 let selectedCities=[];
@@ -10547,7 +10577,7 @@ function renderCreate(){
  if(imeComposing){pendingRenderCreate=true;return;} // 한글 조합 중에는 화면을 다시 그리지 않는다
  const q=(document.querySelector('#citySearch')?.value||'').trim();
  const allCities=Object.entries(regionCities).flatMap(([r,cities])=>cities.map(c=>({r,c})));
- const visible=q?allCities.filter(x=>x.c.includes(q)):allCities.slice(0,12);
+ const visible=q?allCities.filter(x=>x.c.includes(q)):POPULAR_CITIES.map(c=>({r:Object.keys(regionCities).find(r=>regionCities[r].includes(c))||'',c}));
  const selectedWrap=document.querySelector('#selectedCities');
  if(selectedWrap){
   selectedWrap.innerHTML=selectedCities.length?selectedCities.map((c,i)=>`<div class="selected-city" data-drag-item><button class="drag-handle" type="button" data-drag-handle title="끌어서 순서 변경" aria-label="${esc(c.name)} 순서 변경 핸들" ${selectedCities.length<2?'disabled':''}>≡</button><span class="order">${i+1}</span><b>${esc(c.name)}</b><small>${esc(c.country||c.region||'')}</small><button class="icon" type="button" title="위로" aria-label="${esc(c.name)} 위로" ${i===0?'disabled':''} onclick="moveSelectedCity(${i},-1)">↑</button><button class="icon" type="button" title="아래로" aria-label="${esc(c.name)} 아래로" ${i===selectedCities.length-1?'disabled':''} onclick="moveSelectedCity(${i},1)">↓</button><button class="city-delete" type="button" title="도시 삭제" aria-label="${esc(c.name)} 삭제" onclick="event.stopPropagation();removeSelectedCity(${i})">삭제</button></div>`).join(''):'<div class="empty-state" style="padding:14px"><b>아직 도시가 없어요</b>검색하거나 아래 인기 도시를 눌러 추가해보세요.</div>';
@@ -11502,7 +11532,9 @@ function routePlaceRole(p){
 function routePlaceFixed(p){
  if(!p||!Number.isFinite(p.lat)||!Number.isFinite(p.lng))return true;
  if(p.fixed||p.locked||p.routeFixed||isLodgingMovePlace(p)||isCustomPlace(p))return true;
- const text=String(p.meta||'')+' '+String(p.memo||'');
+ const text=String(p.name||'')+' '+String(p.meta||'')+' '+String(p.memo||'');
+ // 짐 찾기·귀국·출국처럼 하루 끝에 붙은 일정은 최적화로 앞으로 끌어오지 않는다.
+ if(/(짐\s*(찾|맡|보관)|귀국|출국|공항\s*(이동|출발|도착))/.test(text))return true;
  return /(예약|입장\s*시간|체크인|체크아웃|공항|기차|열차|버스|투어\s*집합|미팅)/.test(text)&&/\b([01]?\d|2[0-3]):[0-5]\d\b/.test(text);
 }
 function toggleRoutePin(i){
@@ -11594,7 +11626,21 @@ function optimizeCurrentDayRoute(){
  const beforeKm=routeKm(original),afterKm=routeKm(best);
  pushItineraryUndo('동선 최적화');
  lastRouteOptimization={dayIndex:current,places:original};
- day.places=best;mapOverview=false;mapFitPending=true;render();schedulePersistActiveTrip();
+ day.places=best;
+ // 순서만 바꾸면 카드 앞 시간이 옛 순서 그대로 남아 09:00 다음 16:30이 온다.
+ // 시작 시간부터 체류시간과 구간 이동시간으로 다시 이어 붙인다.
+ // 예약처럼 시간이 고정된 카드는 원래 시간을 지키고 그 뒤를 이어 계산한다.
+ let cursor=clockToMinutes(day.startTime||'09:00');
+ best.forEach((p,i)=>{
+  const m=String(p.meta||'').match(/^(\d{1,2}):([0-5]\d)(\s*·\s*)?/);
+  if(m&&routePlaceFixed(p)&&!p.routeFixed){
+   cursor=Math.max(cursor,(+m[1])*60+(+m[2]));
+  }else if(m){
+   p.meta=formatClock(cursor)+(m[3]?' · ':' ')+String(p.meta).slice(m[0].length);
+  }
+  cursor+=stayMinutesOf(p)+(i<best.length-1?travelMinutesBetween(day,p,best[i+1]):0);
+ });
+ mapOverview=false;mapFitPending=true;render();schedulePersistActiveTrip();
  const saved=Math.max(0,beforeKm-afterKm);
  showAppToast('동선대로 착 바꿨어요 😊'+(saved>=0.1?' 숙소 기준 약 '+saved.toFixed(1)+'km 줄었어요.':''),'되돌리기','undoItineraryChange()');
 }
