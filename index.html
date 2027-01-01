@@ -11207,20 +11207,45 @@ function lodgingMovePlacesFromCandidate(candidate,trip,dayIndex,city){
    '새 숙소에 체크인하고 짐을 풀어요'+(to.address?' · '+to.address:''),totalStay-pickupStay)
  ];
 }
+// 기준 도시가 아니라 근교 도시에 있는 대표 장소는 실제 도시로 검색한다.
+// 예: 오사카 일정에서 청수사를 요청해도 오사카 동명 사찰이 아니라 교토 기요미즈데라를 찾는다.
+const AI_PLACE_HOME_CITY={
+ '청수사':'교토','기요미즈데라':'교토','여우신사':'교토','후시미이나리':'교토',
+ '니넨자카':'교토','닌넨자카':'교토','산넨자카':'교토','기온':'교토','아라시야마':'교토'
+};
+function aiPlaceHomeCity(candidate,city){
+ const names=[candidate&&candidate.searchName,candidate&&candidate.localName,candidate&&candidate.name,candidate&&candidate.mustVisitFor].filter(Boolean);
+ for(const n of names){
+  const key=normPlaceText(n);
+  for(const [alias,home] of Object.entries(AI_PLACE_HOME_CITY)){
+   if(key.includes(normPlaceText(alias)))return home;
+  }
+  // 검색어에 다른 도시명이 따로 적혀 있으면 그 도시 장소다 (예: 기요미즈데라 교토).
+  for(const token of String(n).split(/\s+/)){
+   const tokenCity=canonicalCityName(token);
+   if(KNOWN_CITY_NAMES.has(tokenCity)&&tokenCity!==canonicalCityName(city&&city.name))return tokenCity;
+  }
+ }
+ return '';
+}
 function aiPlaceQueries(candidate,city){
  const names=[candidate.searchName,candidate.localName,candidate.name].filter(Boolean);
  const out=[];
  const push=n=>{if(n&&!out.includes(n))out.push(n);};
- names.forEach(n=>push([n,city.name].join(' ')));
- landmarkSearchVariants(candidate).forEach(v=>push([v,city.name].join(' ')));
- japaneseSearchVariants(candidate,city.name).forEach(v=>push(v));
+ // 근교 장소는 여행 도시명을 붙이지 않는다. 붙이면 같은 이름의 여행 도시 장소가 먼저 잡힌다.
+ const homeCity=aiPlaceHomeCity(candidate,city);
+ const queryCity=homeCity||city.name;
+ if(!homeCity&&candidate.allowFarPlace)names.forEach(n=>push(n)); // 요청한 근교 장소는 이름만으로 먼저 찾는다
+ names.forEach(n=>push([n,queryCity].join(' ')));
+ landmarkSearchVariants(candidate).forEach(v=>push([v,queryCity].join(' ')));
+ japaneseSearchVariants(candidate,queryCity).forEach(v=>push(v));
  names.forEach(n=>{
   const key=normPlaceText(n);
-  Object.entries(AI_PLACE_ALIASES).forEach(([k,vals])=>{if(key.includes(normPlaceText(k)))vals.forEach(v=>push([v,city.name].join(' ')));});
+  Object.entries(AI_PLACE_ALIASES).forEach(([k,vals])=>{if(key.includes(normPlaceText(k)))vals.forEach(v=>push([v,queryCity].join(' ')));});
   // 접미사를 붙였다 떼었다 하는 표기 변형
   ['박물관','언덕','대성당','탑'].forEach(suf=>{
-   if(n.endsWith(suf))push([n.slice(0,-suf.length).trim(),city.name].join(' '));
-   else push([n+suf,city.name].join(' '));
+   if(n.endsWith(suf))push([n.slice(0,-suf.length).trim(),queryCity].join(' '));
+   else push([n+suf,queryCity].join(' '));
   });
  });
  names.forEach(n=>push(n)); // 도시명 없는 검색은 마지막: 다른 도시 장소인지 확인용
@@ -11790,6 +11815,9 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
   const {Place}=await google.maps.importLibrary('places');
   if(!Place||!Place.searchByText)return null;
   const center=cityCenterOf(city);
+  // 청수사처럼 근교 도시 장소는 여행 도시가 아니라 실제 도시 중심으로 찾는다.
+  const homeCity=aiPlaceHomeCity(candidate,city);
+  const biasCenter=(homeCity&&CITY_CENTERS[homeCity])?CITY_CENTERS[homeCity]:center;
   // 표기 차이(루브르/루브르 박물관, 몽마르트언덕/사크레쾨르)도 찾도록 검색어를 바꿔가며 시도한다.
   if(isNonItineraryPlaceName(candidate.name)||isNonItineraryPlaceName(candidate.localName))return null;
   // 다른 도시명 자체를 적은 항목은 현재 도시의 동명 상호로 대체할 수 없다.
@@ -11800,20 +11828,33 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
   if(cached!==undefined){
    if(!cached)return null;
    if(cached.farPlace)return {farPlace:true,distanceKm:cached.distanceKm};
-   return {...cached,tag:correctedPlaceTag(cached,candidate.type||'관광'),cls:correctedPlaceClass(cached,candidate.type==='맛집'||candidate.type==='카페'?'food':''),cityName:city.name,aiReason:(candidate.notice?'['+candidate.notice+'] ':'')+(candidate.reason||''),mustVisitFor:candidate.mustVisitFor||'',aiGenerated:true,transitHub:!!candidate.transitHub,stayMinutes:candidate.stayMinutes||null};
+   return {...cached,tag:correctedPlaceTag(cached,candidate.type||'관광'),cls:correctedPlaceClass(cached,candidate.type==='맛집'||candidate.type==='카페'?'food':''),cityName:homeCity||city.name,aiReason:(candidate.notice?'['+candidate.notice+'] ':'')+(candidate.reason||''),mustVisitFor:candidate.mustVisitFor||'',aiGenerated:true,transitHub:!!candidate.transitHub,stayMinutes:candidate.stayMinutes||null};
   }
   const queries=aiPlaceQueries(candidate,city);
   let place=null,farDistanceKm=null;
   const seenPlaceIds=new Set();let detailAttempts=0;
+  // 요청한 장소·근교 장소는 첫 결과만 믿지 않는다. 같은 이름의 작은 장소가
+  // 먼저 잡힐 수 있어 이름 일치와 리뷰 수로 대표 장소를 고른다.
+  const pickBest=!!(candidate.mustVisit||candidate.allowFarPlace||homeCity);
+  const scoreFound=found=>{
+   const dn=normPlaceText(found.displayName||'');
+   const wanted=[candidate.name,candidate.localName,candidate.searchName].map(normPlaceText).filter(v=>v.length>=3);
+   Object.entries(AI_PLACE_ALIASES).forEach(([k,vals])=>{
+    if(wanted.some(w=>w.includes(normPlaceText(k))))vals.forEach(v=>wanted.push(normPlaceText(v)));
+   });
+   const nameScore=dn&&wanted.some(w=>dn.includes(w)||w.includes(dn))?2:0;
+   return nameScore+Math.log10((found.userRatingCount||0)+1)/3;
+  };
   for(const query of queries){
    if(place||detailAttempts>=CANDIDATE_DETAIL_MAX)break;
    // 검색어 변형은 무료 IDs Only로 찾고, 같은 장소는 상세 확인을 반복하지 않는다.
    const idPlaces=await searchCandidatePlaceIds(Place,{
     textQuery:query,
-    locationBias:{center:{lat:center.lat,lng:center.lng},radius:30000},
+    locationBias:{center:{lat:biasCenter.lat,lng:biasCenter.lng},radius:candidate.allowFarPlace&&!homeCity?50000:30000},
     language:'ko',
     maxResultCount:3
    });
+   const acceptable=[];
    for(const idPlace of idPlaces){
     if(detailAttempts>=CANDIDATE_DETAIL_MAX)break;
     if(seenPlaceIds.has(idPlace.id))continue;
@@ -11841,8 +11882,10 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
      const matched=wanted.some(w=>foundText.includes(w))||tokens.some(t=>foundText.includes(norm(t)));
      if(!matched)continue;
     }
+    if(pickBest){acceptable.push(found);continue;}
     place=found;break;
    }
+   if(!place&&acceptable.length)place=acceptable.sort((a,b)=>scoreFound(b)-scoreFound(a))[0];
   }
   if(!place){
    const miss=farDistanceKm!==null?{farPlace:true,distanceKm:farDistanceKm}:null;
@@ -11869,7 +11912,7 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
   }
   return {...verified,
    tag:correctedPlaceTag(verified,candidate.type||'관광'),cls:correctedPlaceClass(verified,candidate.type==='맛집'||candidate.type==='카페'?'food':''),
-   cityName:city.name,
+   cityName:homeCity||city.name,
    aiReason:(candidate.notice?'['+candidate.notice+'] ':'')+(candidate.reason||''),mustVisitFor:candidate.mustVisitFor||'',aiGenerated:true,transitHub:!!candidate.transitHub,
    stayMinutes:candidate.stayMinutes||null
   };
