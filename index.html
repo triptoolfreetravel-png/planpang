@@ -7846,11 +7846,57 @@ function travelMinutesBetween(day,a,b){
  });
  return candidates.length?Math.max(1,Math.round(Math.min(...candidates))):30;
 }
+function solarTimesFor(dateISO,lat,lng,utcOffsetMinutes){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(dateISO||'')||!Number.isFinite(lat)||!Number.isFinite(lng))return null;
+ const [y,m,d]=dateISO.split('-').map(Number);
+ const offset=Number.isFinite(utcOffsetMinutes)?utcOffsetMinutes:Math.round(lng/15)*60;
+ const rad=Math.PI/180,dayMs=86400000,J1970=2440588,J2000=2451545,J0=0.0009;
+ const noonUtcMs=Date.UTC(y,m-1,d,12,0)-offset*60000;
+ const days=(noonUtcMs/dayMs-0.5+J1970)-J2000;
+ const lw=rad*-lng,phi=rad*lat;
+ const cycle=Math.round(days-J0-lw/(2*Math.PI));
+ const approxTransit=h=>J0+(h+lw)/(2*Math.PI)+cycle;
+ const ds=approxTransit(0);
+ const meanAnomaly=rad*(357.5291+0.98560028*ds);
+ const eclipticLong=meanAnomaly+rad*(1.9148*Math.sin(meanAnomaly)+0.02*Math.sin(2*meanAnomaly)+0.0003*Math.sin(3*meanAnomaly))+rad*102.9372+Math.PI;
+ const declination=Math.asin(Math.sin(eclipticLong)*Math.sin(rad*23.4397));
+ const transitJ=J2000+ds+0.0053*Math.sin(meanAnomaly)-0.0069*Math.sin(2*eclipticLong);
+ const cosHour=(Math.sin(rad*-0.833)-Math.sin(phi)*Math.sin(declination))/(Math.cos(phi)*Math.cos(declination));
+ if(cosHour>1||cosHour<-1)return null;
+ const setApprox=approxTransit(Math.acos(cosHour));
+ const setJ=J2000+setApprox+0.0053*Math.sin(meanAnomaly)-0.0069*Math.sin(2*eclipticLong);
+ const riseJ=transitJ-(setJ-transitJ);
+ const toLocal=j=>{const local=new Date((j+0.5-J1970)*dayMs+offset*60000);return local.getUTCHours()*60+local.getUTCMinutes();};
+ return {sunrise:toLocal(riseJ),sunset:toLocal(setJ)};
+}
+function placeTimeKind(p){
+ if(p&&p.timeConstraint&&p.timeConstraint.kind)return p.timeConstraint.kind;
+ const t=String((p&&p.mustVisitFor)||'')+' '+String((p&&p.timeHint)||'');
+ if(/야경/.test(t))return 'night';
+ if(/노을|석양|일몰/.test(t))return 'sunset';
+ if(/일출|해돋이/.test(t))return 'sunrise';
+ if(/야시장|술집/.test(t))return 'nightmarket';
+ if(/아침/.test(t))return 'morning';
+ if(/오전/.test(t))return 'forenoon';
+ if(/오후/.test(t))return 'afternoon';
+ if(/저녁/.test(t))return 'evening';
+ return '';
+}
+function placeTimeWindow(day,p){
+ const kind=placeTimeKind(p);if(!kind)return null;
+ const solar=solarTimesFor(day&&day.dateISO,p&&p.lat,p&&p.lng,p&&p.utcOffsetMinutes);
+ const sunset=solar?solar.sunset:18*60,sunrise=solar?solar.sunrise:6*60+30;
+ const windows={sunrise:[sunrise-45,sunrise-10],morning:[360,690],forenoon:[480,720],afternoon:[720,1050],sunset:[sunset-60,sunset],evening:[1020,1290],night:[sunset+30,1410],nightmarket:[1080,1410]};
+ return windows[kind]||null;
+}
 function placeTimeRanges(day){
  if(!day||!Array.isArray(day.places))return [];
  let cursor=clockToMinutes(day.startTime||'09:00');
  return day.places.map((p,i)=>{
   const stay=stayMinutesOf(p);
+  // 시간 조건 장소는 조건 시작 전으로 당기지 않는다. 앞에서 기다린 것으로 계산한다.
+  const win=placeTimeWindow(day,p);
+  if(win)cursor=Math.max(cursor,win[0]);
   const range={start:cursor,end:cursor+stay,stay};
   cursor=range.end+(i<day.places.length-1?travelMinutesBetween(day,p,day.places[i+1]):0);
   return range;
@@ -11600,6 +11646,11 @@ function aiRouteMetrics(places){
 }
 let lastRouteOptimization=null;
 function routePlaceRole(p){
+ const kind=placeTimeKind(p);
+ if(kind==='sunset')return 'sunset';
+ if(kind==='night'||kind==='nightmarket'||kind==='evening')return 'night';
+ if(kind==='sunrise'||kind==='morning'||kind==='forenoon')return 'morning';
+ if(kind==='afternoon')return 'afternoon';
  const text=placeSearchText(p);
  if(/석양|일몰|노을|케착|sunset|kecak/.test(text))return 'sunset';
  if(/야경|night\s*view/.test(text))return 'night';
@@ -11638,7 +11689,9 @@ function optimizeCurrentDayRoute(){
  const fixedAt=new Map(original.map((p,i)=>[i,p]).filter(([,p])=>routePlaceFixed(p)));
  const movable=original.filter(p=>!routePlaceFixed(p));
  if(movable.length<2){showAppToast('고정된 장소가 많아 바꿀 순서가 없어요.');return;}
- const windows={breakfast:[450,600],lunch:[690,840],meal:[690,840],cafe:[840,1050],dinner:[1050,1230],sunset:[990,1170],night:[1080,1380]};
+ const solar=solarTimesFor(day.dateISO,center.lat,center.lng,city&&city.utcOffsetMinutes);
+ const sunsetMin=solar?solar.sunset:18*60;
+ const windows={breakfast:[450,600],lunch:[660,870],meal:[660,870],cafe:[840,1050],dinner:[1050,1200],sunset:[sunsetMin-60,sunsetMin],night:[sunsetMin+30,1410],morning:[360,720],afternoon:[720,1050]};
  const score=order=>{
   const metrics=aiRouteMetrics(order);
   let total=metrics.distanceKm+metrics.crossings*12;
@@ -11650,6 +11703,9 @@ function optimizeCurrentDayRoute(){
    if(win){
     const miss=arrival<win[0]?win[0]-arrival:(arrival>win[1]?arrival-win[1]:0);
     total+=miss*(['sunset','night','dinner'].includes(role)?0.5:['lunch','breakfast','meal'].includes(role)?0.3:0.06); // 야경·일몰·식사 시간대는 거리보다 우선해 지킨다
+    // 야경·노을이 점심 앞에 있으면 기다림으로 해결되지 않으므로 크게 벌점.
+    if(['sunset','night'].includes(role)&&order.slice(i+1).some(q=>['lunch','meal','breakfast'].includes(routePlaceRole(q))))total+=500;
+    if(role==='morning'&&order.slice(0,i).some(q=>['lunch','meal','dinner'].includes(routePlaceRole(q))))total+=500;
    }
    if(['breakfast','lunch','meal','dinner'].includes(role)&&['breakfast','lunch','meal','dinner'].includes(prevRole))total+=80;
    if(role==='sunset'&&order.slice(0,i).some(q=>routePlaceRole(q)==='dinner'))total+=80;
@@ -11659,7 +11715,7 @@ function optimizeCurrentDayRoute(){
    if(['lunch','meal'].includes(role)&&(i===0||i===order.length-1))total+=40;
    if(prev&&Number.isFinite(p.lat)&&['lunch','meal','dinner'].includes(role))total+=Math.max(0,aiDistanceKm(prev,p)-1.2)*10;
    total+=Math.abs(i-originalIndex.get(p))*0.002;
-   cursor=arrival+stayMinutesOf(p);prev=p;prevRole=role;
+   cursor=Math.max(arrival,win?win[0]:arrival)+stayMinutesOf(p);prev=p;prevRole=role;
   });
   return total;
  };
@@ -11712,13 +11768,16 @@ function optimizeCurrentDayRoute(){
  // 야경·일몰·식사가 원래 시간대를 벗어나게 되는 순서도 적용하지 않는다.
  const protectedMiss=order=>{
   let cursor=clockToMinutes(day.startTime||'09:00'),prev=anchorStart,miss=0;
-  order.forEach(p=>{
+  order.forEach((p,i)=>{
    const travel=prev&&Number.isFinite(p.lat)?Math.min(90,8+aiDistanceKm(prev,p)*12):15;
    const arrival=cursor+travel,role=routePlaceRole(p),win=windows[role];
-   if(win&&['sunset','night','dinner','lunch','breakfast','meal'].includes(role)){
-    miss+=arrival<win[0]?win[0]-arrival:(arrival>win[1]?arrival-win[1]:0);
+   if(win&&['sunset','night','dinner','lunch','breakfast','meal','morning'].includes(role)){
+    // 조건 시작 전 도착은 기다림으로 해결되지만, 점심 앞 야경은 순서 자체가 틀린 것이다.
+    if(arrival>win[1])miss+=arrival-win[1];
+    if(['sunset','night'].includes(role)&&order.slice(i+1).some(q=>['lunch','meal','breakfast'].includes(routePlaceRole(q))))miss+=500;
+    if(role==='morning'&&order.slice(0,i).some(q=>['lunch','meal','dinner'].includes(routePlaceRole(q))))miss+=500;
    }
-   cursor=arrival+stayMinutesOf(p);prev=p;
+   cursor=Math.max(arrival,win?win[0]:arrival)+stayMinutesOf(p);prev=p;
   });
   return miss;
  };
@@ -11731,6 +11790,8 @@ function optimizeCurrentDayRoute(){
  // 예약처럼 시간이 고정된 카드는 원래 시간을 지키고 그 뒤를 이어 계산한다.
  let cursor=clockToMinutes(day.startTime||'09:00');
  best.forEach((p,i)=>{
+  const win=placeTimeWindow(day,p);
+  if(win)cursor=Math.max(cursor,win[0]);
   const m=String(p.meta||'').match(/^(\d{1,2}):([0-5]\d)(\s*·\s*)?/);
   if(m&&routePlaceFixed(p)&&!p.routeFixed){
    cursor=Math.max(cursor,(+m[1])*60+(+m[2]));
@@ -11761,6 +11822,8 @@ async function finalizeAiDayOnServer(day,addedPlaces,anchor,city,inputs,flightPl
   date:day.dateISO||day.date||'',
   extraRequest:(inputs&&inputs.extraRequest)||'',
   mustVisit:(inputs&&inputs.mustVisitText)||'',flightPlan:flightPlan||null,
+  dayStartTime:day.startTime||'09:00',
+  utcOffsetMinutes:city&&Number.isFinite(city.utcOffsetMinutes)?city.utcOffsetMinutes:null,
   wantsBreakfast:/아침\s*식사|조식|브런치|breakfast|brunch/i.test(((inputs&&inputs.extraRequest)||'')+' '+((inputs&&inputs.mustVisitText)||'')),
   anchorStart:anchor&&anchor.start?{lat:anchor.start.lat,lng:anchor.start.lng}:null,
   anchorEnd:anchor&&anchor.end?{lat:anchor.end.lat,lng:anchor.end.lng}:null,
@@ -11771,6 +11834,8 @@ async function finalizeAiDayOnServer(day,addedPlaces,anchor,city,inputs,flightPl
    // null은 필드 누락, 숫자는 명시된 값이다. 0을 누락으로 바꾸지 않는다.
    rating:finiteOrNull(place.rating),userRatingCount:finiteOrNull(place.userRatingCount),
    added:addedSet.has(place),must:!!place.mustVisitFor,fixed:!!place.routeFixed,
+   mustVisitFor:place.mustVisitFor||'',timeHint:place.timeHint||'',
+   utcOffsetMinutes:finiteOrNull(place.utcOffsetMinutes),
    remote:isRemoteAnchorPlace(place,city),lodgingMove:isLodgingMovePlace(place),
    lodgingMoveRole:place.lodgingMoveRole||'',transitHub:isTransitHubPlace(place),
    aiOrderIndex:finiteOrNull(place.aiOrderIndex),stayMinutes:finiteOrNull(place.stayMinutes),openingPeriods:Array.isArray(place.openingPeriods)?place.openingPeriods:null
@@ -11797,6 +11862,13 @@ async function finalizeAiDayOnServer(day,addedPlaces,anchor,city,inputs,flightPl
   });
  }
  removed.askUserAboutTightDay=!!decision.askUserAboutTightDay;
+ removed.timeWarnings=Array.isArray(decision.timeWarnings)?decision.timeWarnings:[];
+ if(decision.timeConstraints&&typeof decision.timeConstraints==='object'){
+  Object.entries(decision.timeConstraints).forEach(([key,constraint])=>{
+   const place=byKey.get(key);
+   if(place&&constraint){place.timeConstraint=constraint;place.timeHint=constraint.label||place.timeHint||'';}
+  });
+ }
  const removedSet=new Set(removed);
  const ordered=decision.orderedKeys.map(key=>byKey.get(key)).filter(place=>place&&!removedSet.has(place));
  // 서버 응답에 빠진 장소가 있으면 임의로 지우지 않고 뒤에 보존한다.
@@ -11830,7 +11902,7 @@ async function verifyAiPlace(candidate,city,strictName=false){
  const key=[city&&city.name,strictName?'strict':'',candidate&&candidate.allowFarPlace?'far':'',normPlaceText(candidate&&(candidate.localName||candidate.name||candidate.searchName||''))].join('|');
  if(key&&verifyAiPlaceInflight.has(key)){
   const shared=await verifyAiPlaceInflight.get(key);
-  return shared?{...shared,tag:correctedPlaceTag(shared,candidate.type||shared.tag||'관광'),cls:correctedPlaceClass(shared,candidate.type==='맛집'||candidate.type==='카페'?'food':''),aiReason:(candidate.notice?'['+candidate.notice+'] ':'')+(candidate.reason||shared.aiReason||''),mustVisitFor:candidate.mustVisitFor||shared.mustVisitFor||'',stayMinutes:candidate.stayMinutes||shared.stayMinutes||null}:shared;
+  return shared?{...shared,tag:correctedPlaceTag(shared,candidate.type||shared.tag||'관광'),cls:correctedPlaceClass(shared,candidate.type==='맛집'||candidate.type==='카페'?'food':''),aiReason:(candidate.notice?'['+candidate.notice+'] ':'')+(candidate.reason||shared.aiReason||''),mustVisitFor:candidate.mustVisitFor||shared.mustVisitFor||'',timeHint:candidate.timeHint||'',timeConstraint:candidate.timeConstraint||null,stayMinutes:candidate.stayMinutes||shared.stayMinutes||null}:shared;
  }
  const promise=verifyAiPlaceInner(candidate,city,strictName);
  if(key)verifyAiPlaceInflight.set(key,promise);
@@ -11857,7 +11929,7 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
   if(cached!==undefined){
    if(!cached)return null;
    if(cached.farPlace)return {farPlace:true,distanceKm:cached.distanceKm};
-   return {...cached,tag:correctedPlaceTag(cached,candidate.type||'관광'),cls:correctedPlaceClass(cached,candidate.type==='맛집'||candidate.type==='카페'?'food':''),cityName:homeCity||city.name,aiReason:(candidate.notice?'['+candidate.notice+'] ':'')+(candidate.reason||''),mustVisitFor:candidate.mustVisitFor||'',aiGenerated:true,transitHub:!!candidate.transitHub,stayMinutes:candidate.stayMinutes||null};
+   return {...cached,tag:correctedPlaceTag(cached,candidate.type||'관광'),cls:correctedPlaceClass(cached,candidate.type==='맛집'||candidate.type==='카페'?'food':''),cityName:homeCity||city.name,aiReason:(candidate.notice?'['+candidate.notice+'] ':'')+(candidate.reason||''),mustVisitFor:candidate.mustVisitFor||'',timeHint:candidate.timeHint||'',timeConstraint:candidate.timeConstraint||null,aiGenerated:true,transitHub:!!candidate.transitHub,stayMinutes:candidate.stayMinutes||null};
   }
   const queries=aiPlaceQueries(candidate,city);
   let place=null,farDistanceKm=null,ambiguousQuestion='';
@@ -11979,7 +12051,7 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
   return {...verified,
    tag:correctedPlaceTag(verified,candidate.type||'관광'),cls:correctedPlaceClass(verified,candidate.type==='맛집'||candidate.type==='카페'?'food':''),
    cityName:homeCity||city.name,
-   aiReason:(candidate.notice?'['+candidate.notice+'] ':'')+(candidate.reason||''),mustVisitFor:candidate.mustVisitFor||'',aiGenerated:true,transitHub:!!candidate.transitHub,
+   aiReason:(candidate.notice?'['+candidate.notice+'] ':'')+(candidate.reason||''),mustVisitFor:candidate.mustVisitFor||'',timeHint:candidate.timeHint||'',timeConstraint:candidate.timeConstraint||null,aiGenerated:true,transitHub:!!candidate.transitHub,
    stayMinutes:candidate.stayMinutes||null,ambiguousQuestion
   };
  }catch(e){
@@ -12080,6 +12152,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
     lodgings:tripLodgings(trip).map(lodgingWithoutAmount),
     flights:flightsWithoutAmount(tripFlights(trip)),
     cityCenter:(()=>{const c=cityCenterOf(city);return {name:city.name,lat:c.lat,lng:c.lng};})(),
+    utcOffsetMinutes:Number.isFinite(city.utcOffsetMinutes)?city.utcOffsetMinutes:null,
     existingPlaces:day.places.map(p=>p.name),pinnedPlaces:day.places.filter(p=>p.routeFixed).map(p=>p.name),existingCount:day.places.length,
     fillScope:fillScope||'day',
     tripDayIndex:dayIndex+1,
@@ -12499,6 +12572,9 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    if(finalizedRemovedAll.askUserAboutTightDay){
     aiAskUserNotice='<p>요청한 곳은 모두 넣었어요. 다만 하루가 많이 빡빡해요. 한 곳을 다른 날짜로 옮길지, 머무는 시간을 더 줄일지 골라주세요.</p>';
    }
+   (finalizedRemovedAll.timeWarnings||[]).forEach(warning=>{
+    aiAskUserNotice+='<p>'+esc(warning)+'</p>';
+   });
    ambiguousQuestions.forEach(q=>{aiAskUserNotice+='<p>같은 이름의 장소가 두 곳이라 확인이 필요해요. '+esc(q)+' 다른 곳이면 장소명을 도시와 함께 적어 다시 요청해주세요.</p>';});
    // 손님이 요청한 곳은 최종 판정에서도 빼지 않는다. 서버가 뺐으면 되돌린다.
    const finalizedRemoved=[];
