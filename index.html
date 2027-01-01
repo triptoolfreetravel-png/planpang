@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-408';
+window.__RP_BUILD='2026-12-15-409';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -4839,8 +4839,22 @@ function placeTagFromTypes(types){
  if(list.some(t=>ATTRACTION_PLACE_TYPES.has(t)))return '관광지';
  return '저장됨';
 }
+// 분류가 아니라 장소별 유료 여부로 본다. 무료로 그냥 들어가는 곳은
+// 사원·미술관 분류여도 입장권 버튼을 붙이지 않고 투어 보기만 남긴다.
+const FREE_ENTRY_NO_TICKET=[
+ {names:['에라완 사원','에라완 신전','Erawan Shrine'],cities:['방콕','Bangkok']},
+ {names:['방콕 예술문화센터','방콕예술문화센터','Bangkok Art and Culture Centre','Bangkok Art and Culture Center','BACC'],cities:['방콕','Bangkok']},
+ {names:['도톤보리 글리코상','글리코상','글리코 사인','글리코 러닝맨','Glico Sign','Glico Running Man'],cities:['오사카','Osaka']}
+];
+function isFreeEntryPlace(p){
+ const name=bookingNameKey(p&&p.name);
+ if(!name)return false;
+ const where=bookingNameKey([p&&p.cityName,p&&p.address,p&&p.meta].filter(Boolean).join(' '));
+ return FREE_ENTRY_NO_TICKET.some(e=>e.names.some(n=>name.includes(bookingNameKey(n)))&&(!where||e.cities.some(c=>where.includes(bookingNameKey(c)))));
+}
 function placeBookingKind(p){
  if(!p||isCustomPlace(p)||isLodgingMovePlace(p))return '';
+ if(isFreeEntryPlace(p))return 'tour';
  const name=String(p.name||''),meta=String(p.meta||''),tag=String(p.tag||'');
  const types=placeTypesOf(p),primaryType=types[0]||'';
  if(p.officialBooking||OFFICIAL_BOOKING_ONLY.some(k=>name.includes(k))||/공홈|공식\s*홈페이지.*예약|공식\s*사이트.*예약/.test(meta))return 'official';
@@ -7560,7 +7574,7 @@ function paintTravelLine(el){
  if(!textEl)return;
  const labelPrefix=el.dataset.travelLabel?el.dataset.travelLabel+' · ':'';
  if(travelServiceUnavailable){
-  textEl.textContent=labelPrefix+'이동 시간을 불러오지 못했어요';
+  textEl.textContent=labelPrefix+'이동 시간은 구글지도에서 확인';
   return;
  }
  const walkOk=walk&&walk.status==='ok',transitOk=transit&&transit.status==='ok';
@@ -7592,8 +7606,9 @@ function paintTravelLine(el){
   textEl.textContent=labelPrefix+'이동 시간 계산 중…';
  }else{
   // 기본 수단 조회가 실패해도 다른 수단으로 자동 대체하지 않는다.
-  // 실패 문구 대신 중립 표기만 남기고, 다른 수단은 +버튼으로 고른다.
-  textEl.textContent=labelPrefix+'이동 시간';
+  // 도보 값으로 대신 채우지도 않는다. 숫자 없이 구글지도 확인만 안내하고,
+  // 다른 수단은 +버튼으로 고른다. 줄 전체가 구글지도 길찾기 링크다.
+  textEl.textContent=labelPrefix+'이동 시간은 구글지도에서 확인';
  }
  const modesEl=el.querySelector('[data-travel-modes]');
  if(modesEl){
@@ -7694,10 +7709,16 @@ function requestTravelTime(a,b,mode,departureTime){
      }
      return seconds;
     };
-    const all=(result&&result.routes||[]).map(route=>route&&route.legs&&route.legs[0]).map(legSeconds).filter(Number.isFinite);
+    // 일본처럼 구글 API가 대중교통 경로를 주지 않는 지역에서는 도보만으로
+    // 이뤄진 경로가 돌아와 대중교통 시간이 도보 시간과 똑같이 보였다.
+    // 실제 전철·버스 구간(transit step)이 있는 경로만 대중교통으로 인정한다.
+    // (일본 환승은 NAVITIME 등 별도 API 검토 대상 — 지금은 붙이지 않는다)
+    const legs=(result&&result.routes||[]).map(route=>route&&route.legs&&route.legs[0])
+     .filter(leg=>leg&&(mode!=='TRANSIT'||(Array.isArray(leg.steps)&&leg.steps.some(step=>step&&step.transit))));
+    const all=legs.map(legSeconds).filter(Number.isFinite);
     const seconds=all.length?Math.min(...all):NaN;
     if(status==='OK'&&Number.isFinite(seconds))resolve({status:'ok',minutes:Math.max(1,Math.ceil(seconds/60))});
-    else resolve({status:'error',googleStatus:status||'UNKNOWN'});
+    else resolve({status:'error',googleStatus:status==='OK'?'NO_TRANSIT_STEP':(status||'UNKNOWN')});
    });
   }catch(e){
    console.info('[routepang] 이동 시간 계산 실패',e);
@@ -11566,7 +11587,7 @@ function optimizeCurrentDayRoute(){
    const arrival=cursor+travel,role=routePlaceRole(p),win=windows[role];
    if(win){
     const miss=arrival<win[0]?win[0]-arrival:(arrival>win[1]?arrival-win[1]:0);
-    total+=miss*(['sunset','dinner','lunch'].includes(role)?0.12:0.06); // 식사·석양 시간대는 거리보다 우선해 지킨다
+    total+=miss*(['sunset','night','dinner'].includes(role)?0.5:['lunch','breakfast','meal'].includes(role)?0.3:0.06); // 야경·일몰·식사 시간대는 거리보다 우선해 지킨다
    }
    if(['breakfast','lunch','meal','dinner'].includes(role)&&['breakfast','lunch','meal','dinner'].includes(prevRole))total+=80;
    if(role==='sunset'&&order.slice(0,i).some(q=>routePlaceRole(q)==='dinner'))total+=80;
@@ -11624,6 +11645,22 @@ function optimizeCurrentDayRoute(){
  if(!changed){showAppToast('이미 동선이 잘 정리돼 있어요 😊');return;}
  const routeKm=order=>aiRouteMetrics(order).distanceKm+(order.length?aiDistanceKm(anchorStart,order[0])+aiDistanceKm(order[order.length-1],anchorEnd):0);
  const beforeKm=routeKm(original),afterKm=routeKm(best);
+ // 최적화 결과가 기존보다 길면 순서를 바꾸지 않는다.
+ if(afterKm>beforeKm+0.05){showAppToast('지금 순서가 더 짧아서 그대로 뒀어요 😊');return;}
+ // 야경·일몰·식사가 원래 시간대를 벗어나게 되는 순서도 적용하지 않는다.
+ const protectedMiss=order=>{
+  let cursor=clockToMinutes(day.startTime||'09:00'),prev=anchorStart,miss=0;
+  order.forEach(p=>{
+   const travel=prev&&Number.isFinite(p.lat)?Math.min(90,8+aiDistanceKm(prev,p)*12):15;
+   const arrival=cursor+travel,role=routePlaceRole(p),win=windows[role];
+   if(win&&['sunset','night','dinner','lunch','breakfast','meal'].includes(role)){
+    miss+=arrival<win[0]?win[0]-arrival:(arrival>win[1]?arrival-win[1]:0);
+   }
+   cursor=arrival+stayMinutesOf(p);prev=p;
+  });
+  return miss;
+ };
+ if(protectedMiss(best)>protectedMiss(original)+1){showAppToast('야경·일몰·식사 시간대를 지키려고 지금 순서를 그대로 뒀어요 😊');return;}
  pushItineraryUndo('동선 최적화');
  lastRouteOptimization={dayIndex:current,places:original};
  day.places=best;
