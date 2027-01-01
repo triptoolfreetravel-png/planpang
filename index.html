@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-410';
+window.__RP_BUILD='2026-12-15-411';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -11155,7 +11155,14 @@ const AI_PLACE_ALIASES={
  '트래비분수':['트레비 분수','Trevi Fountain'],
  '트레비분수':['트레비 분수','Trevi Fountain'],
  '콜로세움':['콜로세움','Colosseum'],
- '피렌체':['피렌체','Florence']
+ '피렌체':['피렌체','Florence'],
+ '청수사':['기요미즈데라','Kiyomizu-dera','Kiyomizu'],
+ '기요미즈데라':['기요미즈데라','Kiyomizu-dera','Kiyomizu'],
+ '여우신사':['후시미 이나리','후시미이나리','Fushimi Inari'],
+ '후시미이나리':['후시미 이나리','Fushimi Inari'],
+ '니넨자카':['니넨자카','닌넨자카','Ninenzaka'],
+ '닌넨자카':['니넨자카','닌넨자카','Ninenzaka'],
+ '산넨자카':['산넨자카','Sannenzaka']
 };
 function normPlaceText(v){return String(v||'').toLowerCase().replace(/[\s·・,.'’\-]/g,'').replace(/트래비/g,'트레비');}
 // 꼭 가고 싶은 곳에 다른 도시명 자체를 적은 경우(예: 호찌민 일정에 하노이)는
@@ -11224,7 +11231,7 @@ function parseMustVisitItems(text){
  let parts=raw.split(/[,，;；\/\n]+|그리고/).map(v=>v.trim()).filter(Boolean);
  // 쉼표 없이 공백으로 나열한 경우(예: 루브르 몽마르트언덕) 토큰별로 본다.
  // 사그라다 파밀리아처럼 한 장소인 경우는 중복 확인으로 걸러진다.
- if(parts.length===1&&/\s/.test(parts[0])){
+ if(parts.length===1&&/\s/.test(parts[0])&&!/[A-Za-z]/.test(parts[0])){
   const toks=parts[0].split(/\s+/).filter(v=>v.length>=2);
   const suffix=new Set(['궁전','박물관','대성당','성당','시장','공원','전망대','언덕','해변','사원','신사','미술관','동물원','수족관','광장','거리','마을','섬','호수','폭포','다리','역','공항','온천','정원','파밀리아','성','탑','궁','절']);
   parts=[];
@@ -11254,7 +11261,8 @@ function parseExtraRequestedPlaces(text){
    const cleaned=part.trim().replace(/\s*(?:다|모두|전부)$/,'').trim();
    const tokens=cleaned.split(/\s+/).filter(Boolean);
    const suffix=new Set(['궁전','박물관','대성당','성당','시장','공원','전망대','언덕','해변','사원','신사','미술관','동물원','수족관','광장','거리','마을','섬','호수','폭포','다리','역','공항','온천','정원','파밀리아','성','탑','궁','절']);
-   if(tokens.length>=3){
+   // 영문 장소명은 단어 수와 무관하게 한 이름이다. 쪼개지 않는다.
+   if(tokens.length>=3&&!/[A-Za-z]/.test(cleaned)){
     const parts=[];
     tokens.forEach(token=>{
      if(parts.length&&suffix.has(token))parts[parts.length-1]+=' '+token;
@@ -11309,7 +11317,8 @@ function expandAiExcludedItems(items,requestedItems=[]){
   if(contained.length>=2){contained.forEach(item=>push(item,entry.reason));return;}
   const tokens=entry.name.replace(/\s*(?:다|모두|전부)$/,'').split(/\s+/).filter(Boolean);
   const suffix=new Set(['궁전','박물관','대성당','성당','시장','공원','전망대','언덕','해변','사원','신사','미술관','동물원','수족관','광장','거리','마을','섬','호수','폭포','다리','역','공항','온천','정원','파밀리아','성','탑','궁','절']);
-  if(tokens.length>=3){
+  // 영문 장소명(Gion Duck Noodles 등)은 한 이름이라 단어별로 쪼개지 않는다.
+  if(tokens.length>=3&&!/[A-Za-z]/.test(entry.name)){
    const parts=[];
    tokens.forEach(token=>{
     if(parts.length&&suffix.has(token))parts[parts.length-1]+=' '+token;
@@ -12130,12 +12139,14 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
     noteSkipped(verified.name,'이미 일정에 있어 중복으로 넣지 않았어요');continue;
    }
    if(!transitHub&&verifiedCandidates.some(v=>(verified.placeId&&v.place.placeId===verified.placeId)||v.place.name===verified.name||isDuplicatePlacePair(v.place,verified,city.name))){noteSkipped(verified.name,'같은 장소가 이미 후보에 있어 중복으로 넣지 않았어요');continue;}
-   if(!verified.mustVisitFor){
-    const matched=mustItems.find(item=>mustItemRepresented(item,[verified],city));
-    if(matched)verified.mustVisitFor=matched;
-   }
+   // 손님이 요청한 곳은 별칭 표기(청수사=기요미즈데라)까지 맞춰 must로 확정한다.
+   // must 표시가 빠지면 뒤 단계 규칙이 요청 장소를 빼버릴 수 있다.
+   const requestedMatch=requestedItems.find(item=>normPlaceText(item)===normPlaceText(candidate.mustVisitFor)
+    ||mustItemRepresented(item,[{name:candidate.name,mustVisitFor:candidate.mustVisitFor||''}],city)
+    ||mustItemRepresented(item,[verified],city));
+   if(requestedMatch)verified.mustVisitFor=requestedMatch;
    verifiedCandidates.push({candidate,place:verified,places:[verified],
-    must:!!candidate.mustVisit||mustItems.some(item=>mustItemRepresented(item,[verified],city)),selectedAnchor:isSelectedCandidate(candidate),
+    must:!!candidate.mustVisit||!!requestedMatch,selectedAnchor:isSelectedCandidate(candidate),
     remote:isRemoteAnchorPlace(verified,city)});
   }
   if(selectedAnchor&&!verifiedCandidates.some(v=>v.selectedAnchor)
@@ -12170,13 +12181,24 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    const matchedItem=mustItems.find(item=>mustItemRepresented(item,[verified],city));
    // 베르사유처럼 먼 중심지는 다른 중심지나 시내 꼭 가고 싶은 곳이 여럿이면
    // 마지막에 끼워 넣지 말고 제외하고 안내한다.
-   if(entry.remote&&!entry.selectedAnchor&&(hasCityAnchor||otherMustCount(verified)>=2)){
+   // 손님이 요청한 곳은 원거리라는 이유로 빼지 않는다. 요청이 규칙보다 우선이다.
+   if(entry.remote&&!entry.must&&!entry.selectedAnchor&&(hasCityAnchor||otherMustCount(verified)>=2)){
     if(matchedItem)mustExcluded.push(matchedItem);
     noteSkipped(matchedItem||verified.name,'하루 중심지와 방향이 달라 다른 날짜가 좋아요');
     continue;
    }
    if(entry.must&&!entry.lodgingMove&&mustCount()>=10){mustExcluded.push(matchedItem||verified.name);noteSkipped(matchedItem||verified.name,'하루에 넣을 수 있는 곳을 넘어 다른 날짜가 좋아요');continue;}
    const entryPlaces=entry.places||[verified];
+   // 하루가 꽉 찼으면 요청 장소를 빼지 말고 요청하지 않은 AI 장소를 빼서 자리를 만든다.
+   while(entry.must&&day.places.length+entryPlaces.length>dayPlaceCap()){
+    const idx=addedThisRun.map((a,i)=>a.must?-1:i).filter(i=>i>=0).pop();
+    if(idx===undefined)break;
+    const removed=addedThisRun.splice(idx,1)[0].place;
+    day.places=day.places.filter(pl=>pl!==removed);
+    if(removed.placeId)existingIds.delete(removed.placeId);
+    existingNames.delete(removed.name);added--;
+    noteSkipped(removed.name,'요청한 곳을 넣으려고 뺐어요');
+   }
    if(day.places.length+entryPlaces.length>dayPlaceCap()){if(matchedItem)mustExcluded.push(matchedItem);noteSkipped(matchedItem||verified.name,'하루 일정이 가득 차 다른 날짜가 좋아요');continue;}
    entryPlaces.forEach(place=>{
     day.places.push(place);addedThisRun.push({place,must:entry.must});
@@ -12215,13 +12237,9 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    if(dupExisting){if(!dupExisting.mustVisitFor)dupExisting.mustVisitFor=item;continue;}
    const pts=day.places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
    const minDist=pts.length?Math.min(...pts.map(p=>aiDistanceKm(verified,p))):0;
-   const aiExcluded=serverExcluded.some(v=>mustItemRepresented(item,[{name:v}],city));
-   // 원거리 중심지는 다른 중심지·시내 꼭 가고 싶은 곳이 있으면 제외하고 안내한다.
-   // 몽주공원 같은 시내 장소가 베르사유보다 먼저 제외되는 일이 없게 한다.
-   if(entry.remote&&(hasCityAnchor||otherMustCount(verified)>=2||minDist>25||aiExcluded)){
-    mustExcluded.push(item);continue;
-   }
-   if(!entry.remote&&minDist>25){mustExcluded.push(item);continue;}
+   // 요청한 곳은 거리·권역 규칙으로 빼지 않는다. 당일 이동이 불가능한 수준은
+   // 서버의 선택/불가능 판단과 farPlace(180km 초과)에서 이미 걸러진다.
+   void minDist;
    // 하루가 꽉 찼으면 AI가 넣은 비필수 장소를 빼서 꼭 가고 싶은 곳 자리를 만든다.
    while(day.places.length>=dayPlaceCap()){
     const idx=addedThisRun.map((a,i)=>a.must?-1:i).filter(i=>i>=0).pop();
@@ -12355,7 +12373,15 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   const aiAnchor=(()=>{const endpoints=lodgingEndpointsForDay(trip,dayIndex);const center=cityCenterOf(city);return {start:lodgingHasCoords(endpoints.start)?endpoints.start:center,end:lodgingHasCoords(endpoints.end)?endpoints.end:center};})();
   // 권역·평점·식사 골격·최종 순서는 서버가 한 번만 판정한다.
   {
-   const finalizedRemoved=await finalizeAiDayOnServer(day,addedThisRun.map(a=>a.place),aiAnchor,city,inputs,flightPlan);
+   const finalizedRemovedAll=await finalizeAiDayOnServer(day,addedThisRun.map(a=>a.place),aiAnchor,city,inputs,flightPlan);
+   // 손님이 요청한 곳은 최종 판정에서도 빼지 않는다. 서버가 뺐으면 되돌린다.
+   const finalizedRemoved=[];
+   finalizedRemovedAll.forEach(place=>{
+    const isRequested=place&&(requestedItems.some(item=>normPlaceText(item)===normPlaceText(place.mustVisitFor)
+     ||mustItemRepresented(item,[place],city)));
+    if(isRequested){if(!day.places.includes(place))day.places.push(place);}
+    else finalizedRemoved.push(place);
+   });
    if(finalizedRemoved.length){
     finalizedRemoved.forEach(place=>noteSkipped(place&&place.name,'동선·식사 시간에 맞지 않아 뺐어요'));
     const removedSet=new Set(finalizedRemoved);
