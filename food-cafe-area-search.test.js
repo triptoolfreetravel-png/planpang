@@ -81,7 +81,7 @@ test('맛집·카페는 보이는 영역 인기순 후보에서 고르고 재검
   assert.ok(run.includes('spreadCategoryPairs(filtered.pairs,radius,10)'));
   assert.ok(run.includes('activeCategorySearch={label:cat.label,center,radius}'));
   assert.ok(html.includes('id="searchAreaBtn"'));
-  assert.ok(html.includes('onclick="searchThisArea()"'));
+  assert.ok(html.includes('onclick="searchThisArea(event)"'));
   assert.ok(html.includes("btn.textContent='이 지역에서 '+activeCategorySearch.label+' 검색'"));
   assert.ok(html.includes("gmap.addListener('idle'"));
   assert.ok(html.includes('noteCategorySearchGesture'));

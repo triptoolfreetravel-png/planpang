@@ -58,7 +58,8 @@ test('검색 목록을 열면 장소 카드와 미리보기 핀을 숨긴다', (
   const results = slice('function renderSearchResults', 'function highlightSearchMarker');
   assert.ok(results.includes('searchPanelSuspended=false;\n closePoiCard();\n clearPreviewMarker();'));
   assert.ok(results.includes('mapOverview=false'));
-  assert.ok(results.includes("sheetRatio!==52)applySheetRatio(52)"));
+  assert.ok(!results.includes('applySheetRatio(52)'), '일정 시트 높이는 건드리지 않는다');
+  assert.ok(results.includes('applySearchSheetRatio(SEARCH_SHEET_SNAPS[searchSheetStageIdx])'));
   assert.ok(results.includes('panel.hidden=false'));
   assert.ok(results.includes('renderSearchMarkers(items)'));
 });

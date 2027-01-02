@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-423';
+window.__RP_BUILD='2026-12-15-424';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -1600,6 +1600,22 @@ setTimeout(function(){
     .planner-sticky{padding:6px 0 2px;box-shadow:0 10px 14px -14px rgba(23,32,42,.35)}
     .planner-sticky .search{margin:4px 0 6px}
   }
+  /* 검색 목록은 일정 시트와 별도로 상단·중단·하단을 오간다(2027-01-02 요청).
+     일정 시트 높이(--sheet-h)는 건드리지 않아 일정 화면 동작에 영향이 없다. */
+  .search-results{display:flex;flex-direction:column;overflow:hidden}
+  .sr-head{flex:0 0 auto}
+  .sr-handle{display:none}
+  .sr-list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none}
+  .sr-list::-webkit-scrollbar{display:none;width:0;height:0}
+  @media(max-width:760px){
+    .search-results{height:min(calc(var(--search-sheet-h,52%) - 20px),calc(85% - 20px));max-height:none;transition:height .22s cubic-bezier(.2,.9,.25,1);padding-top:2px}
+    .search-results.search-sheet-dragging{transition:none}
+    .sr-handle{display:grid;place-items:center;flex:0 0 auto;height:24px;margin:0 -12px 2px;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+    .sr-handle:before{content:"";width:46px;height:5px;border-radius:999px;background:#cbd5e1}
+    .sr-head{touch-action:none}
+    .sr-list{touch-action:pan-y}
+    .search-results[data-search-stage="0"] .sr-list{touch-action:none}
+  }
 </style>
 <meta name="naver-site-verification" content="1094296b0c33284ce25d268f209f5fb87667bad9" />
 <meta name="google-site-verification" content="4UPfnXZNHjHCRDmcfX4v88FIP2kTafuS_kGYsK9a81U" />
@@ -1703,7 +1719,7 @@ setTimeout(function(){
       <div class="map-search-slot" id="mapSearchSlot"></div>
       <div class="map-actions"><button class="food-pin-toggle active" id="foodPinToggleBtn" type="button" aria-pressed="true" onclick="toggleFoodPins()">맛집·카페 핀<span class="switch" aria-hidden="true"><span class="switch-knob"></span></span></button><button class="ghost overview-toggle" id="overviewToggleBtn" type="button" aria-pressed="false" onclick="fitAllPlaces()">전체 보기<span class="switch" aria-hidden="true"><span class="switch-knob"></span></span></button><button class="ghost my-location-btn" type="button" aria-label="내 위치" title="내 위치" onclick="goMyLocation()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div>
       <div class="poi-card" id="poiCard" hidden></div>
-      <button class="search-area-btn" id="searchAreaBtn" type="button" hidden onclick="searchThisArea()">이 지역에서 검색</button>
+      <button class="search-area-btn" id="searchAreaBtn" type="button" hidden onclick="searchThisArea(event)" onpointerdown="event.stopPropagation()" ontouchstart="event.stopPropagation()">이 지역에서 검색</button>
       <div class="search-results" id="searchResults" hidden></div>
       
     </section>
@@ -1759,16 +1775,30 @@ function rpEnsurePlannerGuards(minCount){
  const missing=minCount-rpPlannerGuardCount();
  if(missing>0)rpHistPushPlannerGuards(missing);
 }
+function rpHistLayerGuardCount(layer){return rpHistEntries.filter(l=>l===layer).length;}
+function rpHistPushLayerGuards(layer,count){
+ for(let i=0;i<count;i++){
+  rpHistEntries.push(layer);
+  try{history.pushState({rp:rpHistEntries.length},'');}catch(e){}
+ }
+}
+function rpEnsureLayerGuards(layer,minCount){
+ if(rpHistStack[rpHistStack.length-1]!==layer)return;
+ const missing=minCount-rpHistLayerGuardCount(layer);
+ if(missing>0)rpHistPushLayerGuards(layer,missing);
+}
 function rpHistPush(layer){
  rpHistOpenedAt[layer]=Date.now();
  const i=rpHistStack.indexOf(layer);
  if(i>=0){ // 이미 열려 있으면 다시 쌓지 않고 맨 위로만 올린다 (카드 재렌더 등)
   rpHistStack.splice(i,1);rpHistStack.push(layer);
   if(layer==='planner')rpEnsurePlannerGuards(4);
+  if(layer==='search')rpEnsureLayerGuards('search',4);
   return;
  }
  rpHistStack.push(layer);
  if(layer==='planner'){rpHistPushPlannerGuards(4);return;}
+ if(layer==='search'){rpHistPushLayerGuards('search',4);return;}
  rpHistEntries.push(layer);
  try{history.pushState({rp:rpHistEntries.length},'');}catch(e){}
 }
@@ -1776,9 +1806,9 @@ function rpHistForget(layer){
  const i=rpHistStack.indexOf(layer);
  if(i>=0)rpHistStack.splice(i,1);
  delete rpHistOpenedAt[layer];
- if(layer==='planner'){
-  // 미리 쌓은 단계 항목이 메인에 남아 다음 뒤로가기를 가로막지 않게 모두 지운다.
-  for(let j=0;j<rpHistEntries.length;j++){if(rpHistEntries[j]==='planner')rpHistEntries[j]=null;}
+ if(layer==='planner'||layer==='search'){
+  // 미리 쌓은 단계 항목이 아래 화면에 남아 다음 뒤로가기를 가로막지 않게 모두 지운다.
+  for(let j=0;j<rpHistEntries.length;j++){if(rpHistEntries[j]===layer)rpHistEntries[j]=null;}
   return;
  }
  for(let j=rpHistEntries.length-1;j>=0;j--){if(rpHistEntries[j]===layer){rpHistEntries[j]=null;break;}}
@@ -1804,7 +1834,12 @@ function rpHistReplace(oldLayer,newLayer){
 }
 function rpCloseLayer(layer,source){
  if(layer==='poi'){closePoiCard();return;}
- if(layer==='search'){closeSearchResults();return;}
+ if(layer==='search'){
+  // 뒤로가기/왼쪽 가장자리 밀기는 상단→중단→하단→토스트→종료 순서다.
+  // X 버튼과 Esc는 closeSearchResults를 직접 불러 바로 끝낸다.
+  if(source!=='esc'&&typeof lowerSearchSheetForBack==='function'&&lowerSearchSheetForBack())return;
+  closeSearchResults();return;
+ }
  if(layer==='menu:planner'){closePlannerMenu();return;}
  if(layer==='menu:place'){closePlaceMenus();return;}
  if(layer.startsWith('ac:')){closeAutocomplete(layer.slice(3));return;}
@@ -1854,7 +1889,8 @@ window.addEventListener('popstate',e=>{
   if(rpIsDuplicateSwipePop()){
    // 앱 제스처가 이미 처리한 밀기의 브라우저 신호다. 미리 쌓은 항목 하나가
    // 소비된 것으로 보고 다시 쌓지 않는다. 남은 항목이 다음 밀기를 받는다.
-   rpEnsurePlannerGuards(2);
+   if(rpHistStack[rpHistStack.length-1]==='search')rpEnsureLayerGuards('search',4);
+   else rpEnsurePlannerGuards(2);
    return;
   }
   if(rpHistStack.length&&rpHistEntries.some(Boolean)){
@@ -1868,6 +1904,7 @@ window.addEventListener('popstate',e=>{
    rpHistPopping=true;
    try{rpCloseLayer(layer,'pop');}finally{rpHistPopping=false;}
    if(layer==='planner')rpEnsurePlannerGuards(2);
+   else if(layer==='search'&&rpHistStack.includes('search'))rpEnsureLayerGuards('search',4);
    else if(!rpHistEntries.length)rpHistRepush(null);
    return;
   }
@@ -1886,17 +1923,19 @@ window.addEventListener('popstate',e=>{
   [...new Set(live)].forEach(l=>rpHistRepush(l));
   return;
  }
- if(layer==='planner'&&rpIsDuplicateSwipePop()){
+ if((layer==='planner'||layer==='search')&&rpIsDuplicateSwipePop()){
   // 앱 제스처가 이미 시트를 한 단계 낮췄거나 메인으로 나간 뒤, 같은 밀기의
   // 브라우저 신호가 단계 항목 하나를 소비한 경우다. 다시 처리하지 않는다.
   remaining.forEach(l=>{if(rpHistStack.includes(l))rpHistRepush(l);});
-  rpEnsurePlannerGuards(2);
+  if(layer==='search'&&rpHistStack.includes('search'))rpEnsureLayerGuards('search',4);
+  else rpEnsurePlannerGuards(2);
   return;
  }
  rpHistPopping=true;
  try{rpCloseLayer(layer,'pop');}finally{rpHistPopping=false;}
  remaining.forEach(l=>{if(rpHistStack.includes(l))rpHistRepush(l);});
  if(layer==='planner')rpEnsurePlannerGuards(2);
+ if(layer==='search'&&rpHistStack.includes('search'))rpEnsureLayerGuards('search',4);
  if(!rpHistStack.length&&!rpHistEntries.length)rpHistRepush(null);
 });
 // 홈에서도 뒤로가기가 사이트 밖으로 바로 나가지 않게 기준 항목을 하나 쌓아둔다.
@@ -1913,7 +1952,7 @@ document.addEventListener('keydown',e=>{
   const layer=rpHistStack[i];
   if(layer==='planner')continue;
   e.preventDefault();
-  rpCloseLayer(layer);
+  rpCloseLayer(layer,'esc');
   return;
  }
 });
@@ -4107,7 +4146,7 @@ function attachSharedGoogleMap(slot,mode,center,zoom){
   });
   gmap.addListener('click',e=>{
    if(sharedMapMode!=='planner'||!document.querySelector('#screen-planner.active'))return;
-   if(!e.placeId){closePoiCard();closeSearchResults();return;}
+   if(!e.placeId){closePoiCard();return;} // 검색은 X나 뒤로가기로만 끝낸다
    e.stop();if(e.latLng)showPreviewMarker(e.latLng.lat(),e.latLng.lng(),'');openPoiCard(e.placeId,e.latLng);
   });
  }else if(moved){
@@ -4230,7 +4269,7 @@ function openTrip(id){
  // 예약된 뒤로가기가 새 플래너 진입 뒤에 도착해 홈으로 튕기는 일을 막는다.
  const poiCard=document.querySelector('#poiCard');if(poiCard)poiCard.hidden=true;currentPoi=null;rpHistDiscard('poi');
  const searchInput=document.querySelector('#searchInput');if(searchInput)searchInput.value='';
- const searchPanel=document.querySelector('#searchResults');if(searchPanel)searchPanel.hidden=true;searchPanelSuspended=false;searchResultsData=[];searchResultPlaces=[];clearSearchMarkers();clearPreviewMarker();rpHistDiscard('search');
+ const searchPanel=document.querySelector('#searchResults');if(searchPanel)searchPanel.hidden=true;searchPanelSuspended=false;searchSessionActive=false;searchExitArmedAt=0;searchSheetStageIdx=1;searchResultsData=[];searchResultPlaces=[];clearSearchMarkers();clearPreviewMarker();rpHistDiscard('search');
  rpHistDiscard('menu:planner');rpHistDiscard('menu:place');
  updatePlannerHeader();applyLocationBias();setSaveStatus('저장됨');
  // 렌더 오류가 있어도 첫 클릭으로 플래너 화면에는 반드시 들어가게 먼저 전환한다.
@@ -6497,6 +6536,10 @@ let selectedSearchIndex=-1;
 let searchPanelSuspended=false; // 장소 카드가 떠 있는 동안 목록 패널만 숨긴다 (핀/데이터 유지)
 let activeCategorySearch=null; // {label,center,radius} 마지막 카테고리 검색 지역
 let categorySearchGesture=false; // 검색 뒤 사용자가 직접 지도를 옮겼는지
+const SEARCH_SHEET_SNAPS=[25,52,85]; // 검색 목록 전용 하단·중단·상단
+let searchSheetStageIdx=1,searchSheetRatio=52,searchExitArmedAt=0;
+let searchSessionActive=false; // 재검색 때 목록 단계를 유지한다
+let searchRequestSeq=0; // X로 끝낸 뒤 늦게 온 검색 결과가 다시 열리지 않게 한다
 function searchCenter(){
  if(gmap&&gmap.getCenter()){const c=gmap.getCenter();return{lat:c.lat(),lng:c.lng()};}
  const c=cityCenterOf(dayCity());return{lat:c.lat,lng:c.lng};
@@ -6523,8 +6566,16 @@ function categorySearchArea(){
  if(!gmap||!mapsReady||!gmap.getBounds||!gmap.getBounds())return{center:fallback,radius:3000};
  const bounds=gmap.getBounds(),ne=bounds.getNorthEast(),sw=bounds.getSouthWest();
  const mapEl=document.querySelector('#map');
- const pad=(typeof mapVisiblePadding==='function')?mapVisiblePadding():{top:72,right:56,bottom:40,left:40};
+ const pad={...((typeof mapVisiblePadding==='function')?mapVisiblePadding():{top:72,right:56,bottom:40,left:40})};
  const mapW=(mapEl&&mapEl.clientWidth)||800,mapH=(mapEl&&mapEl.clientHeight)||600;
+ // 검색 목록이 아래를 가리면 그만큼 빼고 찾는다. 상단 단계에서는 중단 배경까지만
+ // 빼서 보이는 영역이 너무 좁아져 검색 반경이 쪼그라들지 않게 한다.
+ const searchPanel=document.querySelector('#searchResults');
+ if(searchPanel&&!searchPanel.hidden&&mapEl&&window.matchMedia&&window.matchMedia('(max-width:760px)').matches){
+  const panelRect=searchPanel.getBoundingClientRect(),mapRect=mapEl.getBoundingClientRect();
+  if(panelRect.bottom>mapRect.top&&panelRect.top<mapRect.bottom)
+   pad.bottom=Math.max(pad.bottom,Math.min(Math.round(mapRect.bottom-panelRect.top+16),Math.round(mapH*0.52)+16));
+ }
  const widthM=haversineMeters({lat:ne.lat(),lng:sw.lng()},{lat:ne.lat(),lng:ne.lng()});
  const heightM=haversineMeters({lat:ne.lat(),lng:ne.lng()},{lat:sw.lat(),lng:ne.lng()});
  const radius=categorySearchRadiusFromVisible(widthM,heightM,(mapW-pad.left-pad.right)/mapW,(mapH-pad.top-pad.bottom)/mapH);
@@ -6561,7 +6612,9 @@ function updateSearchAreaButton(){
  btn.textContent='이 지역에서 '+activeCategorySearch.label+' 검색';
  btn.hidden=!show;
 }
-function searchThisArea(){
+function searchThisArea(event){
+ // 재검색 버튼 클릭이 지도 클릭으로 넘어가 검색이 끝나지 않게 막는다.
+ if(event){event.preventDefault();event.stopPropagation();}
  if(!activeCategorySearch)return;
  hideSearchAreaButton();
  searchCategory(activeCategorySearch.label);
@@ -6569,6 +6622,150 @@ function searchThisArea(){
 function clearSearchMarkers(){
  gsearchMarkers.forEach(m=>m.setMap(null));gsearchMarkers=[];
 }
+// 검색 목록 뒤로가기 판정: 상단→중단→하단, 하단에서 한 번 더 밀면 토스트,
+// 토스트를 본 뒤 다시 밀 때만 검색을 끝낸다.
+function searchSheetBackDecision(stageIdx,armedAt,now){
+ if(stageIdx>0)return{action:'lower',stageIdx:stageIdx-1};
+ if(armedAt&&now-armedAt<3000)return{action:'close',stageIdx:0};
+ return{action:'toast',stageIdx:0};
+}
+function searchSheetSnapStage(ratio,startIdx,velocityY){
+ let snapped=SEARCH_SHEET_SNAPS.reduce((best,v,i)=>Math.abs(v-ratio)<Math.abs(SEARCH_SHEET_SNAPS[best]-ratio)?i:best,0);
+ if(Number.isFinite(velocityY)&&Math.abs(velocityY)>0.16){
+  if(velocityY>0)snapped=Math.max(snapped,Math.min(SEARCH_SHEET_SNAPS.length-1,startIdx+1));
+  else snapped=Math.min(snapped,Math.max(0,startIdx-1));
+ }
+ return snapped;
+}
+function isMobileSearchSheet(){return !!(window.matchMedia&&window.matchMedia('(max-width:760px)').matches);}
+function applySearchSheetRatio(ratio,fromDrag){
+ searchSheetRatio=fromDrag?Math.max(19,Math.min(89,ratio)):Math.max(25,Math.min(85,ratio));
+ if(!fromDrag&&SEARCH_SHEET_SNAPS.includes(searchSheetRatio))searchSheetStageIdx=SEARCH_SHEET_SNAPS.indexOf(searchSheetRatio);
+ document.documentElement.style.setProperty('--search-sheet-h',searchSheetRatio+'%');
+ const panel=document.querySelector('#searchResults');
+ if(panel)panel.dataset.searchStage=String(searchSheetStageIdx);
+}
+function setSearchSheetStage(idx){
+ searchSheetStageIdx=Math.max(0,Math.min(SEARCH_SHEET_SNAPS.length-1,idx));
+ searchExitArmedAt=0;
+ applySearchSheetRatio(SEARCH_SHEET_SNAPS[searchSheetStageIdx]);
+}
+function lowerSearchSheetForBack(){
+ if(!isMobileSearchSheet()||!searchSessionActive)return false;
+ const now=Date.now();
+ const decision=searchSheetBackDecision(searchSheetStageIdx,searchExitArmedAt,now);
+ if(decision.action==='lower'){
+  searchSheetStageIdx=decision.stageIdx;searchExitArmedAt=0;
+  applySearchSheetRatio(SEARCH_SHEET_SNAPS[searchSheetStageIdx]);
+  return true;
+ }
+ if(decision.action==='toast'){
+  searchExitArmedAt=now;
+  if(typeof showAppToast==='function')showAppToast('한 번 더 밀면 검색을 종료해요.',null,null,3000);
+  return true;
+ }
+ searchExitArmedAt=0;
+ return false;
+}
+// 검색 목록 손잡이·제목줄·목록 드래그. 일정 시트와 완전히 분리돼 있어
+// 일정카드 스크롤과 시트 높이에 영향을 주지 않는다.
+function initSearchSheetDrag(){
+ const panel=document.querySelector('#searchResults');
+ if(!panel||panel.dataset.searchSheetDrag)return;
+ panel.dataset.searchSheetDrag='1';
+ let drag=null,suppressClickUntil=0;
+ const begin=(kind,x,y,list)=>{
+  if(!isMobileSearchSheet()||panel.hidden||!searchSessionActive)return null;
+  const wrap=panel.closest('.map-wrap');
+  const maxScroll=list?Math.max(0,list.scrollHeight-list.clientHeight):0;
+  return{kind,x,y,startRatio:searchSheetRatio,startStage:searchSheetStageIdx,
+   mainHeight:(wrap&&wrap.clientHeight)||window.innerHeight||600,
+   atTop:!list||list.scrollTop<=0,atBottom:!list||list.scrollTop>=maxScroll-1,
+   canScroll:maxScroll>4,startScrollTop:list?list.scrollTop:0,
+   dragged:false,ignored:false,list,samples:[{y,t:performance.now()}]};
+ };
+ const move=(e,x,y)=>{
+  if(!drag||drag.ignored)return;
+  const dy=y-drag.y,dx=x-drag.x;
+  drag.samples.push({y,t:performance.now()});
+  if(drag.samples.length>12)drag.samples.shift();
+  if(drag.kind==='list'&&!drag.dragged){
+   const decision=sheetFlickDecision({ratio:drag.startRatio,dy,dx,atTop:drag.atTop,atBottom:drag.atBottom,canScroll:drag.canScroll});
+   if(decision==='ignore'||decision==='scroll'){drag.ignored=true;return;}
+   if(decision==='wait'){
+    if(drag.startRatio<38.5){e.preventDefault();if(drag.list)drag.list.scrollTop=drag.startScrollTop;}
+    return;
+   }
+  }
+  e.preventDefault();
+  if(!drag.dragged){drag.dragged=true;panel.classList.add('search-sheet-dragging');}
+  if(drag.list)drag.list.scrollTop=drag.startScrollTop;
+  const raw=drag.startRatio-dy/drag.mainHeight*100;
+  const rubber=raw>85?Math.min(88.5,85+(raw-85)*0.32):raw<25?Math.max(21,25-(25-raw)*0.32):raw;
+  applySearchSheetRatio(rubber,true);
+ };
+ const end=(x,y)=>{
+  if(!drag)return;
+  const d=drag;drag=null;
+  panel.classList.remove('search-sheet-dragging');
+  if(d.dragged){
+   suppressClickUntil=Date.now()+400;
+   const velocity=Math.abs(y-d.y)>6?sheetFlickVelocity(d.samples,y,performance.now()):0;
+   setSearchSheetStage(searchSheetSnapStage(searchSheetRatio,d.startStage,velocity));
+  }else if(d.list&&Math.abs(d.list.scrollTop-d.startScrollTop)>8){
+   suppressClickUntil=Date.now()+400;
+  }
+ };
+ panel.addEventListener('click',e=>{
+  if(Date.now()<suppressClickUntil){e.preventDefault();e.stopPropagation();}
+ },true);
+ panel.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  const target=e.target;
+  if(!target||!target.closest||!target.closest('.sr-handle,.sr-head'))return;
+  if(target.closest('button,a,input,textarea,select'))return;
+  drag=begin('handle',e.clientX,e.clientY,null);
+  if(drag){
+   drag.pointerId=e.pointerId;
+   e.preventDefault();
+   try{panel.setPointerCapture(e.pointerId);}catch(err){}
+  }
+ });
+ panel.addEventListener('pointermove',e=>{
+  if(drag&&drag.kind==='handle'&&e.pointerId===drag.pointerId)move(e,e.clientX,e.clientY);
+ });
+ const endPointer=e=>{
+  if(drag&&drag.kind==='handle'&&e.pointerId===drag.pointerId)end(e.clientX,e.clientY);
+ };
+ panel.addEventListener('pointerup',endPointer);
+ panel.addEventListener('pointercancel',endPointer);
+ panel.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1)return;
+  const target=e.target;
+  if(!target||!target.closest||target.closest('.sr-handle,.sr-head'))return;
+  const list=target.closest('.sr-list');
+  if(!list||target.closest('a'))return;
+  const t=e.touches[0];
+  drag=begin('list',t.clientX,t.clientY,list);
+  if(drag)drag.touchId=t.identifier;
+ },{passive:true});
+ panel.addEventListener('touchmove',e=>{
+  if(!drag||drag.kind!=='list')return;
+  const t=[...e.changedTouches].find(t=>t.identifier===drag.touchId);
+  if(t)move(e,t.clientX,t.clientY);
+ },{passive:false});
+ const endTouch=e=>{
+  if(!drag||drag.kind!=='list')return;
+  const t=[...e.changedTouches].find(t=>t.identifier===drag.touchId);
+  if(t)end(t.clientX,t.clientY);
+ };
+ panel.addEventListener('touchend',endTouch,{passive:true});
+ panel.addEventListener('touchcancel',endTouch,{passive:true});
+ // 목록 안쪽 클릭·터치가 지도 클릭으로 넘어가 검색이 끝나지 않게 막는다.
+ panel.addEventListener('pointerdown',e=>e.stopPropagation());
+ panel.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+}
+initSearchSheetDrag();
 function searchResultsMapPadding(){
  const mapEl=document.querySelector('#map'),panel=document.querySelector('#searchResults');
  const base=(typeof mapVisiblePadding==='function')?mapVisiblePadding():{top:92,right:56,bottom:40,left:56};
@@ -6581,7 +6778,7 @@ function searchResultsMapPadding(){
   if(overlaps){
    if(panelRect.width>mapRect.width*0.6){
     // 휴대폰: 목록이 아래 창 자리에 있으므로 목록 위쪽 지도에만 핀을 맞춘다.
-    pad.bottom=Math.max(pad.bottom,Math.round(mapRect.bottom-panelRect.top+16));
+    pad.bottom=Math.max(pad.bottom,Math.min(Math.round(mapRect.bottom-panelRect.top+16),Math.round(mapRect.height*0.52)+16));
    }else if(panelRect.left-mapRect.left>mapRect.width*0.4){
     // PC: 목록이 지도 오른쪽에 있으므로 목록 왼쪽 지도에만 핀을 맞춘다.
     pad.right=Math.max(pad.right,Math.round(mapRect.right-panelRect.left+16));
@@ -6624,6 +6821,9 @@ function renderSearchMarkers(items){
 function closeSearchResults(){
  const panel=document.querySelector('#searchResults');
  if(panel)panel.hidden=true;
+ searchRequestSeq++; // 진행 중인 검색 결과가 늦게 와도 다시 열리지 않는다
+ searchSessionActive=false;searchExitArmedAt=0;
+ searchSheetStageIdx=1;applySearchSheetRatio(52);
  activeCategorySearch=null;categorySearchGesture=false;hideSearchAreaButton();
  searchPanelSuspended=false;
  searchResultsData=[];searchResultPlaces=[];selectedSearchIndex=-1;
@@ -6649,6 +6849,9 @@ function renderSearchResults(title,items,note){
  // 검색 결과와 자동완성 목록이 겹치지 않게, 늦게 도착하는 자동완성 응답까지 취소한다.
  if(autocompleteControllers.place)autocompleteControllers.place.cancelPending();
  // 검색 목록을 보여줄 때는 장소 카드를 숨기고 목록과 번호 핀만 지도에 보여준다.
+ // 새 검색은 중단에서 시작하고, 이 지역 재검색은 지금 단계를 그대로 유지한다.
+ if(!searchSessionActive){searchSheetStageIdx=1;applySearchSheetRatio(52);}
+ searchSessionActive=true;searchExitArmedAt=0;
  searchPanelSuspended=false;
  closePoiCard();
  clearPreviewMarker();
@@ -6660,14 +6863,13 @@ function renderSearchResults(title,items,note){
   const mapUrl=googlePlaceUrl({name:it.name,placeId:it.placeId,address:it.address,lat:it.lat,lng:it.lng,cityName:dayCity().name});
   return `<div class="sr-item"><span class="sr-num">${i+1}</span><button class="sr-main" type="button" onclick="previewSearchResult(${i})"><b>${esc(it.name)}</b><div class="sr-meta">${esc(meta)} <span class="sr-open" id="sr-open-${i}"></span></div>${it.address?`<div class="sr-addr">${esc(it.address)}</div>`:''}</button><a class="sr-map-link" href="${esc(mapUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">구글지도에서 보기 ↗</a></div>`;
  }).join('');
- panel.innerHTML=`<div class="sr-head"><b>${esc(title)}</b><span class="sr-sub">번호 핀과 같은 장소예요</span><button class="icon poi-close" title="닫기" onclick="closeSearchResults()">×</button></div>${note?`<div class="sr-note">${esc(note)}</div>`:''}${rows}`;
+ panel.innerHTML=`<div class="sr-handle" aria-hidden="true"></div><div class="sr-head"><b>${esc(title)}</b><span class="sr-sub">번호 핀과 같은 장소예요</span><button class="icon poi-close" title="검색 종료" aria-label="검색 종료" onclick="closeSearchResults()">×</button></div><div class="sr-list">${note?`<div class="sr-note">${esc(note)}</div>`:''}${rows}</div>`;
  searchPanelSuspended=false;panel.hidden=false;rpHistPush('search');
- panel.scrollTop=0;
- // 검색 시트가 펼쳐져 있으면 지도가 가려지므로 원래 비율로 접고 핀을 보여준다.
+ const searchList=panel.querySelector('.sr-list');if(searchList)searchList.scrollTop=0;
+ applySearchSheetRatio(SEARCH_SHEET_SNAPS[searchSheetStageIdx]);
+ // 검색창 카테고리 줄만 접고, 일정 시트 높이는 건드리지 않는다.
  const aside=document.querySelector('#screen-planner aside');
  if(aside)aside.classList.remove('searching');
- // 휴대폰은 중단(52%)으로 맞춰 아래 목록과 위쪽 지도 핀이 함께 보이게 한다.
- if(window.matchMedia&&window.matchMedia('(max-width:760px)').matches&&typeof applySheetRatio==='function'&&sheetRatio!==52)applySheetRatio(52);
  renderSearchMarkers(items);
  // 영업 중 여부는 장소별로 비동기 확인해 배지만 채운다.
  searchResultPlaces.forEach(async(place,i)=>{
@@ -6794,6 +6996,7 @@ async function runCategorySearch(cat){
   renderSearchResults(cat.label+' 검색',[],'지도를 불러온 뒤 다시 눌러주세요.');
   return;
  }
+ const seq=++searchRequestSeq;
  const isFood=cat.label==='맛집'||cat.label==='카페';
  // 맛집·카페는 보이는 지도 영역을 기준으로, 나머지는 가까운 곳 기준으로 찾는다.
  const area=categorySearchArea();
@@ -6816,6 +7019,7 @@ async function runCategorySearch(cat){
   // 맛집·카페를 거리순으로 받으면 가까운 곳만 몰리므로, 영역 안 인기순 후보를 받아 퍼지게 고른다.
   if(SearchNearbyRankPreference)req.rankPreference=isFood?SearchNearbyRankPreference.POPULARITY:SearchNearbyRankPreference.DISTANCE;
   const {places}=await Place.searchNearby(req);
+  if(seq!==searchRequestSeq)return; // X로 끝낸 뒤 도착한 결과는 버린다
   let pairs=(places||[]).map(p=>({place:p,item:normalizeSearchPlace(p,center)})).filter(x=>x.item);
   let note='';
   let top;
@@ -6832,6 +7036,7 @@ async function runCategorySearch(cat){
   renderSearchResults((isFood?'보이는 지도 안 ':'지도 중심 근처 ')+cat.label,top.map(x=>x.item),
    top.length?note:'주변에서 찾지 못했어요. 지도를 옮긴 뒤 이 지역에서 다시 검색해보세요.');
  }catch(e){
+  if(seq!==searchRequestSeq)return;
   console.warn('[routepang] 카테고리 주변 검색 실패 — 텍스트 검색으로 대체',e);
   activeCategorySearch=null;hideSearchAreaButton();
   runTextSearch(cat.label);
@@ -6847,6 +7052,7 @@ async function runTextSearch(query){
   renderSearchResults('검색',[],'지도를 불러온 뒤 다시 검색해주세요.');
   return;
  }
+ const seq=++searchRequestSeq;
  const center=searchCenter(),city=dayCity();
  activeCategorySearch=null;categorySearchGesture=false;hideSearchAreaButton();
  searchResultPlaces=[];
@@ -6864,12 +7070,14 @@ async function runTextSearch(query){
    language:'ko',
    maxResultCount:10
   });
+  if(seq!==searchRequestSeq)return; // X로 끝낸 뒤 도착한 결과는 버린다
   const pairs=(places||[]).map(p=>({place:p,item:normalizeSearchPlace(p,center)})).filter(x=>x.item);
   pairs.sort((a,b)=>(a.item.dist||0)-(b.item.dist||0));
   searchResultPlaces=pairs.map(x=>x.place);
   renderSearchResults("'"+query+"' 검색 결과",pairs.map(x=>x.item),
    pairs.length?'':'찾지 못했어요. 장소 이름을 조금 바꿔서 검색해보세요.');
  }catch(e){
+  if(seq!==searchRequestSeq)return;
   console.warn('[routepang] 텍스트 검색 실패',e);
   searchResultPlaces=[];
   renderSearchResults("'"+query+"' 검색 결과",[],'검색에 실패했어요. 잠시 뒤 다시 눌러주세요.');
