@@ -36,8 +36,8 @@ test('일정 페이지에서 메인으로 돌아온 뒤 다음 뒤로가기에�
 
 test('메인에 도착한 그 밀기의 중복 신호로는 바로 나가지 않는다', () => {
   assert.ok(html.includes('let rpSwipeHandledSeq=0;'));
-  assert.ok(html.includes('if(closeTopmost())rpSwipeHandledSeq=rpSwipeGestureSeq;'));
-  assert.ok(html.includes('rpSwipeHandledSeq===rpSwipeGestureSeq'));
+  assert.ok(html.includes('else if(closeTopmost()){'));
+  assert.ok(html.includes('rpPendingNativePopSeq=rpSwipeGestureSeq'));
   const pop = slice("window.addEventListener('popstate'", '// 홈에서도 뒤로가기');
   assert.ok(pop.includes('!rpIsDuplicateSwipePop()'));
 });
@@ -110,6 +110,8 @@ function makeBackHarness() {
         rpSwipeTouchEndedAt = endedAt;
       },
       popHandledSeq: () => rpPopHandledSeq,
+      setPendingNativePop: (seq, at) => { rpPendingNativePopSeq = seq; rpPendingNativePopAt = at; },
+      pendingNativePopSeq: () => rpPendingNativePopSeq,
     };`;
   vm.runInContext(code, sandbox);
   sandbox.__api.init();
@@ -162,15 +164,36 @@ test('앱 제스처가 먼저 검색을 끝내도 같은 밀기의 브라우저 
   h.api.rpHistPush('search');
   h.closeSearchResults(); // 앱 제스처가 먼저 끝낸 상태
   const now = Date.now();
-  h.api.setSwipe(1, false, 1, now, now);
+  // 카카오톡 인앱에서 가장자리를 천천히 밀어 오래 잡으면 앱 제스처가
+  // 처리한 뒤 한참 뒤에야 브라우저 뒤로가기 신호가 도착할 수 있다.
+  // 터치가 끝난 지 오래됐어도 같은 밀기 신호는 버려야 한다.
+  h.api.setSwipe(1, false, 1, now - 6000, now - 5000);
+  h.api.setPendingNativePop(1, now - 6000);
   h.pop(8); // 같은 밀기의 브라우저 뒤로가기
   assert.equal(h.counts.plannerLower, 0);
   assert.equal(h.counts.historyBack, 0);
+  assert.equal(h.api.pendingNativePopSeq(), 0);
   h.api.setSwipe(2, true);
   h.pop(7);
   assert.equal(h.counts.plannerLower, 1);
   assert.equal(h.counts.historyBack, 0);
   assert.equal(h.screen(), 'planner');
+});
+
+test('중복 신호 기억이 만료된 뒤의 뒤로가기는 진짜 다음 단계로 처리한다', () => {
+  const h = makeBackHarness();
+  h.api.rpHistPush('planner');
+  h.api.setPendingNativePop(1, Date.now() - 11000);
+  h.pop(4);
+  assert.equal(h.counts.plannerLower, 1);
+  assert.equal(h.counts.historyBack, 0);
+  assert.equal(h.screen(), 'planner');
+});
+
+test('중복 신호 버리기는 일정·검색뿐 아니라 모든 레이어에 적용된다', () => {
+  const pop = slice("window.addEventListener('popstate'", '// 홈에서도 뒤로가기');
+  assert.ok(!pop.includes("(layer==='planner'||layer==='search')&&rpIsDuplicateSwipePop()"));
+  assert.ok(html.includes('rpPendingNativePopSeq=rpSwipeGestureSeq;rpPendingNativePopAt=Date.now();'));
 });
 
 test('메인에 도착한 그 밀기로는 나가지 않고 다음 밀기에서만 나간다', () => {
@@ -181,11 +204,14 @@ test('메인에 도착한 그 밀기로는 나가지 않고 다음 밀기에서�
   h.pop(4);
   assert.equal(h.screen(), 'home');
   assert.equal(h.counts.historyBack, 0);
+  // 앱 제스처로 메인에 온 경우 같은 밀기의 늦은 신호는 버리고,
+  // 그 다음 진짜 뒤로가기에서만 웹을 나간다.
+  h.api.setPendingNativePop(1, Date.now() - 6000);
   h.pop(4); // 같은 밀기의 중복 신호
   assert.equal(h.counts.historyBack, 0);
   assert.equal(h.screen(), 'home');
   h.api.setSwipe(2, true);
-  h.pop(4);
+  h.pop(3); // 다음 진짜 뒤로가기는 한 항목 더 뒤로 간다
   assert.equal(h.counts.historyBack, 1);
 });
 

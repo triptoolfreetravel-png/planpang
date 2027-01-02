@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-426';
+window.__RP_BUILD='2026-12-15-427';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -1758,6 +1758,8 @@ let rpHomeExitArmedSeq=0;  // 메인으로 돌아온 그 밀기 번호 (같은 �
 let rpHomeExitArmedAt=0;
 let rpSwipeTouchActive=false;
 let rpSwipeTouchEndedAt=0;
+let rpPendingNativePopSeq=0; // 앱 제스처가 먼저 처리해, 같은 밀기의 브라우저 뒤로가기 신호를 기다리는 밀기 번호
+let rpPendingNativePopAt=0;  // 그 밀기를 처리한 시각
 let rpPlannerExitArmedAt=0; // 처음부터 하단에서 토스트를 본 시각 (다시 밀면 메인으로 나간다)
 let rpPlannerBackLastAt=0; // 한 번의 밀기가 앱 제스처와 브라우저 뒤로가기로 두 번 처리되는 것 방지
 let rpPlannerBackLastSource=''; // 같은 방식의 연속 밀기는 의도한 단계 이동이라 막지 않는다
@@ -1893,15 +1895,22 @@ function rpHistRepush(layer){
 }
 function rpIsDuplicateSwipePop(){
  // 앱 제스처가 이미 처리한 바로 그 밀기의 브라우저 뒤로가기 신호인지 본다.
- // 사용자가 다음 밀기를 시작하면 번호가 바뀌므로, 빠르게 연속으로 밀어도
- // 두 번째 밀기를 중복으로 버리지 않는다.
- const now=Date.now();
- return !!rpSwipeHandledSeq&&rpSwipeHandledSeq===rpSwipeGestureSeq&&now-rpSwipeFiredAt<2500&&(rpSwipeTouchActive||now-rpSwipeTouchEndedAt<1500);
+ // 카카오톡 인앱 브라우저에서는 가장자리를 천천히 밀어 오래 잡고 있으면
+ // 앱 제스처가 먼저 처리한 뒤 한참 뒤에야 뒤로가기 신호가 도착할 수 있다.
+ // 터치가 끝난 시각으로 짧게 자르면 그 신호를 새 밀기로 오인해 일정·메인을
+ // 건너뛰고 웹 밖으로 나가버리므로, 처리한 밀기 자체를 기억해 두고
+ // 다음 신호 하나를 같은 밀기로 버린다. 신호가 끝내 오지 않은 경우를 위해
+ // 오래된 기억은 만료시킨다.
+ return !!rpPendingNativePopSeq&&Date.now()-rpPendingNativePopAt<10000;
+}
+function rpConsumeDuplicateSwipePop(){
+ rpPendingNativePopSeq=0;rpPendingNativePopAt=0;
 }
 function rpMarkPopHandled(){
  // 브라우저 뒤로가기가 앱 제스처보다 먼저 도착한 경우다. 같은 손가락 움직임이
  // 뒤늦게 앱 제스처로도 처리돼 두 단계를 한 번에 건너뛰지 않게 표시한다.
  if(rpSwipeTouchActive)rpPopHandledSeq=rpSwipeGestureSeq;
+ rpConsumeDuplicateSwipePop();
 }
 window.addEventListener('popstate',e=>{
  const target=(e.state&&Number.isFinite(e.state.rp))?e.state.rp:0;
@@ -1911,7 +1920,7 @@ window.addEventListener('popstate',e=>{
  }
  const popped=rpHistEntries.splice(target);
  const live=popped.filter(Boolean);
- if(rpHomeExitArmed&&!rpHistStack.length&&document.querySelector('#screen-home.active')&&!rpIsDuplicateSwipePop()&&(rpSwipeGestureSeq!==rpHomeExitArmedSeq||Date.now()-rpHomeExitArmedAt>1500)){
+ if(rpHomeExitArmed&&!rpHistStack.length&&document.querySelector('#screen-home.active')&&!rpIsDuplicateSwipePop()){
   // 메인화면에서 한 번 더 뒤로 간 경우다. 남은 빈 항목을 지나 웹을 나간다.
   try{history.back();}catch(err){}
   return;
@@ -1921,6 +1930,7 @@ window.addEventListener('popstate',e=>{
   if(rpIsDuplicateSwipePop()){
    // 앱 제스처가 이미 처리한 밀기의 브라우저 신호다. 미리 쌓은 항목 하나가
    // 소비된 것으로 보고 다시 쌓지 않는다. 남은 항목이 다음 밀기를 받는다.
+   rpConsumeDuplicateSwipePop();
    if(rpHistStack[rpHistStack.length-1]==='search')rpEnsureLayerGuards('search',4);
    else rpEnsurePlannerGuards(4);
    return;
@@ -1955,11 +1965,13 @@ window.addEventListener('popstate',e=>{
   [...new Set(live)].forEach(l=>rpHistRepush(l));
   return;
  }
- if((layer==='planner'||layer==='search')&&rpIsDuplicateSwipePop()){
-  // 앱 제스처가 이미 시트를 한 단계 낮췄거나 메인으로 나간 뒤, 같은 밀기의
-  // 브라우저 신호가 단계 항목 하나를 소비한 경우다. 다시 처리하지 않는다.
+ if(rpIsDuplicateSwipePop()){
+  // 앱 제스처가 이미 한 단계를 처리한 뒤, 같은 밀기의 브라우저 신호가
+  // 항목 하나를 소비한 경우다. 일정·검색뿐 아니라 모달·카드·메뉴에서도
+  // 다시 처리하면 아래 화면까지 한 번에 닫히므로 모두 버린다.
+  rpConsumeDuplicateSwipePop();
   remaining.forEach(l=>{if(rpHistStack.includes(l))rpHistRepush(l);});
-  if(layer==='search'&&rpHistStack.includes('search'))rpEnsureLayerGuards('search',4);
+  if(rpHistStack[rpHistStack.length-1]==='search')rpEnsureLayerGuards('search',4);
   else rpEnsurePlannerGuards(4);
   return;
  }
@@ -14014,7 +14026,12 @@ async function runAiFillAllDays(){
    if(e.cancelable)e.preventDefault();
    e.stopPropagation();
    if(rpPopHandledSeq===rpSwipeGestureSeq)rpSwipeHandledSeq=rpSwipeGestureSeq;
-   else if(closeTopmost())rpSwipeHandledSeq=rpSwipeGestureSeq;
+   else if(closeTopmost()){
+    rpSwipeHandledSeq=rpSwipeGestureSeq;
+    // 같은 밀기의 브라우저 뒤로가기 신호가 뒤늦게 도착해도 새 밀기로
+    // 오인하지 않게 기억해 둔다. 신호가 오면 popstate에서 버린다.
+    rpPendingNativePopSeq=rpSwipeGestureSeq;rpPendingNativePopAt=Date.now();
+   }
   }
  }
  function endSwipe(source,id){
