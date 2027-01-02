@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-413';
+window.__RP_BUILD='2026-12-15-414';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -7912,6 +7912,8 @@ function placeTimeKind(p){
  if(p&&p.timeConstraint&&p.timeConstraint.kind)return p.timeConstraint.kind;
  const t=String((p&&p.mustVisitFor)||'')+' '+String((p&&p.timeHint)||'');
  if(/야경/.test(t))return 'night';
+ // 요청 문구가 장소에 안 붙어 있어도 야경이 좋은 시간대인 곳은 밤이다.
+ if(/마야산|기쿠세이다이|공중정원|우메다\s*스카이|하루카스/.test(String((p&&p.name)||'')))return 'night';
  if(/노을|석양|일몰/.test(t))return 'sunset';
  if(/일출|해돋이/.test(t))return 'sunrise';
  if(/야시장|술집/.test(t))return 'nightmarket';
@@ -11248,7 +11250,9 @@ const AI_PLACE_ALIASES={
  '후시미이나리':['후시미 이나리','Fushimi Inari'],
  '니넨자카':['니넨자카','닌넨자카','Ninenzaka'],
  '닌넨자카':['니넨자카','닌넨자카','Ninenzaka'],
- '산넨자카':['산넨자카','Sannenzaka']
+ '산넨자카':['산넨자카','Sannenzaka'],
+ '마야산':['기쿠세이다이','Kikuseidai','마야산'],
+ '기쿠세이다이':['기쿠세이다이','Kikuseidai','마야산']
 };
 function normPlaceText(v){return String(v||'').toLowerCase().replace(/[\s·・,.'’\-]/g,'').replace(/트래비/g,'트레비');}
 // 꼭 가고 싶은 곳에 다른 도시명 자체를 적은 경우(예: 호찌민 일정에 하노이)는
@@ -11378,7 +11382,16 @@ function parseMustVisitItems(text){
    else parts.push(t);
   }
  }
- return [...new Set(parts.map(v=>v.trim().replace(/(?:까지|이랑|랑|하고|와|과|은|는|을|를|에|에서|으로|도)$/,'').trim()).filter(Boolean))].slice(0,10);
+ // "마야산 야경"의 야경은 별도 장소가 아니라 앞 장소의 시간 조건이다.
+ // 따로 세면 야경을 장소로 검색하고 시간 조건이 떨어져 나간다.
+ const timeWords=new Set(['야경','노을','석양','일몰','일출','아침','오전','오후','저녁','밤','야시장']);
+ const merged=[];
+ parts.forEach(v=>{
+  const clean=v.trim();
+  if(timeWords.has(clean)&&merged.length)merged[merged.length-1]+=' '+clean;
+  else merged.push(clean);
+ });
+ return [...new Set(merged.map(v=>v.trim().replace(/(?:까지|이랑|랑|하고|와|과|은|는|을|를|에|에서|으로|도)$/,'').trim()).filter(Boolean))].slice(0,10);
 }
 // 추가 요청사항의 자유 문장에서 특정 장소로 보이는 요청만 보수적으로 뽑는다.
 // 맛집·카페·야경 같은 일반 요청은 특정 장소로 세지 않아 기존처럼 일정을 만든다.
@@ -11888,8 +11901,24 @@ async function finalizeAiDayOnServer(day,addedPlaces,anchor,city,inputs,flightPl
   if(response.ok)decision=await response.json().catch(()=>null);
  }catch(e){console.warn('[routepang] AI 동선 서버 판정 실패',e);}
  if(!decision||decision.authority!=='server'||!Array.isArray(decision.orderedKeys)){
-  // 판정 서버에 닿지 못하면 프론트 규칙으로 다시 짜지 않고 AI 후보 순서를
-  // 그대로 둔다. 중복 규칙이 되살아나는 것보다 실패 범위가 작다.
+  // 판정 서버에 닿지 못해도 시간 조건만은 여기서 지킨다. AI 순서를
+  // 그대로 두면 야경이 오전 첫 코스로 남을 수 있다. 야경·야시장·저녁
+  // 조건은 맨 뒤로, 노을은 저녁 식사 앞으로, 아침은 점심 앞으로 옮긴다.
+  const kindOf=place=>place.routeFixed?'':placeTimeKind(place);
+  const night=day.places.filter(place=>['night','nightmarket','evening'].includes(kindOf(place)));
+  const sunset=day.places.filter(place=>kindOf(place)==='sunset');
+  const morning=day.places.filter(place=>['sunrise','morning','forenoon'].includes(kindOf(place)));
+  if(night.length||sunset.length||morning.length){
+   const rest=day.places.filter(place=>!night.includes(place)&&!sunset.includes(place)&&!morning.includes(place));
+   const dinnerAt=rest.map((place,i)=>place.tag==='맛집'?i:-1).filter(i=>i>=0).pop();
+   const lunchAt=rest.findIndex(place=>place.tag==='맛집');
+   const head=morning;
+   const body=lunchAt>=0?[...rest.slice(0,lunchAt),...rest.slice(lunchAt)]:rest;
+   const withSunset=dinnerAt>=0&&sunset.length
+    ?[...body.slice(0,body.indexOf(rest[dinnerAt])),...sunset,...body.slice(body.indexOf(rest[dinnerAt]))]
+    :[...body,...sunset];
+   day.places=[...head,...withSunset,...night];
+  }
   return [];
  }
  const removed=(Array.isArray(decision.removed)?decision.removed:[])
@@ -12485,6 +12514,10 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    }
    if(day.places.length>=dayPlaceCap()){mustExcluded.push(item);continue;}
    if(!(verified.placeId&&existingIds.has(verified.placeId))&&!existingNames.has(verified.name)){
+    // 시간 말이 붙은 요청 장소는 순서 기준도 그 시간대로 둔다.
+    if(/야경|야시장/.test(item))verified.aiOrderIndex=90;
+    else if(/노을|석양|일몰/.test(item))verified.aiOrderIndex=80;
+    else if(/아침|일출/.test(item))verified.aiOrderIndex=-0.5;
     const transferPlace=day.places.find(isLodgingMovePlace);
     if(transferPlace&&Number.isFinite(transferPlace.aiOrderIndex)){
      const endpoints=lodgingEndpointsForDay(trip,dayIndex);
