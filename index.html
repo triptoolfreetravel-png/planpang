@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-414';
+window.__RP_BUILD='2026-12-15-415';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -11929,6 +11929,7 @@ async function finalizeAiDayOnServer(day,addedPlaces,anchor,city,inputs,flightPl
    if(place&&Number.isFinite(Number(minutes)))place.stayMinutes=Number(minutes);
   });
  }
+ removed.entries=Array.isArray(decision.removed)?decision.removed:[];
  removed.askUserAboutTightDay=!!decision.askUserAboutTightDay;
  removed.timeWarnings=Array.isArray(decision.timeWarnings)?decision.timeWarnings:[];
  if(decision.timeConstraints&&typeof decision.timeConstraints==='object'){
@@ -12649,15 +12650,56 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    });
    ambiguousQuestions.forEach(q=>{aiAskUserNotice+='<p>같은 이름의 장소가 두 곳이라 확인이 필요해요. '+esc(q)+' 다른 곳이면 장소명을 도시와 함께 적어 다시 요청해주세요.</p>';});
    // 손님이 요청한 곳은 최종 판정에서도 빼지 않는다. 서버가 뺐으면 되돌린다.
+   // 단 운휴·갈 수 없는 시간인 곳은 되돌리지 않는다. 되는 날짜로 옮기고,
+   // 없으면 대신 갈 곳으로 바꾸며, 이유를 안내에 남긴다.
    const finalizedRemoved=[];
-   finalizedRemovedAll.forEach(place=>{
+   const entryOf=place=>(finalizedRemovedAll.entries||[]).find(e=>e&&e.name===place.name)||{};
+   for(const place of finalizedRemovedAll){
+    const entry=entryOf(place);
+    if(entry.reason==='closed_period'||entry.reason==='impossible_time'){
+     let moved=false;
+     if(entry.reason==='impossible_time'&&Array.isArray(trip.days)){
+      for(let i=0;i<trip.days.length&&!moved;i++){
+       if(i===dayIndex)continue;
+       const other=trip.days[i];const iso=tripDayDateISO(trip,i);
+       if(!iso||other.places.some(q=>q.name===place.name))continue;
+       // 마야산 운휴 기간이면 그 날짜도 안 된다.
+       if(/마야산|기쿠세이다이/.test(place.name)&&iso>='2027-01-12'&&iso<='2027-03-19')continue;
+       const wd=new Date(iso+'T00:00:00Z').getUTCDay();
+       // 평일 막차가 이른 야경은 금~일 날짜로만 옮긴다.
+       if(/마야산|기쿠세이다이/.test(place.name)&&!(wd===0||wd===5||wd===6))continue;
+       other.places.push(place);moved=true;
+       aiAskUserNotice+='<p>'+esc(place.name)+'은(는) 이 날짜에는 갈 수 없어 '+(other.label||((i+1)+'일차'))+'로 옮겼어요.</p>';
+      }
+     }
+     if(!moved){
+      // 대신 갈 곳: 서버가 준 대안을 실제 장소로 확인해 넣는다.
+      let replaced=false;
+      if(entry.alternative){
+       const altName=entry.alternative.split('나 ')[0].replace(/ 야경$/,'').trim();
+       try{
+        const alt=await verifyAiPlace({name:altName,localName:altName,type:'관광',reason:'대신 가는 야경이에요',mustVisitFor:place.mustVisitFor||'',timeHint:'야경'},city);
+        if(alt&&Number.isFinite(alt.lat)&&!day.places.some(q=>q.name===alt.name)){
+         day.places.push(alt);addedThisRun.push({place:alt,must:true});added++;replaced=true;
+         aiAskUserNotice+='<p>'+esc(entry.reasonText||place.name+'은(는) 갈 수 없어 뺐어요.')+' 대신 '+esc(alt.name)+'을(를) 넣었어요.</p>';
+        }
+       }catch(e){console.warn('[routepang] 대안 장소 확인 실패',e);}
+      }
+      if(!replaced)noteSkipped(place.name,(entry.reasonText||'갈 수 없는 시간이라 뺐어요')+(entry.alternative?' 대신 '+entry.alternative+'가 좋아요.':''));
+     }
+     finalizedRemoved.push(place);
+     continue;
+    }
     const isRequested=place&&(requestedItems.some(item=>normPlaceText(item)===normPlaceText(place.mustVisitFor)
      ||mustItemRepresented(item,[place],city)));
     if(isRequested){if(!day.places.includes(place))day.places.push(place);}
     else finalizedRemoved.push(place);
-   });
+   }
    if(finalizedRemoved.length){
-    finalizedRemoved.forEach(place=>noteSkipped(place&&place.name,'동선·식사 시간에 맞지 않아 뺐어요'));
+    finalizedRemoved.forEach(place=>{
+     const entry=entryOf(place);
+     if(entry.reason!=='closed_period'&&entry.reason!=='impossible_time')noteSkipped(place&&place.name,'동선·식사 시간에 맞지 않아 뺐어요');
+    });
     const removedSet=new Set(finalizedRemoved);
     for(let i=addedThisRun.length-1;i>=0;i--)if(removedSet.has(addedThisRun[i].place))addedThisRun.splice(i,1);
     added-=finalizedRemoved.length;
