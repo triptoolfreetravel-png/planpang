@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-416';
+window.__RP_BUILD='2026-12-15-417';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -1371,6 +1371,19 @@ setTimeout(function(){
   .provider-mark.gyg{background:#ff5533}
   .explore-booking-link.disabled .provider-logo{filter:grayscale(.35);opacity:.75}
   @media(max-width:760px){.explore-booking-links.providers{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  /* 모바일 한 줄 최적화: AI 선택 버튼과 탐색 제휴 버튼이 두 줄로 깨지지 않게
+     글자·로고·여백을 화면 폭에 맞춰 줄인다. */
+  @media(max-width:760px){
+    #aiExistingGrid,#aiStyleGrid{gap:6px}
+    /* 글자 길이가 다른 세 버튼은 폭 비율을 글자에 맞춰 한 줄로 둔다. */
+    #aiExistingGrid{grid-template-columns:.82fr 1.42fr 1.18fr!important}
+    #aiExistingGrid .city,#aiStyleGrid .city{min-height:44px;padding:9px 2px;font-size:clamp(11px,3.4vw,13.5px);letter-spacing:-.04em;line-height:1.15;white-space:nowrap}
+    .explore-booking-links.providers{gap:6px}
+    .explore-booking-links.providers .explore-booking-link.provider{padding:5px 2px;min-width:0}
+    .explore-booking-links.providers .provider-name{gap:3px;max-width:100%;min-width:0}
+    .explore-booking-links.providers .provider-logo{width:min(20px,5.6vw);height:min(20px,5.6vw);flex-basis:min(20px,5.6vw);border-radius:6px}
+    .explore-booking-links.providers .provider-name b{font-size:min(12.5px,3.25vw);letter-spacing:-.04em;line-height:1.15;white-space:nowrap}
+  }
   @media(min-width:761px){
     .bottom-nav{top:12px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:min(560px,52vw);padding:6px}
     .bottom-nav button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:7px 6px;font-size:12.5px}
@@ -3895,7 +3908,9 @@ function tripMenuOutsideTapGuard(e){
  const x=point&&typeof point.clientX==='number'?point.clientX:null;
  const y=point&&typeof point.clientY==='number'?point.clientY:null;
  const open=document.querySelector('[data-trip-menu-panel]:not([hidden])');
- const inside=e.target&&e.target.closest&&e.target.closest('[data-trip-menu],[data-trip-menu-panel]');
+ // 삭제 확인창 같은 모달이 메뉴 위에 떠 있으면 그 탭은 메뉴 바깥 탭이 아니다.
+ // 가로채면 확인창의 첫 삭제·취소 탭이 메뉴 닫기로만 먹혀 두 번 눌러야 한다.
+ const inside=e.target&&e.target.closest&&e.target.closest('[data-trip-menu],[data-trip-menu-panel],.modal-backdrop.active');
  if(open&&!inside){
   tripMenuOutsideTap={x:x,y:y,at:Date.now()};
   closeTripMenus();
@@ -5871,6 +5886,9 @@ function requestDeleteTrip(id,event){
  if(event){event.preventDefault();event.stopPropagation();}
  const trip=myTrips.find(t=>t.id===id)||sharedTrips.find(t=>t.id===id);
  if(!trip)return;
+ // 확인창을 열기 전에 메뉴를 닫는다. 메뉴가 열린 채면 모바일 바깥 탭 가드가
+ // 확인창의 첫 탭을 삼켜 삭제·취소를 두 번 눌러야 한다.
+ if(typeof closeTripMenus==='function')closeTripMenus();
  pendingDeleteTripId=id;
  const nameEl=document.querySelector('#deleteTripName');
  if(nameEl)nameEl.textContent='“'+tripDisplayTitle(trip)+'”';
@@ -11383,8 +11401,8 @@ function cityMentionsIn(text,trip){
 // 날짜 표현으로 나눈 구간마다 지정 도시를 뽑는다.
 function parseDayThemeCities(text,trip,dayCount){
  const raw=String(text||'');const themes=new Map();
- const ordinals={'첫':1,'첫째':1,'둘째':2,'두번째':2,'셋째':3,'세번째':3,'넷째':4,'네번째':4,'다섯째':5,'여섯째':6,'일곱째':7,'여덟째':8};
- const marker=/(첫날|첫째\s*날|둘째\s*날|두\s*번째\s*날|셋째\s*날|세\s*번째\s*날|넷째\s*날|네\s*번째\s*날|다섯째\s*날|여섯째\s*날|일곱째\s*날|여덟째\s*날|마지막\s*날|(\d{1,2})\s*일차|day\s*(\d{1,2}))/gi;
+ const ordinals={'첫':1,'첫째':1,'둘째':2,'두번째':2,'듀번째':2,'셋째':3,'세번째':3,'넷째':4,'네번째':4,'다섯째':5,'여섯째':6,'일곱째':7,'여덟째':8};
+ const marker=/(첫날|첫째\s*날|둘째\s*날|두\s*번째\s*날|듀\s*번째\s*날|셋째\s*날|세\s*번째\s*날|넷째\s*날|네\s*번째\s*날|다섯째\s*날|여섯째\s*날|일곱째\s*날|여덟째\s*날|마지막\s*날|(\d{1,2})\s*일차|day\s*(\d{1,2}))/gi;
  const matches=[...raw.matchAll(marker)];
  matches.forEach((match,i)=>{
   let day=Number(match[2]||match[3]||0);
@@ -11414,6 +11432,70 @@ function requestClauseCity(text,itemNames,trip){
   if(after)return after.city;
  }
  return '';
+}
+// 요청 문맥 해석: AI를 부르기 전에 프로그램이 요청을 날짜별 지시로
+// 먼저 나눈다. 추가 AI 호출이 없어 비용이 늘지 않고, 다른 날짜 지시가
+// 오늘 장소로 새는 것을 막는다. '공항이동만 넣어줘'는 장소가 아니라
+// 그 날짜를 비우고 이동만 남기라는 지시다.
+const AI_DAY_MARKER=/(첫날|첫째\s*날|둘째\s*날|두\s*번째\s*날|듀\s*번째\s*날|셋째\s*날|세\s*번째\s*날|넷째\s*날|네\s*번째\s*날|다섯째\s*날|여섯째\s*날|일곱째\s*날|여덟째\s*날|마지막\s*날|(\d{1,2})\s*(?:일차|번째\s*날)|day\s*(\d{1,2}))/gi;
+function aiDayMarkerNumber(match,dayCount){
+ let day=Number(match[2]||match[3]||0);
+ if(!day&&match[1]){
+  const ordinals={'첫':1,'첫째':1,'둘째':2,'두번째':2,'듀번째':2,'셋째':3,'세번째':3,'넷째':4,'네번째':4,'다섯째':5,'여섯째':6,'일곱째':7,'여덟째':8};
+  const key=match[1].replace(/\s/g,'').replace(/날$/,'');
+  day=key==='마지막'?(Number(dayCount)||0):(ordinals[key]||0);
+ }
+ return day>0&&day<=60?day:0;
+}
+function classifyAiDayDirective(text){
+ const raw=String(text||'');
+ const directives=[];
+ const movementOnly=/(?:공항|숙소|호텔|역|집)[^.!?\n]{0,20}이동\s*만|이동\s*만\s*(?:넣어|해|으로)|(?:숙소|호텔|집)\s*[-–—→>]\s*(?:공항|역)[^.!?\n]{0,12}만|관광\s*(?:없이|은\s*빼고)[^.!?\n]{0,16}(?:공항|이동)/.test(raw);
+ const restOnly=/휴식\s*만|쉬는\s*날|아무것도\s*(?:안|하지)|일정\s*(?:은\s*)?비워/.test(raw);
+ if(movementOnly)directives.push('movement-only');
+ if(restOnly)directives.push('rest-only');
+ if(/야경/.test(raw))directives.push('night-view');
+ if(/노을|석양|일몰/.test(raw))directives.push('sunset');
+ if(/일출/.test(raw))directives.push('sunrise');
+ if(/아침\s*식사|조식|브런치/.test(raw))directives.push('breakfast');
+ if(/당일치기|당일\s*여행/.test(raw))directives.push('day-trip');
+ if(/저녁\s*(?:식사)?까지만|저녁\s*먹고\s*(?:숙소|복귀|들어가)/.test(raw))directives.push('ends-at-dinner');
+ return {directives,movementOnly,restOnly,emptyOnly:movementOnly||restOnly};
+}
+function parseAiRequestContext(text,dayCount=0){
+ const raw=String(text||'').trim();
+ const days={};
+ const put=(day,segment)=>{
+  const clean=String(segment||'').trim();
+  if(!clean)return;
+  const prev=days[day];
+  const merged=prev?(prev.text+'\n'+clean):clean;
+  days[day]={day,text:merged,...classifyAiDayDirective(merged)};
+ };
+ const matches=[...raw.matchAll(AI_DAY_MARKER)];
+ if(!matches.length){put(0,raw);return {hasDayMarkers:false,days};}
+ if(matches[0].index>0)put(0,raw.slice(0,matches[0].index));
+ matches.forEach((match,i)=>{
+  const day=aiDayMarkerNumber(match,dayCount);
+  const segment=raw.slice(match.index+match[0].length,
+   i+1<matches.length?matches[i+1].index:raw.length)
+   .replace(/^\s*(?:에는|은|는|에)?\s*[:：=\-]?\s*/,'');
+  put(day,segment);
+ });
+ return {hasDayMarkers:true,days};
+}
+// 오늘 적용할 요청 문장만 추린다: 날짜 지정 없는 공통 지시 + 오늘 지시.
+// 다른 날짜 지시는 AI에 보내지 않아 문맥이 섞이지 않는다.
+function aiRequestTextForDay(text,dayIndex=0,dayCount=0){
+ const context=parseAiRequestContext(text,dayCount);
+ if(!context.hasDayMarkers)return String(text||'').trim();
+ return [context.days[0]&&context.days[0].text,
+  dayIndex&&context.days[dayIndex]&&context.days[dayIndex].text]
+  .filter(Boolean).join('\n');
+}
+function aiDayDirectiveFor(text,dayIndex=0,dayCount=0){
+ const context=parseAiRequestContext(text,dayCount);
+ return (dayIndex&&context.days[dayIndex])||{day:dayIndex||0,text:'',directives:[],movementOnly:false,restOnly:false,emptyOnly:false};
 }
 // 지점명에 들어간 도시명(예: 쿠시카츠 다루마 교토 포르타점, Kyoto Porta).
 // 파리바게뜨처럼 도시명이 상호 일부인 경우는 세지 않는다.
@@ -11462,6 +11544,15 @@ function aiPlaceQueries(candidate,city){
  names.forEach(n=>push(n)); // 도시명 없는 검색은 마지막: 다른 도시 장소인지 확인용
  return out.slice(0,6);
 }
+// '공항이동만'·'숙소-공항이동'은 장소가 아니라 이동 지시다.
+// 장소로 뽑으면 지도에서 못 찾았다며 그날 일정을 통째로 버리게 된다.
+function isMovementOnlyRequestName(value){
+ const key=normPlaceText(value).replace(/만$/,'');
+ return /^(공항|숙소|호텔|역|집)?이동$/.test(key)
+  ||/^(숙소|호텔|집)(공항|역)이동$/.test(key)
+  ||/^(공항|역)(가는길|가는방법|픽업|샌딩)$/.test(key)
+  ||key==='이동만'||key==='공항가는길';
+}
 function parseMustVisitItems(text){
  const raw=String(text||'').trim();if(!raw)return[];
  let parts=raw.split(/[,，;；\/\n]+|그리고/).map(v=>v.trim()).filter(Boolean);
@@ -11485,23 +11576,34 @@ function parseMustVisitItems(text){
   if(timeWords.has(clean)&&merged.length)merged[merged.length-1]+=' '+clean;
   else merged.push(clean);
  });
- return [...new Set(merged.map(v=>v.trim().replace(/(?:까지|이랑|랑|하고|와|과|은|는|을|를|에|에서|으로|도)$/,'').trim()).filter(Boolean))].slice(0,10);
+ return [...new Set(merged.map(v=>v.trim().replace(/(?:까지|이랑|랑|하고|와|과|은|는|을|를|에|에서|으로|도)$/,'').trim()).filter(v=>v&&!isMovementOnlyRequestName(v)))].slice(0,10);
 }
 // 추가 요청사항의 자유 문장에서 특정 장소로 보이는 요청만 보수적으로 뽑는다.
 // 맛집·카페·야경 같은 일반 요청은 특정 장소로 세지 않아 기존처럼 일정을 만든다.
-function parseExtraRequestedPlaces(text){
+function parseExtraRequestedPlaces(text,dayIndex=0,dayCount=0){
  const raw=String(text||'').trim();if(!raw)return[];
- const generic=/^(맛집|카페|식당|음식점|음식|바다|야경|쇼핑|관광|관광지|휴식|숙소|호텔|공항|역|시장|공원|박물관|미술관|성당|사원|해변|전망대|유명한곳|대표명소|현지음식|아침|점심|저녁|브런치|커피|디저트|사진스팟|동네|거리|마을|섬|호수|폭포|다리|온천|정원)$/;
+ const generic=/^(맛집|카페|식당|음식점|음식|바다|야경|쇼핑|관광|관광지|휴식|숙소|호텔|공항|역|시장|공원|박물관|미술관|성당|사원|해변|전망대|유명한곳|대표명소|현지음식|아침|점심|저녁|브런치|커피|디저트|사진스팟|동네|거리|마을|섬|호수|폭포|다리|온천|정원|이동|공항이동|숙소이동|공항이동만|숙소이동만)$/;
  const out=[];
- raw.split(/[.!?\n;]+/).forEach(clause=>{
+ // 장소 추출 전에 문맥 해석으로 날짜별 지시로 먼저 나눈다.
+ // 날짜 지정이 붙은 요청은 그 날짜에만 적용하고, 이동만·휴식만인
+ // 날짜에서는 장소를 뽑지 않는다.
+ const context=parseAiRequestContext(raw,dayCount);
+ const segments=Object.values(context.days)
+  .map(entry=>({scope:entry.day,text:entry.text,emptyOnly:entry.emptyOnly}));
+ segments.forEach(segment=>{
+  if(dayIndex&&segment.scope&&segment.scope!==dayIndex)return;
+  if(segment.emptyOnly)return;
+  segment.text.split(/[.!?\n;]+/).forEach(clause=>{
   const sentence=clause.trim();
   if(!sentence||/안\s*가고|가지\s*말|빼\s*(?:줘|주세요)?|제외|말고|피하/.test(sentence))return;
   if(/유명한|맛있는|현지|근처|주변|어디|아무|대표적인|인기\s*있는/.test(sentence))return;
+  // 숙소-공항 이동만 넣어달라는 지시는 장소 요청이 아니다.
+  if(/(?:공항|숙소|호텔|역)[^.!?\n]{0,16}이동\s*만|이동\s*만\s*넣어|(?:숙소|호텔)\s*[-–—→>]\s*(?:공항|역)/.test(sentence))return;
   const match=sentence.match(/(.+?)(?:에|를|을)?\s*(?:가고\s*싶(?:어요|습니다|어|다)?|가보고\s*싶(?:어요|습니다|어|다)?|방문하고\s*싶(?:어요|습니다|어|다)?|들르고\s*싶(?:어요|습니다|어|다)?|보고\s*싶(?:어요|습니다|어|다)?|넣어\s*(?:줘|주세요)|포함해\s*(?:줘|주세요)|추가해\s*(?:줘|주세요)|방문해\s*(?:줘|주세요)|가\s*(?:줘|주세요))\s*$/);
   if(!match)return;
   let head=match[1].trim()
    .replace(/^(?:추가\s*요청사항\s*[:：]?\s*)?(?:오늘은|내일은|첫날에는|도착일에는|출국일에는|이번에는|가능하면|제발|꼭)\s+/,'')
-   .replace(/^(?:\d+\s*일차(?:에는|에)?)\s+/,'');
+   .replace(/^(?:첫날|첫째\s*날|둘째\s*날|두\s*번째\s*날|셋째\s*날|세\s*번째\s*날|마지막\s*날|\d+\s*일차)(?:에는|은|는|에)?\s+/,'');
   const splitHead=part=>{
    const cleaned=part.trim().replace(/\s*(?:다|모두|전부)$/,'').trim();
    const tokens=cleaned.split(/\s+/).filter(Boolean);
@@ -11523,19 +11625,23 @@ function parseExtraRequestedPlaces(text){
     .replace(/(?:까지|이랑|랑|하고|와|과|은|는|을|를|에|에서|으로|도)$/,'')
     .trim();
    const key=normPlaceText(name);
-   if(name.length<2||name.split(/\s+/).length>4||generic.test(key))return;
+   if(name.length<2||name.split(/\s+/).length>4||generic.test(key)||isMovementOnlyRequestName(name))return;
    if(/^(?:아침|점심|저녁|브런치|식사|휴식|쇼핑|관광|사진|현지|유명|맛집|카페)/.test(name)&&name.split(/\s+/).length===1)return;
    if(!out.some(v=>normPlaceText(v)===key))out.push(name);
+  });
   });
  });
  return out.slice(0,10);
 }
 const GENERIC_AI_ANCHOR_NAMES=new Set(['아침','점심','저녁','밤','새벽','오전','오후','오늘','내일','일정','하루','여행','관광','관광지','쇼핑','휴식','자유시간','와룽','마칸','식당','맛집','카페','커피','음식','현지음식','해산물','브런치','조식','디저트','베이커리','바다','해변','야경','숙소','호텔','공항','역','시장','공원','박물관','미술관','성당','사원','신사','전망대','거리','마을','섬','호수','폭포','다리','온천','정원','동네','대표명소','유명한곳','사진스팟']);
 function isGenericAiAnchorName(value){return GENERIC_AI_ANCHOR_NAMES.has(normPlaceText(value));}
-function requestedAiItems(inputs){
+function requestedAiItems(inputs,dayIndex=0,dayCount=0){
+ // 이동만·휴식만으로 지정한 날짜에는 꼭 갈 곳도 그날 필수로 세지 않는다.
+ // 그 장소는 다른 날짜에서 반영된다.
+ if(dayIndex&&aiDayDirectiveFor(inputs&&inputs.extraRequest,dayIndex,dayCount).emptyOnly)return [];
  const items=[];
- [...parseMustVisitItems(inputs&&inputs.mustVisitText),...parseExtraRequestedPlaces(inputs&&inputs.extraRequest)].forEach(item=>{
-  if(item&&!isGenericAiAnchorName(item)&&!items.some(v=>normPlaceText(v)===normPlaceText(item)))items.push(item);
+ [...parseMustVisitItems(inputs&&inputs.mustVisitText),...parseExtraRequestedPlaces(inputs&&inputs.extraRequest,dayIndex,dayCount)].forEach(item=>{
+  if(item&&!isGenericAiAnchorName(item)&&!isMovementOnlyRequestName(item)&&!items.some(v=>normPlaceText(v)===normPlaceText(item)))items.push(item);
  });
  return items.slice(0,10);
 }
@@ -12346,7 +12452,20 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
  else if(rebuildMode==='keep-manual')day.places=day.places.filter(place=>!isAiGeneratedPlace(place)||place.routeFixed);
  const mustVisitText=inputs.mustVisitText;
  const mustItems=parseMustVisitItems(mustVisitText);
- const requestedItems=requestedAiItems(inputs);
+ const requestedItems=requestedAiItems(inputs,dayIndex+1,trip.days.length);
+ // 문맥 해석 결과 오늘 지시가 이동만·휴식만이면 AI를 부르지 않는다.
+ // 관광 일정을 채우지 않는 것이 요청 반영이고, 횟수도 차감되지 않는다.
+ const dayDirective=aiDayDirectiveFor(inputs.extraRequest,dayIndex+1,trip.days.length);
+ if(dayDirective.emptyOnly&&!selectedAnchor){
+  if(dayIndex===current){mapOverview=false;mapFitPending=true;}
+  render();renderTripList();schedulePersistActiveTrip();
+  const kept=day.places.length;
+  const noticeHtml='<p>'+esc(day.label)+'은 요청대로 관광 일정을 넣지 않았어요.'
+   +(dayDirective.movementOnly?' 숙소-공항 이동만 남기는 날이에요.':' 쉬는 날로 비워뒀어요.')
+   +(kept?' 직접 넣은 '+kept+'곳은 그대로 뒀어요.':'')
+   +'</p><p class="ai-no-charge">AI 횟수는 차감되지 않았어요.</p>';
+  return {added:0,skipped:0,directiveOnly:true,resultHtml:noticeHtml,noticeHtml,dayLabel:day.label,cityName:city.name};
+ }
  const flightAnswer=(inputs.flightAnswers&&inputs.flightAnswers[dayIndex])||normalizeAiFlightAnswer(day);
  let usageConfirmationToken='';
  try{
@@ -12369,7 +12488,9 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
     pace:inputs.pace,
     mustVisit:mustVisitText,
     avoid:inputs.avoid,
-    extraRequest:inputs.extraRequest,
+    // 다른 날짜 지시는 보내지 않는다. 오늘 지시만 문맥으로 넘긴다.
+    extraRequest:aiRequestTextForDay(inputs.extraRequest,dayIndex+1,trip.days.length),
+    requestContext:{day:dayIndex+1,directives:dayDirective.directives,text:dayDirective.text},
     requestedItems,
     selectedAnchor:selectedAnchor||'',selectedAnchorCenter:selectedAnchorCenter||'',selectedAnchorCenterLocal:selectedAnchorCenterLocal||'',
     flightAnswer,
