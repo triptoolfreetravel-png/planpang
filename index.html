@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-418';
+window.__RP_BUILD='2026-12-15-419';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -10401,10 +10401,11 @@ function applySheetRatio(ratio,fromAnim){
  document.documentElement.style.setProperty('--sheet-h',sheetRatio+'%');
  const ariaValue=Math.round(sheetRatio);
  if(sheetHandle&&ariaValue!==sheetAriaValue){sheetAriaValue=ariaValue;sheetHandle.setAttribute('aria-valuenow',String(ariaValue));}
- // 하단/중간 단계에서는 카드 목록 스크롤보다 시트 이동이 우선이다.
- // touch-action을 꺼 두지 않으면 카드 본문을 잡았을 때 브라우저가 먼저 목록을 스크롤한다.
+ // 하단 단계에서만 카드 드래그가 시트 이동으로 간다. 중단(52%)·상단에서는
+ // 카드 목록 스크롤이 우선이라 브라우저 기본 스크롤(touch-action:pan-y)을 살려 둔다.
+ // 중단에서도 스크롤이 안 되고 끝까지 올려야만 되던 문제(2027-01-02 지적)의 원인이다.
  // 드래그 중 매번 클래스와 미디어쿼리를 다시 만지지 않아야 손가락을 바로 따라온다.
- const raiseMode=sheetRatio<84&&!!(sheetMobileQuery&&sheetMobileQuery.matches);
+ const raiseMode=sheetRatio<38.5&&!!(sheetMobileQuery&&sheetMobileQuery.matches);
  if(sheetScroll&&raiseMode!==sheetRaiseMode){sheetRaiseMode=raiseMode;sheetScroll.classList.toggle('sheet-raise-mode',raiseMode);}
 }
 function queueSheetRatio(ratio){
@@ -10546,19 +10547,21 @@ if(sheetHandle){
   animateSheetTo(target,e.key==='ArrowUp'?0.45:-0.45,plannerAside.closest('main')?plannerAside.closest('main').clientHeight:0);
  });
 }
-function sheetFlickDecision({ratio,dy,dx,atTop}){
- // 하단/중간 단계에서는 일정카드를 잡아도 목록 스크롤보다 시트 이동이 우선이다.
- // 상단 단계에서는 목록 스크롤이 우선이고, 목록 맨 위에서 아래로 끌 때만 시트를 낮춘다.
+function sheetFlickDecision({ratio,dy,dx,atTop,atBottom,canScroll}){
+ // 하단(25%)에서는 일정카드를 잡아 올리면 시트가 올라온다(보이는 카드가 적어 스크롤보다 이동이 먼저다).
+ // 중단(52%)·상단(85%)에서는 목록 스크롤이 우선이다. 목록 맨 위에서 아래로 끌 때만 시트를 낮추고,
+ // 목록 맨 아래에서 위로 끌거나 스크롤할 내용이 없을 때만 시트를 올린다.
  if(Math.abs(dy)<3)return 'wait';
  if(Math.abs(dx)>Math.abs(dy)*1.4)return 'ignore';
- if(ratio>=85)return atTop&&dy>0?'lower':'scroll';
- return dy<0?'raise':'lower';
+ if(ratio<38.5)return dy<0?'raise':'lower';
+ if(dy>0)return atTop?'lower':'scroll';
+ return canScroll&&!atBottom?'scroll':'raise';
 }
 window.__rpSheetFlickDecision=sheetFlickDecision;
 if(sheetScroll){
  let sheetTouch=null;
  let suppressSheetClickUntil=0;
- // 일정카드 본문(.place-main)은 구글지도 링크지만, 하단/중간 단계에서 잡고 올리면 시트 이동으로 받는다.
+ // 일정카드 본문(.place-main)은 구글지도 링크지만, 하단 단계에서 잡고 올리면 시트 이동으로 받는다.
  // 짧은 탭은 그대로 링크로 동작하고, 드래그한 경우에만 아래에서 클릭을 막는다.
  const sheetFlickIgnore='button,input,textarea,select,a:not(.place-main),[role="button"],[role="menu"],[role="menuitem"],[data-drag-handle],.drag-handle,.place-menu,.planner-menu,.days,.cat-bar,.planner-tabs,.seg-boundary';
  sheetScroll.addEventListener('click',e=>{
@@ -10567,20 +10570,24 @@ if(sheetScroll){
  sheetScroll.addEventListener('touchstart',e=>{
   const t=e.touches[0];
   const ignored=!!(e.target&&e.target.closest&&e.target.closest(sheetFlickIgnore));
-  sheetTouch={x:t.clientX,y:t.clientY,startT:e.timeStamp,ratio:sheetRatio,atTop:sheetScroll.scrollTop<=0,startScrollTop:sheetScroll.scrollTop,dragged:false,ignored,samples:[{y:t.clientY,t:e.timeStamp}]};
+  const maxScrollTop=Math.max(0,sheetScroll.scrollHeight-sheetScroll.clientHeight);
+  sheetTouch={x:t.clientX,y:t.clientY,startT:e.timeStamp,ratio:sheetRatio,atTop:sheetScroll.scrollTop<=0,atBottom:sheetScroll.scrollTop>=maxScrollTop-1,canScroll:maxScrollTop>4,startScrollTop:sheetScroll.scrollTop,dragged:false,ignored,samples:[{y:t.clientY,t:e.timeStamp}]};
  },{passive:true});
  sheetScroll.addEventListener('touchmove',e=>{
   if(!sheetTouch||sheetTouch.ignored||plannerAside.classList.contains('searching'))return;
   const t=e.touches[0],dy=t.clientY-sheetTouch.y,dx=t.clientX-sheetTouch.x;
   sheetTouch.samples.push({y:t.clientY,t:e.timeStamp});
   if(sheetTouch.samples.length>12)sheetTouch.samples.shift();
-  const decision=sheetTouch.dragged?'sheet':sheetFlickDecision({ratio:sheetTouch.ratio,dy,dx,atTop:sheetTouch.atTop});
+  const decision=sheetTouch.dragged?'sheet':sheetFlickDecision({ratio:sheetTouch.ratio,dy,dx,atTop:sheetTouch.atTop,atBottom:sheetTouch.atBottom,canScroll:sheetTouch.canScroll});
   if(decision==='ignore'||decision==='scroll'){
    // 이 터치는 목록 스크롤이나 가로 이동으로 확정한다. 도중에 맨 위까지 와도 시트를 가로채지 않는다.
+   // preventDefault를 하지 않아야 브라우저 기본 스크롤과 관성이 그대로 산다.
    sheetTouch.ignored=true;return;
   }
   if(decision==='wait'){
-   if(sheetTouch.ratio<85){e.preventDefault();sheetScroll.scrollTop=sheetTouch.startScrollTop;}
+   // 방향이 정해지기 전 작은 움직임에서 스크롤을 막으면 중단 스크롤이 시작되지 않는다.
+   // 하단 단계(시트 이동 전용)에서만 막는다.
+   if(sheetTouch.ratio<38.5){e.preventDefault();sheetScroll.scrollTop=sheetTouch.startScrollTop;}
    return;
   }
   // 올리기와 내리기 모두 첫 움직임부터 손가락을 따라오게 한다.
@@ -10590,7 +10597,7 @@ if(sheetScroll){
   const mainEl=plannerAside.closest('main');
   queueSheetRatio(rubberBandSheetRatio(sheetTouch.ratio-dy/(mainEl?mainEl.clientHeight:600)*100));
  },{passive:false});
- const endSheetTouch=e=>{if(sheetTouch){const touch=sheetTouch;sheetTouch=null;flushSheetRatio();plannerAside.classList.remove('sheet-dragging');sheetScroll.classList.remove('sheet-flick-lock');if(touch.dragged){const t=e.changedTouches&&e.changedTouches[0];const endY=t?t.clientY:touch.y;sheetScroll.scrollTop=touch.startScrollTop;if(Math.abs(endY-touch.y)>8)suppressSheetClickUntil=Date.now()+400;const mainEl=plannerAside.closest('main');snapSheetRatio(touch.ratio,Math.abs(endY-touch.y)>6?sheetFlickVelocity(touch.samples,endY,e.timeStamp):0,mainEl?mainEl.clientHeight:0);}}};
+ const endSheetTouch=e=>{if(sheetTouch){const touch=sheetTouch;sheetTouch=null;flushSheetRatio();plannerAside.classList.remove('sheet-dragging');sheetScroll.classList.remove('sheet-flick-lock');if(!touch.dragged&&Math.abs(sheetScroll.scrollTop-touch.startScrollTop)>8)suppressSheetClickUntil=Date.now()+400;if(touch.dragged){const t=e.changedTouches&&e.changedTouches[0];const endY=t?t.clientY:touch.y;sheetScroll.scrollTop=touch.startScrollTop;if(Math.abs(endY-touch.y)>8)suppressSheetClickUntil=Date.now()+400;const mainEl=plannerAside.closest('main');snapSheetRatio(touch.ratio,Math.abs(endY-touch.y)>6?sheetFlickVelocity(touch.samples,endY,e.timeStamp):0,mainEl?mainEl.clientHeight:0);}}};
  sheetScroll.addEventListener('touchend',endSheetTouch,{passive:true});
  sheetScroll.addEventListener('touchcancel',endSheetTouch,{passive:true});
 }
