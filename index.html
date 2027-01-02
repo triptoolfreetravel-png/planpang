@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-412';
+window.__RP_BUILD='2026-12-15-413';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -3991,7 +3991,7 @@ function attachSharedGoogleMap(slot,mode,center,zoom){
   gmap.addListener('click',e=>{
    if(sharedMapMode!=='planner'||!document.querySelector('#screen-planner.active'))return;
    if(!e.placeId){closePoiCard();closeSearchResults();return;}
-   e.stop();openPoiCard(e.placeId,e.latLng);
+   e.stop();if(e.latLng)showPreviewMarker(e.latLng.lat(),e.latLng.lng(),'');openPoiCard(e.placeId,e.latLng);
   });
  }else if(moved){
   slot.appendChild(sharedMapEl);
@@ -4001,6 +4001,7 @@ function attachSharedGoogleMap(slot,mode,center,zoom){
   if(mode==='home'){
    if(typeof clearMapOverlays==='function')clearMapOverlays();
    if(typeof clearSearchMarkers==='function')clearSearchMarkers();
+   if(typeof clearPreviewMarker==='function')clearPreviewMarker();
   }else{
    clearHomeMapMarkers();homeMapSignature='';
    if(typeof mapFitPending!=='undefined')mapFitPending=true;
@@ -4112,7 +4113,7 @@ function openTrip(id){
  // 예약된 뒤로가기가 새 플래너 진입 뒤에 도착해 홈으로 튕기는 일을 막는다.
  const poiCard=document.querySelector('#poiCard');if(poiCard)poiCard.hidden=true;currentPoi=null;rpHistDiscard('poi');
  const searchInput=document.querySelector('#searchInput');if(searchInput)searchInput.value='';
- const searchPanel=document.querySelector('#searchResults');if(searchPanel)searchPanel.hidden=true;searchPanelSuspended=false;searchResultsData=[];searchResultPlaces=[];clearSearchMarkers();rpHistDiscard('search');
+ const searchPanel=document.querySelector('#searchResults');if(searchPanel)searchPanel.hidden=true;searchPanelSuspended=false;searchResultsData=[];searchResultPlaces=[];clearSearchMarkers();clearPreviewMarker();rpHistDiscard('search');
  rpHistDiscard('menu:planner');rpHistDiscard('menu:place');
  updatePlannerHeader();applyLocationBias();setSaveStatus('저장됨');
  // 렌더 오류가 있어도 첫 클릭으로 플래너 화면에는 반드시 들어가게 먼저 전환한다.
@@ -4135,6 +4136,7 @@ async function apiFetchJsonTimeout(url,options={},ms=15000){
  return {res,payload};
 }
 let gmarkers=[],gsearchMarkers=[],gfoodMarkers=[],gpolyline=null,gpolylines=[];
+let gpreviewMarker=null,gpreviewPlace=null; // 검색으로 고른 장소 핀 (카드가 열려 있는 동안만)
 let showFoodPins=true;try{showFoodPins=localStorage.getItem('rp-show-food-pins')!=='0';}catch(e){}
 function syncFoodPinToggle(){const btn=document.querySelector('#foodPinToggleBtn');if(!btn)return;btn.classList.toggle('active',showFoodPins);btn.setAttribute('aria-pressed',showFoodPins?'true':'false');}
 function syncOverviewToggle(){const btn=document.querySelector('#overviewToggleBtn');if(!btn)return;btn.classList.toggle('active',!!mapOverview);btn.setAttribute('aria-pressed',mapOverview?'true':'false');}
@@ -6138,7 +6140,7 @@ function renderMap(options={}){
  const plannerVisible=document.querySelector('#screen-planner').classList.contains('active')&&mapEl0&&mapEl0.clientHeight>0&&sharedMapMode==='planner';
  if(options.focusPlace)mapOverview=false;
  syncOverviewToggle();
- if(mapOverview&&plannerVisible){gsearchMarkers.forEach(m=>m.setMap(null));renderOverviewMap(bottomPad0);return;}
+ if(mapOverview&&plannerVisible){gsearchMarkers.forEach(m=>m.setMap(null));if(gpreviewMarker)gpreviewMarker.setMap(null);renderOverviewMap(bottomPad0);return;}
  const places=daysData[current].places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
  daysData[current].places.forEach((p,i)=>{
   if(!Number.isFinite(p.lat)||!Number.isFinite(p.lng))return;
@@ -6206,6 +6208,7 @@ function renderMap(options={}){
   mapFitPending=false;
  }
  restoreSearchMarkers();
+ restorePreviewMarker();
 }
 
 // ── 한글 입력(IME 조합) 보호 ─────────────────────────────
@@ -6233,11 +6236,46 @@ function focusMapOnPlace(lat,lng){
  const bottomPad=mapEl?Math.min(sheetH+28+panelExtra,Math.round(mapEl.clientHeight*0.82)):70;
  panToPlaceVisible({lat,lng},bottomPad);
 }
+// 검색으로 고른 장소는 일정에 넣기 전에도 지도에 핀이 찍혀야 어디인지 안다.
+// 자동완성 선택은 검색 목록 핀이 없어서 이 미리보기 핀이 유일한 표시다.
+function clearPreviewMarker(){
+ if(gpreviewMarker){gpreviewMarker.setMap(null);gpreviewMarker=null;}
+ gpreviewPlace=null;
+}
+function showPreviewMarker(lat,lng,name){
+ if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
+ // 검색 목록의 번호 핀이 같은 자리에 이미 있으면 그 핀을 가리지 않는다.
+ const hasSearchPin=gsearchMarkers.some(m=>{
+  const pos=m.getPosition&&m.getPosition();
+  return pos&&Math.abs(pos.lat()-lat)<1e-6&&Math.abs(pos.lng()-lng)<1e-6;
+ });
+ if(hasSearchPin){clearPreviewMarker();return;}
+ gpreviewPlace={lat,lng,name:name||''};
+ if(!mapsReady||!gmap||!window.google||!google.maps)return;
+ if(gpreviewMarker){gpreviewMarker.setMap(null);gpreviewMarker=null;}
+ gpreviewMarker=new google.maps.Marker({
+  position:{lat,lng},map:gmap,title:name||'검색한 장소',zIndex:2100,
+  label:{text:'📍',fontSize:'16px'},
+  icon:{path:google.maps.SymbolPath.CIRCLE,scale:22,fillColor:'#dc2626',fillOpacity:1,strokeColor:'#fff',strokeWeight:4}
+ });
+ if(google.maps.Animation){
+  gpreviewMarker.setAnimation(google.maps.Animation.BOUNCE);
+  const marker=gpreviewMarker;
+  setTimeout(()=>{try{marker.setAnimation(null);}catch(e){}},1400);
+ }
+}
+function restorePreviewMarker(){
+ if(!gpreviewPlace||mapOverview)return;
+ if(gpreviewMarker){if(gpreviewMarker.getMap&&gpreviewMarker.getMap()!==gmap)gpreviewMarker.setMap(gmap);return;}
+ const p=gpreviewPlace;gpreviewPlace=null;
+ showPreviewMarker(p.lat,p.lng,p.name);
+}
 function previewPlace(placeId,lat,lng,fallback,options={}){
  if(!options.keepSearchResults)closeSearchResults();
  const aside=document.querySelector('#screen-planner aside');
  if(aside)aside.classList.remove('searching');
  focusMapOnPlace(lat,lng);
+ showPreviewMarker(lat,lng,(fallback&&fallback.name)||'');
  if(placeId)openPoiCard(placeId,{lat:()=>lat,lng:()=>lng},fallback||null);
  else if(fallback)renderPoiCard(fallback);
 }
@@ -6639,7 +6677,7 @@ function renderPoiCard(poi,note){
  card.onscroll=null;
 }
 function closePoiCard(){
- const card=document.querySelector('#poiCard');if(card)card.hidden=true;currentPoi=null;rpHistClose('poi');
+ const card=document.querySelector('#poiCard');if(card)card.hidden=true;currentPoi=null;clearPreviewMarker();rpHistClose('poi');
  // 검색 목록에서 들어온 카드였다면 목록으로 돌아온다.
  if(searchPanelSuspended&&searchResultsData.length){
   searchPanelSuspended=false;
@@ -6681,6 +6719,7 @@ function addPoiToItinerary(force=false,poiOverride=null,dayIndexOverride=null){
  daysData[dayIndex].places.push(newPlace);
  if(dayIndex===current)render({focusPlace:newPlace,firstPlace:wasEmpty});
  else render();
+ clearPreviewMarker(); // 일정 핀이 찍혔으니 미리보기 핀은 치운다
  if(currentPoi&&((poi.placeId&&currentPoi.placeId===poi.placeId)||currentPoi.name===poi.name))renderPoiCard(poi);
  showAppToast('장소가 추가되었어요');
 }
