@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-419';
+window.__RP_BUILD='2026-12-15-420';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -3529,6 +3529,8 @@ let current=0;
 // 그 외 render에서는 사용자가 확대·이동한 지도 상태를 그대로 유지한다.
 let mapFitPending=true;
 let mapOverview=false;
+// 사용자가 직접 옮기거나 다른 장소를 찍어 본 지도인지. 시트 높이를 바꿔도 이 지도를 핀 쪽으로 되돌리지 않는다.
+let mapUserMoved=false;
 function normalizeCityName(name){const n=String(name||'').trim();return n.length>=3&&n.endsWith('시')?n.slice(0,-1):n;}
 function cityEntry(name,extra={}){name=normalizeCityName(name);return {name,country:extra.country||'',region:extra.region||'',center:extra.center||CITY_CENTERS[name]||null,utcOffsetMinutes:Number.isFinite(extra.utcOffsetMinutes)?extra.utcOffsetMinutes:null}}
 function ensureTripCities(t){
@@ -4056,6 +4058,8 @@ function attachSharedGoogleMap(slot,mode,center,zoom){
    gestureHandling:'greedy',draggable:true,disableDoubleClickZoom:false
   });
   ginfo=new google.maps.InfoWindow();
+  gmap.addListener('dragstart',()=>{if(sharedMapMode==='planner')mapUserMoved=true;});
+  gmap.addListener('dblclick',()=>{if(sharedMapMode==='planner')mapUserMoved=true;});
   gmap.addListener('zoom_changed',()=>{
    if(sharedMapMode!=='planner')return;
    const z=gmap.getZoom()||12;
@@ -6107,6 +6111,9 @@ function fitAllPlaces(){
  if(!mapsReady||!gmap){ensureMapsInit();return;}
  ensureGoogleMap();
 }
+// 시트를 끝까지(85%) 올리면 보이는 지도 띠가 좁아, 그 안에 핀을 다 넣으려 나라 전체까지 축소된다.
+// 상단에서는 중단(52%)까지 올렸을 때 배경 그대로 두고 시트가 지도를 겹쳐 가리는 것으로 한다(2027-01-02 결정).
+function mapSheetPadHeight(sheetH,mapH){return Math.min(sheetH||0,Math.round((mapH||600)*0.52));}
 // 창에 가려지지 않는 지도 영역. 휴대폰은 위 검색·버튼과 아래 시트, PC는 지도 위 버튼만 뺀다.
 function mapVisiblePadding(){
  const mapEl=document.querySelector('#map');
@@ -6119,12 +6126,21 @@ function mapVisiblePadding(){
  const topBase=slot&&!slot.hidden?slot.offsetTop+slot.offsetHeight:10;
  const actionsBottom=actions?actions.offsetTop+actions.offsetHeight:0;
  const top=Math.min(Math.round(mapH*0.42),Math.max(topBase,actionsBottom)+14);
- const bottom=Math.min(Math.round(mapH*0.86),(sheet?sheet.offsetHeight:0)+18);
+ const bottom=mapSheetPadHeight(sheet?sheet.offsetHeight:0,mapH)+18;
  return{top,right:36,bottom,left:36};
 }
 let mapRefitTimer=null;
-function scheduleMapRefit(){
+// 시트 높이를 바꿀 때 지도를 핀에 다시 맞출지 정한다.
+// 사용자가 직접 옮긴 지도는 그대로 두고, 중단↔상단은 배경이 같아 다시 맞출 필요가 없다(2027-01-02 결정).
+function shouldRefitMapForSheet(fromRatio,toRatio,userMoved){
+ if(userMoved)return false;
+ return Math.min(fromRatio||52,52)!==Math.min(toRatio||52,52);
+}
+function scheduleMapRefit(sheetChange){
  if(!document.querySelector('#screen-planner.active'))return;
+ if(sheetChange&&!shouldRefitMapForSheet(sheetChange.fromRatio,sheetChange.toRatio,mapUserMoved)){
+  clearTimeout(mapRefitTimer);mapRefitTimer=null;return;
+ }
  mapFitPending=true;
  clearTimeout(mapRefitTimer);
  mapRefitTimer=setTimeout(()=>{
@@ -6207,7 +6223,7 @@ function renderOverviewMap(bottomPad){
   dashedLine([from,to],'#f97316',5);
   bounds.extend({lat:from.lat,lng:from.lng});bounds.extend({lat:to.lat,lng:to.lng});hasPoint=true;
  }
- if(hasPoint&&mapFitPending)fitMapBounds(bounds,mapVisiblePadding(),15);
+ if(hasPoint&&mapFitPending){fitMapBounds(bounds,mapVisiblePadding(),15);mapUserMoved=false;}
  mapFitPending=false;
 }
 let selectedPlaceIndex=-1,selectedPlaceDayIndex=-1;
@@ -6243,7 +6259,7 @@ function renderMap(options={}){
  const pins=document.querySelector('#mapPins');if(pins)pins.style.display='none';
  clearMapOverlays();
  const mapEl0=document.querySelector('#map'),sheet0=document.querySelector('#screen-planner aside');
- const bottomPad0=mapEl0?Math.min((sheet0?sheet0.offsetHeight:0)+28,Math.round(mapEl0.clientHeight*0.82)):70;
+ const bottomPad0=mapEl0?mapSheetPadHeight(sheet0?sheet0.offsetHeight:0,mapEl0.clientHeight)+28:70;
  const plannerVisible=document.querySelector('#screen-planner').classList.contains('active')&&mapEl0&&mapEl0.clientHeight>0&&sharedMapMode==='planner';
  if(options.focusPlace)mapOverview=false;
  syncOverviewToggle();
@@ -6284,7 +6300,7 @@ function renderMap(options={}){
  if(options.focusPlace){
   // 고른 핀은 창에 가려지지 않는 영역 가운데에 둔다. 첫 장소는 동네가 보이는 정도까지만 확대한다.
   centerMapOnVisible(options.focusPlace,options.firstPlace?15:null);
-  mapFitPending=false;
+  mapFitPending=false;mapUserMoved=true;
  }else if(mapFitPending&&plannerVisible){
   const pad=mapVisiblePadding();
   const lodgingPoints=[dayEndpoints.start,dayEndpoints.end].filter((lodging,index,arr)=>lodgingHasCoords(lodging)&&arr.findIndex(item=>item&&item.id===lodging.id)===index);
@@ -6305,7 +6321,7 @@ function renderMap(options={}){
    visiblePoints.forEach(p=>bounds.extend({lat:p.lat,lng:p.lng}));
    fitMapBounds(bounds,pad,16);
   }
-  mapFitPending=false;
+  mapFitPending=false;mapUserMoved=false;
  }
  restoreSearchMarkers();
  restorePreviewMarker();
@@ -6326,11 +6342,11 @@ document.addEventListener('compositionend',()=>{
 function focusMapOnPlace(lat,lng){
  if(!mapsReady)return;
  ensureGoogleMap();if(!gmap)return;
- mapOverview=false;
+ mapOverview=false;mapUserMoved=true;
  if((gmap.getZoom()||12)<15)gmap.setZoom(15);
  const mapEl=document.querySelector('#map'),sheet=document.querySelector('#screen-planner aside');
  // 검색 시트가 접히는 중이면 최종 비율(52% 이하) 기준으로 핀이 가려지지 않게 계산
- const sheetH=sheet?(sheet.classList.contains('searching')&&mapEl?mapEl.clientHeight*0.52:sheet.offsetHeight):0;
+ const sheetH=sheet?(sheet.classList.contains('searching')&&mapEl?mapEl.clientHeight*0.52:mapSheetPadHeight(sheet.offsetHeight,mapEl?mapEl.clientHeight:0)):0;
  const panel=document.querySelector('#searchResults');
  const panelExtra=(panel&&!panel.hidden&&mapEl)?Math.round(mapEl.clientHeight*0.34):0;
  const bottomPad=mapEl?Math.min(sheetH+28+panelExtra,Math.round(mapEl.clientHeight*0.82)):70;
@@ -6581,7 +6597,7 @@ function previewSearchResult(i){
   }
   if(!bottomPad){
    const sheet=document.querySelector('#screen-planner aside');
-   if(sheet&&window.matchMedia&&window.matchMedia('(max-width:760px)').matches)bottomPad=Math.round(sheet.offsetHeight)+28;
+   if(sheet&&window.matchMedia&&window.matchMedia('(max-width:760px)').matches)bottomPad=mapSheetPadHeight(sheet.offsetHeight,mapRect.height)+28;
   }
   if((gmap.getZoom()||12)<15)gmap.setZoom(15);
   panToPlaceVisible(it,Math.min(bottomPad,Math.round(mapRect.height*0.82)),Math.min(leftPad,Math.round(mapRect.width*0.7)));
@@ -10426,13 +10442,14 @@ function rubberBandSheetRatio(raw){
  return raw;
 }
 function animateSheetTo(target,velocityY,mainHeight){
+ const fromRatio=sheetRatio;
  const targetIdx=SHEET_SNAPS.indexOf(target);
  if(targetIdx>=0)sheetStageIdx=targetIdx; // 애니메이션 중간 높이가 아니라 목표 단계를 기준으로 다음 밀기를 판단한다
  // 던진 속도를 그대로 이어받아 목표 높이를 살짝 넘어갔다가 착 붙는 스프링.
  // CSS ease 전환은 속도가 0에서 다시 시작해 던진 느낌이 끊기므로 쓰지 않는다.
  cancelSheetAnim();
  const reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(reduceMotion||Math.abs(target-sheetRatio)<0.05){applySheetRatio(target,true);if(typeof scheduleMapRefit==='function')scheduleMapRefit();return;}
+ if(reduceMotion||Math.abs(target-sheetRatio)<0.05){applySheetRatio(target,true);if(typeof scheduleMapRefit==='function')scheduleMapRefit({fromRatio,toRatio:target});return;}
  let x=sheetRatio;
  const dist=Math.abs(target-x);
  // 속도 단위 변환: px/ms -> 화면 높이 %/s. 가까울수록 과하게 튀지 않게 상한을 둔다.
@@ -10453,7 +10470,7 @@ function animateSheetTo(target,velocityY,mainHeight){
    sheetAnimId=0;
    if(plannerAside)plannerAside.classList.remove('sheet-animating');
    applySheetRatio(target,true);
-   if(typeof scheduleMapRefit==='function')scheduleMapRefit();
+   if(typeof scheduleMapRefit==='function')scheduleMapRefit({fromRatio,toRatio:target});
    return;
   }
   applySheetRatio(x,true);
