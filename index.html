@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-424';
+window.__RP_BUILD='2026-12-15-425';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -1751,6 +1751,8 @@ let rpHistPopping=false; // popstate로 닫는 중
 let rpSwipeFiredAt=0;    // 가장자리 제스처가 방금 닫았는지 (중복 popstate 방지)
 let rpSwipeGestureSeq=0; // 가장자리 밀기마다 늘어나는 번호 (다음 밀기와 중복 신호 구분)
 let rpSwipeFiredSeq=0;   // 앱 제스처가 실제로 처리한 밀기 번호
+let rpSwipeHandledSeq=0; // 앱 제스처가 실제로 한 단계를 처리한 밀기 번호
+let rpHomeExitArmed=false; // 일정 페이지에서 메인으로 돌아온 뒤 다음 뒤로가기는 웹을 나간다
 let rpSwipeTouchActive=false;
 let rpSwipeTouchEndedAt=0;
 let rpPlannerExitArmedAt=0; // 처음부터 하단에서 토스트를 본 시각 (다시 밀면 메인으로 나간다)
@@ -1786,6 +1788,21 @@ function rpEnsureLayerGuards(layer,minCount){
  if(rpHistStack[rpHistStack.length-1]!==layer)return;
  const missing=minCount-rpHistLayerGuardCount(layer);
  if(missing>0)rpHistPushLayerGuards(layer,missing);
+}
+// 뒤로가기 순서는 검색 종료 → 일정 페이지 → 메인화면 → 웹나가기다.
+// 검색을 닫은 뒤에는 일정 페이지 단계가 반드시 남아 있어야 하며,
+// 단계 항목이 검색 중에 소비됐더라도 여기서 다시 채운다.
+function rpRestorePlannerBackSteps(){
+ if(!document.querySelector('#screen-planner.active'))return;
+ if(!rpHistStack.includes('planner'))rpHistStack.push('planner');
+ if(rpHistStack[rpHistStack.length-1]==='planner')rpEnsurePlannerGuards(4);
+}
+// 일정 페이지에서 메인으로 돌아온 경우에만 다음 뒤로가기로 웹을 나간다.
+// 메인에 도착한 그 밀기의 중복 신호가 이 항목을 소비해도 바로 나가지 않는다.
+function rpArmHomeExit(){
+ rpHomeExitArmed=true;
+ rpHistEntries.push(null);
+ try{history.pushState({rp:rpHistEntries.length},'');}catch(e){}
 }
 function rpHistPush(layer){
  rpHistOpenedAt[layer]=Date.now();
@@ -1874,7 +1891,7 @@ function rpIsDuplicateSwipePop(){
  // 사용자가 다음 밀기를 시작하면 번호가 바뀌므로, 빠르게 연속으로 밀어도
  // 두 번째 밀기를 중복으로 버리지 않는다.
  const now=Date.now();
- return !!rpSwipeFiredSeq&&rpSwipeFiredSeq===rpSwipeGestureSeq&&now-rpSwipeFiredAt<2500&&(rpSwipeTouchActive||now-rpSwipeTouchEndedAt<700);
+ return !!rpSwipeHandledSeq&&rpSwipeHandledSeq===rpSwipeGestureSeq&&now-rpSwipeFiredAt<2500&&(rpSwipeTouchActive||now-rpSwipeTouchEndedAt<700);
 }
 window.addEventListener('popstate',e=>{
  const target=(e.state&&Number.isFinite(e.state.rp))?e.state.rp:0;
@@ -1884,13 +1901,18 @@ window.addEventListener('popstate',e=>{
  }
  const popped=rpHistEntries.splice(target);
  const live=popped.filter(Boolean);
+ if(rpHomeExitArmed&&!rpHistStack.length&&document.querySelector('#screen-home.active')&&!rpIsDuplicateSwipePop()){
+  // 메인화면에서 한 번 더 뒤로 간 경우다. 남은 빈 항목을 지나 웹을 나간다.
+  try{history.back();}catch(err){}
+  return;
+ }
  if(!live.length){
   // 수동으로 이미 닫힌 창 항목만 지나온 경우다.
   if(rpIsDuplicateSwipePop()){
    // 앱 제스처가 이미 처리한 밀기의 브라우저 신호다. 미리 쌓은 항목 하나가
    // 소비된 것으로 보고 다시 쌓지 않는다. 남은 항목이 다음 밀기를 받는다.
    if(rpHistStack[rpHistStack.length-1]==='search')rpEnsureLayerGuards('search',4);
-   else rpEnsurePlannerGuards(2);
+   else rpEnsurePlannerGuards(4);
    return;
   }
   if(rpHistStack.length&&rpHistEntries.some(Boolean)){
@@ -1903,7 +1925,7 @@ window.addEventListener('popstate',e=>{
    const layer=rpHistStack[rpHistStack.length-1];
    rpHistPopping=true;
    try{rpCloseLayer(layer,'pop');}finally{rpHistPopping=false;}
-   if(layer==='planner')rpEnsurePlannerGuards(2);
+   if(layer==='planner')rpEnsurePlannerGuards(4);
    else if(layer==='search'&&rpHistStack.includes('search'))rpEnsureLayerGuards('search',4);
    else if(!rpHistEntries.length)rpHistRepush(null);
    return;
@@ -1928,13 +1950,13 @@ window.addEventListener('popstate',e=>{
   // 브라우저 신호가 단계 항목 하나를 소비한 경우다. 다시 처리하지 않는다.
   remaining.forEach(l=>{if(rpHistStack.includes(l))rpHistRepush(l);});
   if(layer==='search'&&rpHistStack.includes('search'))rpEnsureLayerGuards('search',4);
-  else rpEnsurePlannerGuards(2);
+  else rpEnsurePlannerGuards(4);
   return;
  }
  rpHistPopping=true;
  try{rpCloseLayer(layer,'pop');}finally{rpHistPopping=false;}
  remaining.forEach(l=>{if(rpHistStack.includes(l))rpHistRepush(l);});
- if(layer==='planner')rpEnsurePlannerGuards(2);
+ if(layer==='planner')rpEnsurePlannerGuards(4);
  if(layer==='search'&&rpHistStack.includes('search'))rpEnsureLayerGuards('search',4);
  if(!rpHistStack.length&&!rpHistEntries.length)rpHistRepush(null);
 });
@@ -6829,6 +6851,9 @@ function closeSearchResults(){
  searchResultsData=[];searchResultPlaces=[];selectedSearchIndex=-1;
  clearSearchMarkers();
  rpHistClose('search');
+ // 검색 종료 뒤에는 일정 페이지가 나와야 한다. 다음 뒤로가기가
+ // 일정 페이지를 건너뛰고 메인이나 웹 밖으로 바로 나가지 않게 단계를 채운다.
+ rpRestorePlannerBackSteps();
 }
 function normalizeSearchPlace(place,center){
  const coords=placeCoords(place);
@@ -13977,7 +14002,7 @@ async function runAiFillAllDays(){
    lastFiredAt=Date.now();rpSwipeFiredAt=lastFiredAt;rpSwipeFiredSeq=rpSwipeGestureSeq;
    if(e.cancelable)e.preventDefault();
    e.stopPropagation();
-   closeTopmost();
+   if(closeTopmost())rpSwipeHandledSeq=rpSwipeGestureSeq;
   }
  }
  function endSwipe(source,id){
@@ -15157,6 +15182,8 @@ function openSampleTrip(){
 }
 
 function showScreen(name){
+ const leavingPlanner=name==='home'&&!!document.querySelector('#screen-planner.active');
+ if(name!=='home')rpHomeExitArmed=false;
  if(name==='planner'){
   const plannerMenu=document.querySelector('#plannerMenu');if(plannerMenu)restoreFloatingMenu(plannerMenu);rpHistDiscard('menu:planner');
   document.querySelectorAll('.place-menu').forEach(m=>restoreFloatingMenu(m));rpHistDiscard('menu:place');
@@ -15178,6 +15205,7 @@ function showScreen(name){
  if(name==='planner')ensureMapsInit();
  if(name==='home')[0,350].forEach(ms=>setTimeout(renderWorldMap,ms));
  if(name==='planner'){rpPlannerExitArmedAt=0;rpSheetBackDescended=false;rpPlannerBackLastAt=0;rpPlannerBackLastSource='';rpHistPush('planner');schedulePlannerMapRender();}
+ if(leavingPlanner)rpArmHomeExit();
 }
 
 
