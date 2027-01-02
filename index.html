@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-421';
+window.__RP_BUILD='2026-12-15-422';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -1521,11 +1521,34 @@ setTimeout(function(){
   .planner-sticky .search{margin:6px 0}
   .city-bar[hidden]{display:none!important}
   .planner-add-btn{width:auto!important;padding:0 12px!important;border-radius:999px!important;font-size:13px!important;white-space:nowrap}
-  #addMenu{min-width:min(260px,calc(100vw - 24px))}
-  #addMenu button{white-space:normal;line-height:1.4}
-  #addMenu .lodging-chip{border:1px solid #99f6e4;background:#f0fdfa;color:#0f766e;border-radius:11px}
-  #addMenu .lodging-chip.empty{border-color:var(--line);background:#fff;color:#465364}
-  #addMenu .custom-place-add{margin:0;border:1px dashed #93c5fd;background:#eff6ff;color:var(--blue);border-radius:11px}
+  /* 숙소 설정은 +추가 자리로 빼서 한 번에 눌리게 한다(2027-01-02 요청).
+     자유 일정(투어·예약)은 빈 날 안내 2번째와 일정 아래 버튼으로 옮겼다. */
+  #lodgingChip{margin-left:auto;flex:0 1 auto;min-width:0;max-width:min(46vw,220px);height:36px;padding:0 12px;border-radius:999px;font-size:13px;line-height:1}
+  #lodgingChip.empty{border-color:var(--line);background:#fff;color:#465364}
+  .day-start-actions .day-start-sub{flex:0 0 auto;color:var(--muted);font-size:12px;font-weight:800}
+  .timeline-custom-add{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:10px;border:1px dashed #93c5fd;background:#eff6ff;color:var(--blue);border-radius:14px;padding:12px 14px;font:inherit;font-size:13.5px;font-weight:900;cursor:pointer}
+  .timeline-custom-add span{font-weight:700;opacity:.75;font-size:12px}
+  /* 바우처 탭 내용이 옆으로 잘리지 않게: 격자·플렉스 자식이 내용 너비 때문에
+     칸을 밀어내지 않도록 최소 너비를 풀고 긴 글자는 줄바꿈한다. */
+  .info-section{grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%}
+  .info-card,.info-saved-list,.info-editor,.voucher-box-list,.info-summary,.info-actions{min-width:0;max-width:100%}
+  .info-saved-list,.voucher-box-list,.info-actions{grid-template-columns:minmax(0,1fr)}
+  .info-card h2,.info-note,.info-empty,.info-amount-note,.lodging-search-hint{overflow-wrap:anywhere}
+  .info-summary-row,.info-saved-card,.voucher-box-item{min-width:0;max-width:100%}
+  .info-summary-row b,.info-summary-row span,.info-saved-lines span{overflow-wrap:anywhere}
+  .info-saved-title{flex:1 1 auto}
+  .info-saved-title b{min-width:0}
+  .lodging-entry-head h3,.flight-entry-head h3{min-width:0;overflow-wrap:anywhere}
+  .lodging-entry-head span,.flight-entry-head span{flex:0 1 auto;text-align:right;overflow-wrap:anywhere}
+  .info-section .form-field input,.info-section .form-field select{min-width:0;max-width:100%}
+  .info-actions button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+  .info-editor-actions{grid-template-columns:minmax(0,1fr) auto}
+  .info-editor-actions button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+  @media(max-width:480px){.info-editor-actions{grid-template-columns:minmax(0,1fr)}}
+  .voucher-box-actions{min-width:0;max-width:100%}
+  .voucher-box-actions button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .voucher-line{min-width:0;max-width:100%}
+  .voucher-line button{min-width:0}
   .hero .save-status{flex:0 0 100%;margin:0}
   .hero .country-info.planner{margin:0;flex:0 1 auto;min-width:0}
   .map-search-slot{display:none}
@@ -1561,8 +1584,9 @@ setTimeout(function(){
     #screen-planner .route-opt-btn{padding:5px 7px;font-size:11px;white-space:nowrap}
     #screen-planner .hero .save-status{display:none}
     #screen-planner .travel-tools{display:none!important}
-    .search-results{top:118px;bottom:calc(var(--sheet-h,52%) + 12px);max-height:none}
-    #screen-planner aside.searching~.map-wrap .search-results{top:158px}
+    /* 검색 목록은 아래 창 자리에 두고 장소 카드는 숨긴다. 위쪽 지도가 비어
+       목록 번호와 같은 핀이 목록과 함께 보인다(2027-01-02 요청). */
+    .search-results{top:auto;bottom:10px;left:10px;right:10px;max-height:min(calc(var(--sheet-h,52%) - 20px),calc(52% - 20px))}
     /* 휴대폰 장소 창은 지도 위가 아니라 아래 창(시트) 자리에 띄운다.
        위쪽 지도가 비어 그 장소 핀이 같이 보인다(2027-01-02 요청). */
     .poi-card{top:auto;bottom:10px;left:10px;right:10px;max-height:min(calc(var(--sheet-h,52%) - 20px),calc(52% - 20px));min-height:0}
@@ -1646,7 +1670,7 @@ setTimeout(function(){
       <section class="hero">
         <h1><button class="hero-title-btn" type="button" title="여행 제목 수정" aria-label="여행 제목 수정" onclick="openTripTitleModal()">지도에서 바로 짜는 나만의 여행 동선</button></h1>
         <div class="country-info planner" id="plannerCountryInfo" aria-live="polite"></div>
-        <button class="planner-menu-btn planner-add-btn" id="plannerAddBtn" type="button" aria-label="추가" aria-haspopup="menu" aria-expanded="false" onclick="toggleAddMenu(event)">+ 추가</button><div class="planner-menu" id="addMenu" role="menu" hidden><button class="custom-place-add" id="customPlaceAddBtn" type="button" role="menuitem" onclick="closePlannerMenu();openAddCustomPlaceModal()">＋ 자유 일정 추가 <span style="font-weight:700;opacity:.75">투어·예약 일정 등</span></button><button class="lodging-chip empty" id="lodgingChip" type="button" role="menuitem" onclick="closePlannerMenu();openLodgingModal()">⌂ 숙소 설정</button></div>
+        <button class="lodging-chip empty" id="lodgingChip" type="button" aria-label="숙소 추가" onclick="openLodgingInVoucher()">⌂ 숙소 추가</button>
         <button class="planner-menu-btn" type="button" aria-label="더보기" aria-haspopup="menu" onclick="togglePlannerMenu(event)">···</button><div class="planner-menu" id="plannerMenu" role="menu" hidden><button type="button" role="menuitem" id="tripTitleMenuBtn" onclick="closePlannerMenu();openTripTitleModal()">여행 제목 수정</button><button type="button" role="menuitem" id="tripDatesMenuBtn" onclick="closePlannerMenu();openTripDatesModal()">여행 기간 수정</button><button type="button" role="menuitem" onclick="closePlannerMenu();openAddCityModal()">+ 도시 추가</button><button type="button" role="menuitemcheckbox" aria-checked="false" class="menu-toggle" id="travelHideToggleBtn" onclick="toggleDayTravelHidden()"><span data-menu-label>이동칸 숨기기</span><span class="menu-switch" aria-hidden="true"></span></button><button type="button" role="menuitemcheckbox" aria-checked="false" class="menu-toggle" id="timeToggleBtn" onclick="toggleTimeDisplay()"><span data-menu-label>시간 표시</span><span class="menu-switch" aria-hidden="true"></span></button></div>
         <p>장소를 검색해 저장하면 날짜별 동선이 자동으로 이어져요. 어렵다면 AI가 먼저 채워드릴게요.</p>
         <span class="save-status" aria-live="polite"></span>
@@ -1775,7 +1799,7 @@ function rpHistReplace(oldLayer,newLayer){
 function rpCloseLayer(layer,source){
  if(layer==='poi'){closePoiCard();return;}
  if(layer==='search'){closeSearchResults();return;}
- if(layer==='menu:planner'||layer==='menu:add'){closePlannerMenu();return;}
+ if(layer==='menu:planner'){closePlannerMenu();return;}
  if(layer==='menu:place'){closePlaceMenus();return;}
  if(layer.startsWith('ac:')){closeAutocomplete(layer.slice(3));return;}
  if(layer==='planner'){
@@ -6477,6 +6501,34 @@ function formatDistance(m){
 function clearSearchMarkers(){
  gsearchMarkers.forEach(m=>m.setMap(null));gsearchMarkers=[];
 }
+function searchResultsMapPadding(){
+ const mapEl=document.querySelector('#map'),panel=document.querySelector('#searchResults');
+ const base=(typeof mapVisiblePadding==='function')?mapVisiblePadding():{top:92,right:56,bottom:40,left:56};
+ const pad={...base};
+ if(!mapEl)return pad;
+ const mapRect=mapEl.getBoundingClientRect();
+ if(panel&&!panel.hidden){
+  const panelRect=panel.getBoundingClientRect();
+  const overlaps=panelRect.bottom>mapRect.top&&panelRect.top<mapRect.bottom&&panelRect.right>mapRect.left&&panelRect.left<mapRect.right;
+  if(overlaps){
+   if(panelRect.width>mapRect.width*0.6){
+    // 휴대폰: 목록이 아래 창 자리에 있으므로 목록 위쪽 지도에만 핀을 맞춘다.
+    pad.bottom=Math.max(pad.bottom,Math.round(mapRect.bottom-panelRect.top+16));
+   }else if(panelRect.left-mapRect.left>mapRect.width*0.4){
+    // PC: 목록이 지도 오른쪽에 있으므로 목록 왼쪽 지도에만 핀을 맞춘다.
+    pad.right=Math.max(pad.right,Math.round(mapRect.right-panelRect.left+16));
+   }else{
+    pad.left=Math.max(pad.left,Math.round(panelRect.right-mapRect.left+16));
+   }
+  }
+ }
+ // 여백이 지도보다 커져 핀이 한 줄로 찌그러지지 않게 최소 보이는 영역을 남긴다.
+ const maxVertical=Math.max(0,mapRect.height-96);
+ if(pad.top+pad.bottom>maxVertical)pad.bottom=Math.max(24,maxVertical-pad.top);
+ const maxHorizontal=Math.max(0,mapRect.width-96);
+ if(pad.left+pad.right>maxHorizontal)pad.right=Math.max(24,maxHorizontal-pad.left);
+ return pad;
+}
 function renderSearchMarkers(items){
  clearSearchMarkers();
  if(!mapsReady||!gmap||!items.length)return;
@@ -6487,24 +6539,18 @@ function renderSearchMarkers(items){
   marker.__rpSearchIndex=i;
   gsearchMarkers.push(marker);
  });
- // 핀이 목록 패널/일정 시트 뒤에 가려지지 않게 보이는 지도 영역 안으로 맞춘다.
+ // 목록·검색창·시트에 가려지지 않는 지도 영역 안에 목록 핀이 전부 보이게 맞춘다.
  requestAnimationFrame(()=>{
   if(!gmap||!searchResultsData.length)return;
-  const mapEl=document.querySelector('#map'),panel=document.querySelector('#searchResults');
-  const mapH=mapEl?mapEl.clientHeight:0;
-  let bottomPad=mapH?Math.round(mapH*0.58):300;
-  if(panel&&mapH){
-   const panelBottom=parseFloat(getComputedStyle(panel).bottom)||0;
-   bottomPad=Math.min(Math.round(mapH*0.72),Math.round(panelBottom+panel.offsetHeight+18));
-  }
+  const pad=searchResultsMapPadding();
   if(items.length===1){
    if((gmap.getZoom()||12)<15)gmap.setZoom(15);
-   panToPlaceVisible(items[0],bottomPad);
+   panToPlaceVisible(items[0],pad.bottom,pad.left,pad.top,pad.right);
    return;
   }
   const bounds=new google.maps.LatLngBounds();
   items.forEach(it=>bounds.extend({lat:it.lat,lng:it.lng}));
-  gmap.fitBounds(bounds,{top:92,right:56,bottom:bottomPad,left:56});
+  gmap.fitBounds(bounds,pad);
  });
 }
 function closeSearchResults(){
@@ -6533,7 +6579,11 @@ function renderSearchResults(title,items,note){
  const panel=document.querySelector('#searchResults');if(!panel)return;
  // 검색 결과와 자동완성 목록이 겹치지 않게, 늦게 도착하는 자동완성 응답까지 취소한다.
  if(autocompleteControllers.place)autocompleteControllers.place.cancelPending();
- if(currentPoi)closePoiCard(); // 한 번에 하나의 창만: 카드가 떠 있으면 목록으로 교체
+ // 검색 목록을 보여줄 때는 장소 카드를 숨기고 목록과 번호 핀만 지도에 보여준다.
+ searchPanelSuspended=false;
+ closePoiCard();
+ clearPreviewMarker();
+ if(typeof mapOverview!=='undefined'&&mapOverview){mapOverview=false;if(typeof syncOverviewToggle==='function')syncOverviewToggle();}
  searchResultsData=items;selectedSearchIndex=-1;
  const rows=items.map((it,i)=>{
   const stars=foodMetaLabel(it);
@@ -6547,6 +6597,8 @@ function renderSearchResults(title,items,note){
  // 검색 시트가 펼쳐져 있으면 지도가 가려지므로 원래 비율로 접고 핀을 보여준다.
  const aside=document.querySelector('#screen-planner aside');
  if(aside)aside.classList.remove('searching');
+ // 휴대폰은 중단(52%)으로 맞춰 아래 목록과 위쪽 지도 핀이 함께 보이게 한다.
+ if(window.matchMedia&&window.matchMedia('(max-width:760px)').matches&&typeof applySheetRatio==='function'&&sheetRatio!==52)applySheetRatio(52);
  renderSearchMarkers(items);
  // 영업 중 여부는 장소별로 비동기 확인해 배지만 채운다.
  searchResultPlaces.forEach(async(place,i)=>{
@@ -6856,6 +6908,11 @@ function closePoiCard(){
  if(searchPanelSuspended&&searchResultsData.length){
   searchPanelSuspended=false;
   const panel=document.querySelector('#searchResults');if(panel)panel.hidden=false;
+  // 카드에서 목록으로 돌아오면 목록 핀이 목록에 가려지지 않게 다시 맞춘다.
+  if(typeof renderSearchMarkers==='function'){
+   renderSearchMarkers(searchResultsData);
+   if(selectedSearchIndex>=0&&typeof highlightSearchMarker==='function')highlightSearchMarker(selectedSearchIndex,false);
+  }
  }
 }
 let pendingDuplicatePoi=null;
@@ -8829,11 +8886,23 @@ function renderLodgingChip(){
  chip.textContent=moving
   ?('⌂ 숙소 이동 · '+(endpoints.start.name||'이전 숙소')+' → '+(endpoints.end.name||'새 숙소'))
   :(lodging?('⌂ 숙소 · '+(lodging.name||lodging.address||'위치 설정됨'))
-  :(lodgings.length?('⌂ 숙소 '+lodgings.length+'곳 · 오늘 숙소 없음'):'⌂ 숙소 설정'));
+  :(lodgings.length?('⌂ 숙소 '+lodgings.length+'곳 · 오늘 숙소 없음'):'⌂ 숙소 추가'));
+ chip.setAttribute('aria-label',lodging?'숙소 설정':'숙소 추가');
  chip.title=moving
   ?((endpoints.start.name||'이전 숙소')+'에서 출발해 '+(endpoints.end.name||'새 숙소')+'로 복귀')
   :(lodging?((lodging.name||'숙소')+(lodging.address?' · '+lodging.address:'')+' · '+lodgingRangeLabel(lodging))
   :'숙소 위치와 날짜 범위를 바우처 탭에서 설정');
+}
+// 숙소 추가/설정을 누르면 바우처 탭으로 가서 숙소 상세 입력창을 바로 연다(2027-01-02 요청).
+// 오늘 숙소가 이미 있으면 그 숙소 편집창을 열고, 없으면 새 숙소 입력창을 추가한다.
+function openLodgingInVoucher(){
+ if(isSampleReadOnly()||!canViewTripInfo(activeTrip))return;
+ closePlannerMenu();
+ const endpoints=lodgingEndpointsForDay(activeTrip,current);
+ const lodging=endpoints.end||endpoints.start;
+ setPlannerTab('info');
+ if(lodging)editLodgingEntry(lodging.id);
+ else addLodgingEntry();
 }
 function setLodgingStatus(text,error=false){
  const el=document.querySelector('#lodgingStatus');
@@ -9073,8 +9142,19 @@ function lodgingEntrySummary(lodging,index){
 }
 function focusInfoEditor(kind,id){
  setTimeout(()=>{
-  const selector=kind==='flight'?'[data-flight-entry][data-flight-id="'+CSS.escape(id)+'"] input, [data-flight-entry][data-flight-id="'+CSS.escape(id)+'"] select':'[data-lodging-entry][data-lodging-id="'+CSS.escape(id)+'"] input';
-  const input=document.querySelector(selector);
+  const entrySelector=kind==='flight'?'[data-flight-entry][data-flight-id="'+CSS.escape(id)+'"]':'[data-lodging-entry][data-lodging-id="'+CSS.escape(id)+'"]';
+  const entry=document.querySelector(entrySelector);
+  const input=entry?entry.querySelector('input,select'):null;
+  // 바우처 탭 아래쪽에 있는 입력창이 화면 밖이면 시트 안에서 그 자리까지 내려 보여준다.
+  const scroller=document.querySelector('#sheetScroll');
+  if(entry&&scroller){
+   const entryRect=entry.getBoundingClientRect(),scrollerRect=scroller.getBoundingClientRect();
+   if(entryRect.top<scrollerRect.top+8||entryRect.top>scrollerRect.bottom-80){
+    scroller.scrollTop+=entryRect.top-scrollerRect.top-12;
+   }
+  }else if(entry&&entry.scrollIntoView){
+   entry.scrollIntoView({block:'start'});
+  }
   if(input)input.focus({preventScroll:true});
  },60);
 }
@@ -9548,7 +9628,6 @@ function render(options={}){
  if(typeof syncOverviewToggle==='function')syncOverviewToggle();
  const sb=document.querySelector('#sampleBanner');if(sb)sb.hidden=!(activeTrip&&activeTrip.sample);
  const datesBtn=document.querySelector('#tripDatesMenuBtn');if(datesBtn)datesBtn.hidden=isSampleReadOnly();
- const customAddBtn=document.querySelector('#customPlaceAddBtn');if(customAddBtn)customAddBtn.hidden=isSampleReadOnly();
  closePlaceMenus(); // 타임라인을 다시 그리면 열린 장소 메뉴 DOM이 사라지므로 히스토리 항목부터 소비
  ensureTripCities(activeTrip);
  renderDays(); const d=daysData[current];const city=dayCity(activeTrip,current);syncTimeUi(d);const timeRanges=timeDisplayOn()?placeTimeRanges(d):[];
@@ -9568,9 +9647,9 @@ function render(options={}){
  const loginNeededBadge=(!currentUser&&!sessionToken)?'<span class="login-needed">로그인 필요</span>':'';
  const emptyDayHtml=isSampleReadOnly()
   ?`<div class="empty-state"><b>${esc(city.name)} ${esc(d.label)}는 아직 비어 있어요</b>복사해서 내 여행으로 만들면 장소를 추가할 수 있어요.</div>`
-  :`<div class="day-start-guide"><h3>어디부터 가볼까요?</h3><p>${esc(city.name)} ${esc(d.label)}에 첫 장소를 넣으면 지도에 핀과 동선이 바로 그려져요.</p><div class="day-start-actions"><button type="button" class="primary-start" onclick="focusPlannerSearch()"><span>장소 검색하기</span><span aria-hidden="true">›</span></button><button type="button" onclick="openAiModal()"><span>AI로 채우기</span>${loginNeededBadge}</button><button type="button" onclick="openImportModal('link')"><span>영상·사진으로 찾기</span>${loginNeededBadge}</button></div></div>`;
+  :`<div class="day-start-guide"><h3>어디부터 가볼까요?</h3><p>${esc(city.name)} ${esc(d.label)}에 첫 장소를 넣으면 지도에 핀과 동선이 바로 그려져요.</p><div class="day-start-actions"><button type="button" class="primary-start" onclick="focusPlannerSearch()"><span>장소 검색하기</span><span aria-hidden="true">›</span></button><button type="button" onclick="openAddCustomPlaceModal()"><span>자유 일정 추가</span><span class="day-start-sub">투어·예약 일정 등 ›</span></button><button type="button" onclick="openAiModal()"><span>AI로 채우기</span>${loginNeededBadge}</button><button type="button" onclick="openImportModal('link')"><span>영상·사진으로 찾기</span>${loginNeededBadge}</button></div></div>`;
  const sectionHead=document.querySelector('#paneItinerary .section-head');if(sectionHead)sectionHead.style.display=d.places.length?'':'none';
- const placesHtml=d.places.length?d.places.map((p,i)=>`<div class="place-drag-wrap" data-drag-item>${placeCardHtml(p,i)}${i<d.places.length-1?travelLineHtml(d,p,d.places[i+1],i):''}</div>`).join(''):emptyDayHtml;
+ const placesHtml=d.places.length?d.places.map((p,i)=>`<div class="place-drag-wrap" data-drag-item>${placeCardHtml(p,i)}${i<d.places.length-1?travelLineHtml(d,p,d.places[i+1],i):''}</div>`).join('')+(isSampleReadOnly()?'':'<button type="button" class="timeline-custom-add" onclick="openAddCustomPlaceModal()">＋ 자유 일정 추가 <span>투어·예약 일정 등</span></button>'):emptyDayHtml;
  const lodgingStartPair=travelPairAt(-1,d),lodgingEndPair=travelPairAt(d.places.length-1,d);
  const lodgingStartHtml=lodgingStartPair?travelLineHtml(d,lodgingStartPair.a,lodgingStartPair.b,-1,lodgingStartPair.label):'';
  const lodgingEndHtml=lodgingEndPair?travelLineHtml(d,lodgingEndPair.a,lodgingEndPair.b,d.places.length-1,lodgingEndPair.label):'';
@@ -10346,16 +10425,7 @@ function closePlaceMenus(){
 }
 function closePlannerMenu(){
  document.querySelectorAll('.planner-menu').forEach(menu=>restoreFloatingMenu(menu));
- rpHistClose('menu:planner');rpHistClose('menu:add');
-}
-function toggleAddMenu(event){
- event.stopPropagation();
- const btn=event.currentTarget;
- const menu=document.querySelector('#addMenu');
- const wasOpen=!!(menu&&!menu.hidden);
- closePlaceMenus();closeAllAutocomplete();closePlannerMenu();
- btn.setAttribute('aria-expanded','false');
- if(menu&&!wasOpen){positionFloatingMenu(menu,btn);rpHistPush('menu:add');}
+ rpHistClose('menu:planner');
 }
 function positionFloatingMenu(menu,btn){
  if(!menu||!btn)return;
