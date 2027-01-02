@@ -31,7 +31,7 @@
 <script>
 // GitHub Pages/브라우저 캐시가 옛 index.html을 붙잡고 있으면 새 코드가 적용되지 않는다.
 // 서버의 최신 빌드 표식을 확인해 다르면 한 번만 캐시 우회 주소로 새로고침한다.
-window.__RP_BUILD='2026-12-15-415';
+window.__RP_BUILD='2026-12-15-416';
 try{document.documentElement.dataset.guest=(localStorage.getItem('routepang.sessionToken.v1')||new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('login_token'))?'0':'1';}catch(e){document.documentElement.dataset.guest='1';}
 window.__RP_KAKAO_INAPP=/KAKAOTALK/i.test(navigator.userAgent||'');document.documentElement.dataset.kakaoInapp=window.__RP_KAKAO_INAPP?'1':'0';
 // 모든 프런트 요청의 공통 시간 제한. 호출부가 signal/keepalive를 직접 준 경우만 그 동작을 존중한다.
@@ -11326,24 +11326,92 @@ function aiPlaceBaseCity(candidate,city){
  // 1. 도시 파일·도시_근교 파일에 있는 장소면 그 도시
  const home=aiPlaceHomeCity(candidate,city);
  if(home)return{city:home,source:'file'};
- // 2. 요청 문장에 도시 이름이 있으면 그 도시 (예: 교토 당일, 헨트 니콜라스성당)
+ // 2. 요청 문장의 도시는 그 절에 속한 요청 장소에만 적용한다.
+ //    AI가 알아서 고른 장소에까지 붙이면 첫날 오사카 일정이 교토로 박힌다.
  const requested=candidate&&candidate.requestCity;
- if(requested&&canonicalCityName(requested)!==canonicalCityName(city&&city.name))return{city:requested,source:'request'};
- // 3. 그날 일정의 도시, 4. 여행의 기본 도시
+ const isRequested=!!(candidate&&(candidate.mustVisit||candidate.mustVisitFor));
+ if(isRequested&&requested)return{city:requested,source:'request'};
+ // 3. 날짜별 지정(첫날은 오사카에서)이 있으면 그날 지정 도시가 경계다.
+ const theme=candidate&&candidate.themeCity;
+ if(theme)return{city:theme,source:'theme'};
+ // 4. 그날 일정의 도시, 5. 여행의 기본 도시
  return{city:(city&&city.name)||(candidate&&candidate.tripCity)||'',source:'day'};
 }
-function parseRequestCity(text,trip,city){
- const raw=String(text||'');
- if(!raw)return '';
- const names=new Set([...KNOWN_CITY_NAMES,...Object.keys(CITY_CENTERS),
+// 날짜별 테마·요청 절 도시 판정. 요청 문장 전체에서 도시 하나를 골라
+// 그날 모든 장소에 붙이던 옛 방식은 첫날 오사카 요청을 교토로 박았다.
+const CITY_NAME_EN={kyoto:'교토',osaka:'오사카',tokyo:'도쿄',kobe:'고베',nara:'나라',himeji:'히메지',fukuoka:'후쿠오카',sapporo:'삿포로',nagoya:'나고야',hiroshima:'히로시마',paris:'파리',london:'런던',rome:'로마',barcelona:'바르셀로나',bangkok:'방콕',singapore:'싱가포르',taipei:'타이베이',shanghai:'상하이',beijing:'베이징',sydney:'시드니',melbourne:'멜버른',brisbane:'브리즈번',perth:'퍼스',seoul:'서울',busan:'부산',jeju:'제주'};
+const NEIGHBORHOOD_CITY={'신세카이':'오사카','도톤보리':'오사카','난바':'오사카','우메다':'오사카','신사이바시':'오사카','덴노지':'오사카','기온':'교토','아라시야마':'교토','후시미':'교토','히가시야마':'교토','산노미야':'고베','하버랜드':'고베','아사쿠사':'도쿄','신주쿠':'도쿄','시부야':'도쿄','몽마르트':'파리','마레':'파리'};
+function knownCityNamesFor(trip){
+ return new Set([...KNOWN_CITY_NAMES,...Object.keys(CITY_CENTERS),
   ...((trip&&trip.cities)||[]).map(c=>canonicalCityName(c&&c.name)).filter(Boolean)]);
- let best='',bestIdx=Infinity;
- names.forEach(name=>{
-  if(!name||name===canonicalCityName(city&&city.name))return;
-  const idx=raw.indexOf(name);
-  if(idx>=0&&idx<bestIdx){best=name;bestIdx=idx;}
+}
+function cityMentionsIn(text,trip){
+ const raw=String(text||'');const out=[];
+ knownCityNamesFor(trip).forEach(name=>{
+  let idx=raw.indexOf(name);
+  while(idx>=0){out.push({city:name,index:idx});idx=raw.indexOf(name,idx+name.length);}
  });
- return best;
+ return out.sort((a,b)=>a.index-b.index);
+}
+// '첫날은 오사카에서 두번째날은 교토에서 마지막날은 공항이동만'처럼
+// 날짜 표현으로 나눈 구간마다 지정 도시를 뽑는다.
+function parseDayThemeCities(text,trip,dayCount){
+ const raw=String(text||'');const themes=new Map();
+ const ordinals={'첫':1,'첫째':1,'둘째':2,'두번째':2,'셋째':3,'세번째':3,'넷째':4,'네번째':4,'다섯째':5,'여섯째':6,'일곱째':7,'여덟째':8};
+ const marker=/(첫날|첫째\s*날|둘째\s*날|두\s*번째\s*날|셋째\s*날|세\s*번째\s*날|넷째\s*날|네\s*번째\s*날|다섯째\s*날|여섯째\s*날|일곱째\s*날|여덟째\s*날|마지막\s*날|(\d{1,2})\s*일차|day\s*(\d{1,2}))/gi;
+ const matches=[...raw.matchAll(marker)];
+ matches.forEach((match,i)=>{
+  let day=Number(match[2]||match[3]||0);
+  if(!day){
+   const key=match[1].replace(/\s/g,'').replace(/날$/,'');
+   day=key==='마지막'?(Number(dayCount)||0):(ordinals[key]||0);
+  }
+  if(!day||day>60)return;
+  const segment=raw.slice(match.index+match[0].length,
+   i+1<matches.length?matches[i+1].index:raw.length);
+  const mention=cityMentionsIn(segment,trip)[0];
+  if(mention)themes.set(day,mention.city);
+ });
+ return themes;
+}
+// 요청 장소가 속한 절의 도시만 본다. 같은 문장에서 장소 앞에 가장
+// 가까이 나온 도시가 그 장소의 도시다(예: 교토 당일로 여우신사, 청수사).
+function requestClauseCity(text,itemNames,trip){
+ const raw=String(text||'');if(!raw)return '';
+ const mentions=cityMentionsIn(raw,trip);if(!mentions.length)return '';
+ for(const item of (itemNames||[]).filter(Boolean)){
+  const idx=raw.indexOf(item);if(idx<0)continue;
+  const sentenceStart=Math.max(raw.lastIndexOf('.',idx),raw.lastIndexOf('\n',idx),raw.lastIndexOf(';',idx))+1;
+  const before=mentions.filter(m=>m.index>=sentenceStart&&m.index<idx);
+  if(before.length)return before[before.length-1].city;
+  const after=mentions.find(m=>m.index>idx&&m.index<idx+String(item).length+14);
+  if(after)return after.city;
+ }
+ return '';
+}
+// 지점명에 들어간 도시명(예: 쿠시카츠 다루마 교토 포르타점, Kyoto Porta).
+// 파리바게뜨처럼 도시명이 상호 일부인 경우는 세지 않는다.
+function branchCityInName(name){
+ const raw=String(name||'');
+ for(const cityName of KNOWN_CITY_NAMES){
+  if(new RegExp(cityName+'(\\s|점|역|공항)').test(raw)
+   ||new RegExp('(^|\\s)'+cityName+'(\\s|$)').test(raw))return cityName;
+ }
+ const en=raw.toLowerCase().match(/\b(kyoto|osaka|tokyo|kobe|nara|himeji|fukuoka|sapporo|nagoya|hiroshima|paris|london|rome|barcelona|bangkok|singapore|taipei|shanghai|beijing|sydney|melbourne|brisbane|perth|seoul|busan|jeju)\b/);
+ return en?CITY_NAME_EN[en[1]]:'';
+}
+function addressCityIn(address){
+ const raw=String(address||'');
+ const kanji={'京都':'교토','大阪':'오사카','奈良':'나라','神戸':'고베','姫路':'히메지','東京':'도쿄','福岡':'후쿠오카'};
+ for(const [k,v] of Object.entries(kanji))if(raw.includes(k))return v;
+ return branchCityInName(raw);
+}
+function reasonNeighborhoodCity(reason){
+ const raw=String(reason||'');
+ for(const [hood,cityName] of Object.entries(NEIGHBORHOOD_CITY)){
+  if(raw.includes(hood))return cityName;
+ }
+ return '';
 }
 function aiPlaceQueries(candidate,city){
  const names=[candidate.searchName,candidate.localName,candidate.name].filter(Boolean);
@@ -11860,7 +11928,7 @@ function undoRouteOptimization(){lastRouteOptimization=null;undoItineraryChange(
 
 // AI 동선 최종 판정은 서버가 한다. 프론트는 검증된 장소 정보를 보내고
 // 서버가 확정한 순서·제거·설명만 적용한다. 수동 동선 최적화는 별도다.
-async function finalizeAiDayOnServer(day,addedPlaces,anchor,city,inputs,flightPlan=null){
+async function finalizeAiDayOnServer(day,addedPlaces,anchor,city,inputs,flightPlan=null,dayContext={}){
  const addedSet=new Set(addedPlaces);
  if(!addedSet.size)return [];
  const keyOf=new Map(day.places.map((place,index)=>[place,'p'+index]));
@@ -11874,6 +11942,11 @@ async function finalizeAiDayOnServer(day,addedPlaces,anchor,city,inputs,flightPl
   date:day.dateISO||day.date||'',
   extraRequest:(inputs&&inputs.extraRequest)||'',
   mustVisit:(inputs&&inputs.mustVisitText)||'',flightPlan:flightPlan||null,
+  tripDayIndex:(Number(dayContext.dayIndex)||0)+1,
+  tripDayCount:Number(dayContext.tripDayCount)||0,
+  themeCity:dayContext.themeCity||'',
+  themeCenter:(dayContext.themeCity&&CITY_CENTERS[dayContext.themeCity])
+   ?{lat:CITY_CENTERS[dayContext.themeCity].lat,lng:CITY_CENTERS[dayContext.themeCity].lng}:null,
   dayStartTime:day.startTime||'09:00',
   utcOffsetMinutes:city&&Number.isFinite(city.utcOffsetMinutes)?city.utcOffsetMinutes:null,
   wantsBreakfast:/아침\s*식사|조식|브런치|breakfast|brunch/i.test(((inputs&&inputs.extraRequest)||'')+' '+((inputs&&inputs.mustVisitText)||'')),
@@ -11881,7 +11954,7 @@ async function finalizeAiDayOnServer(day,addedPlaces,anchor,city,inputs,flightPl
   anchorEnd:anchor&&anchor.end?{lat:anchor.end.lat,lng:anchor.end.lng}:null,
   cityCenter:(()=>{const center=cityCenterOf(city);return {lat:center.lat,lng:center.lng};})(),
   places:day.places.map(place=>({
-   key:keyOf.get(place),name:place.name||'',tag:place.tag||'',reason:place.aiReason||'',
+   key:keyOf.get(place),name:place.name||'',tag:place.tag||'',reason:place.aiReason||'',address:place.address||place.meta||'',
    lat:finiteOrNull(place.lat),lng:finiteOrNull(place.lng),
    // null은 필드 누락, 숫자는 명시된 값이다. 0을 누락으로 바꾸지 않는다.
    rating:finiteOrNull(place.rating),userRatingCount:finiteOrNull(place.userRatingCount),
@@ -11901,6 +11974,24 @@ async function finalizeAiDayOnServer(day,addedPlaces,anchor,city,inputs,flightPl
   if(response.ok)decision=await response.json().catch(()=>null);
  }catch(e){console.warn('[routepang] AI 동선 서버 판정 실패',e);}
  if(!decision||decision.authority!=='server'||!Array.isArray(decision.orderedKeys)){
+  // 판정 서버에 닿지 못해도 날짜별 지정 도시 경계는 여기서 지킨다.
+  // 요청하지 않은 AI 장소가 경계 도시 중심 30km 밖에 몰려 있으면 뺀다.
+  const boundaryCenter=(dayContext.themeCity&&CITY_CENTERS[dayContext.themeCity])
+   ||cityCenterOf(city);
+  const boundaryRemoved=day.places.filter(place=>addedSet.has(place)&&!place.mustVisitFor
+   &&!place.routeFixed&&Number.isFinite(place.lat)&&Number.isFinite(place.lng)
+   &&aiDistanceKm(place,boundaryCenter)>30);
+  if(boundaryRemoved.length){
+   const removedSet=new Set(boundaryRemoved);
+   day.places=day.places.filter(place=>!removedSet.has(place));
+   boundaryRemoved.entries=boundaryRemoved.map(place=>({name:place.name,reason:'out_of_theme_city'}));
+   boundaryRemoved.askUserAboutTightDay=false;boundaryRemoved.timeWarnings=[];
+   // 시간 조건 정렬은 아래 공통 흐름을 타지 못하므로 여기서 마저 한다.
+   const kindOfB=place=>place.routeFixed?'':placeTimeKind(place);
+   const nightB=day.places.filter(place=>['night','nightmarket','evening'].includes(kindOfB(place)));
+   if(nightB.length)day.places=[...day.places.filter(place=>!nightB.includes(place)),...nightB];
+   return boundaryRemoved;
+  }
   // 판정 서버에 닿지 못해도 시간 조건만은 여기서 지킨다. AI 순서를
   // 그대로 두면 야경이 오전 첫 코스로 남을 수 있다. 야경·야시장·저녁
   // 조건은 맨 뒤로, 노을은 저녁 식사 앞으로, 아침은 점심 앞으로 옮긴다.
@@ -11968,7 +12059,7 @@ function insertPlaceByDetour(day,place){
 }
 const verifyAiPlaceInflight=new Map();
 async function verifyAiPlace(candidate,city,strictName=false){
- const key=[city&&city.name,strictName?'strict':'',candidate&&candidate.allowFarPlace?'far':'',normPlaceText(candidate&&(candidate.localName||candidate.name||candidate.searchName||''))].join('|');
+ const key=[city&&city.name,strictName?'strict':'',candidate&&candidate.allowFarPlace?'far':'',candidate&&candidate.themeCity||'',candidate&&candidate.requestCity||'',candidate&&(candidate.mustVisit||candidate.mustVisitFor)?'must':'',normPlaceText(candidate&&(candidate.localName||candidate.name||candidate.searchName||''))].join('|');
  if(key&&verifyAiPlaceInflight.has(key)){
   const shared=await verifyAiPlaceInflight.get(key);
   return shared?{...shared,tag:correctedPlaceTag(shared,candidate.type||shared.tag||'관광'),cls:correctedPlaceClass(shared,candidate.type==='맛집'||candidate.type==='카페'?'food':''),aiReason:(candidate.notice?'['+candidate.notice+'] ':'')+(candidate.reason||shared.aiReason||''),mustVisitFor:candidate.mustVisitFor||shared.mustVisitFor||'',timeHint:candidate.timeHint||'',timeConstraint:candidate.timeConstraint||null,stayMinutes:candidate.stayMinutes||shared.stayMinutes||null}:shared;
@@ -11988,6 +12079,9 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
   const base=aiPlaceBaseCity(candidate,city);
   const homeCity=base.source==='day'?'':base.city;
   const biasCenter=(homeCity&&CITY_CENTERS[homeCity])?CITY_CENTERS[homeCity]:center;
+  const isRequestedCandidate=!!(candidate.mustVisit||candidate.mustVisitFor);
+  const boundaryCity=candidate.themeCity||city.name;
+  const boundaryCenter=(boundaryCity&&CITY_CENTERS[boundaryCity])?CITY_CENTERS[boundaryCity]:center;
   // 표기 차이(루브르/루브르 박물관, 몽마르트언덕/사크레쾨르)도 찾도록 검색어를 바꿔가며 시도한다.
   if(isNonItineraryPlaceName(candidate.name)||isNonItineraryPlaceName(candidate.localName))return null;
   // 다른 도시명 자체를 적은 항목은 현재 도시의 동명 상호로 대체할 수 없다.
@@ -11995,6 +12089,12 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
   const cacheKey=cacheItem?cacheItem.key:'';
   let cached=cacheKey?rpPlacesCacheGet(cacheKey):undefined;
   if(cached===undefined&&cacheItem)cached=await rpSharedPlaceCacheGet(cacheItem);
+  // 예전에 다른 도시 지점으로 확정돼 캐시에 남은 결과는 경계 밖이면 버리고 다시 찾는다.
+  if(cached&&!cached.farPlace&&!isRequestedCandidate&&Number.isFinite(cached.lat)){
+   const cachedBranch=branchCityInName(cached.name);
+   if(aiDistanceKm(cached,boundaryCenter)>30
+    ||(cachedBranch&&canonicalCityName(cachedBranch)!==canonicalCityName(boundaryCity)))cached=undefined;
+  }
   if(cached!==undefined){
    if(!cached)return null;
    if(cached.farPlace)return {farPlace:true,distanceKm:cached.distanceKm};
@@ -12049,8 +12149,29 @@ async function verifyAiPlaceInner(candidate,city,strictName=false){
     const dLat=(found.location.lat()-center.lat)*111;
     const dLng=(found.location.lng()-center.lng)*111*Math.cos(center.lat*Math.PI/180);
     const distKm=Math.hypot(dLat,dLng);
-    // 도시 중심에서 50km 넘으면 다른 도시로 본다. 하루 일정에 넣지 않고 제외 안내로 돌린다.
-    if(distKm>(candidate.allowFarPlace?180:50)){if(farDistanceKm===null)farDistanceKm=distKm;continue;}
+    const boundaryDistKm=Math.hypot((found.location.lat()-boundaryCenter.lat)*111,
+     (found.location.lng()-boundaryCenter.lng)*111*Math.cos(boundaryCenter.lat*Math.PI/180));
+    // 지점명에 다른 도시명이 들어간 결과는 요청 장소가 아니면 버리고 다시 찾는다.
+    const foundBranchCity=branchCityInName(found.displayName);
+    if(!isRequestedCandidate&&foundBranchCity
+     &&canonicalCityName(foundBranchCity)!==canonicalCityName(boundaryCity))continue;
+    // 설명의 동네와 실제 장소 도시가 어긋나면(교토 장소에 신세카이 설명)
+    // 확정하지 말고 다시 찾는다.
+    const reasonCity=reasonNeighborhoodCity(candidate.reason);
+    const foundCity=foundBranchCity||addressCityIn(found.formattedAddress);
+    if(!isRequestedCandidate&&reasonCity&&foundCity
+     &&canonicalCityName(reasonCity)!==canonicalCityName(foundCity))continue;
+    // 요청하지 않은 장소는 그날 지정 도시 중심 30km 밖이면 제외한다.
+    // 이미 일정에 있는 장소 근처(30km 안)면 사용자가 잡은 권역이라 허용한다.
+    // 요청한 근교 장소는 원래 멀 수 있어 180km까지 허용한다.
+    if(isRequestedCandidate||candidate.allowFarPlace){
+     if(distKm>180&&boundaryDistKm>180){if(farDistanceKm===null)farDistanceKm=distKm;continue;}
+    }else if(boundaryDistKm>30){
+     const nearExisting=Array.isArray(candidate.dayCoords)&&candidate.dayCoords.some(pt=>
+      Math.hypot((found.location.lat()-pt.lat)*111,
+       (found.location.lng()-pt.lng)*111*Math.cos(pt.lat*Math.PI/180))<=30);
+     if(!nearExisting){if(farDistanceKm===null)farDistanceKm=boundaryDistKm;continue;}
+    }
     // 기준 도시(도시 파일·요청 문장)가 정해진 장소는 그 도시 안에 있어야 한다.
     // 오사카 기요미즈데라처럼 다른 도시 동명 장소가 잡히면 버리고 다시 찾는다.
     if(homeCity&&CITY_CENTERS[homeCity]){
@@ -12303,7 +12424,8 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   const otherAliasKeys=new Set((otherDaysPlaces||[]).map(p=>baliAliasKey(p.name)).filter(k=>k.length>=3));
   const hadExisting=day.places.length>0;
   let added=0,skipped=0;const mustExcluded=[];const mustRemoved=[];const addedThisRun=[];const skippedItems=[];const ambiguousQuestions=[];
-  const requestCity=parseRequestCity([inputs&&inputs.mustVisitText,inputs&&inputs.extraRequest].filter(Boolean).join(' '),trip,city);
+  const requestText=[inputs&&inputs.extraRequest,inputs&&inputs.mustVisitText].filter(Boolean).join(' ');
+  const dayThemeCity=parseDayThemeCities(requestText,trip,trip.days.length).get(dayIndex+1)||'';
   const dayCoords=day.places.filter(pl=>Number.isFinite(pl.lat)&&Number.isFinite(pl.lng)).map(pl=>({lat:pl.lat,lng:pl.lng}));
   const noteSkipped=(name,reason)=>{
    skipped++;
@@ -12339,7 +12461,13 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
    let candidate=candidateForSelected(rawCandidate);
    const requestedAnchor=requestedItems.find(item=>normPlaceText(item)===normPlaceText(candidate.mustVisitFor));
    if(requestedAnchor&&!impossibleAnchorKeys.has(normPlaceText(requestedAnchor)))candidate={...candidate,allowFarPlace:true};
-   candidate={...candidate,requestCity,dayCoords};
+   const isRequestedCandidate=!!candidate.mustVisit
+    ||requestedItems.some(item=>normPlaceText(item)===normPlaceText(candidate.mustVisitFor)
+     ||mustItemRepresented(item,[{name:candidate.name,mustVisitFor:candidate.mustVisitFor||''}],city));
+   candidate={...candidate,
+    requestCity:isRequestedCandidate
+     ?requestClauseCity(requestText,[candidate.mustVisitFor,candidate.name],trip):'',
+    themeCity:dayThemeCity,dayCoords};
    if(candidate&&(candidate.type==='숙소이동'||candidate.lodgingMove)){
     const verifiedPlaces=lodgingMovePlacesFromCandidate(candidate,trip,dayIndex,city);
     verifiedPlaces.forEach(place=>{place.aiOrderIndex=candidateIndex;});
@@ -12480,7 +12608,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   }
   const missingEntries=await mapWithConcurrency(missingItems,4,async item=>{
    const category=mustCategory(item);
-   const verified=await verifyAiPlace({name:item,localName:'',requestCity,dayCoords,searchName:category?category.search:'',
+   const verified=await verifyAiPlace({name:item,localName:'',requestCity:requestClauseCity(requestText,[item],trip),themeCity:dayThemeCity,dayCoords,searchName:category?category.search:'',
     type:category?category.type:'관광',
     reason:category?item+' 요청에 맞춰 고른 곳이에요':'꼭 가고 싶은 곳이라 넣었어요',
     stayMinutes:category?75:120,mustVisit:true,mustVisitFor:item,allowFarPlace:!impossibleAnchorKeys.has(normPlaceText(item))},city);
@@ -12641,7 +12769,7 @@ async function fillAiOneDayInner({trip,dayIndex,rebuildMode,inputs,onVerify,onRe
   // 권역·평점·식사 골격·최종 순서는 서버가 한 번만 판정한다.
   let aiAskUserNotice='';
   {
-   const finalizedRemovedAll=await finalizeAiDayOnServer(day,addedThisRun.map(a=>a.place),aiAnchor,city,inputs,flightPlan);
+   const finalizedRemovedAll=await finalizeAiDayOnServer(day,addedThisRun.map(a=>a.place),aiAnchor,city,inputs,flightPlan,{dayIndex,tripDayCount:trip.days.length,themeCity:dayThemeCity});
    if(finalizedRemovedAll.askUserAboutTightDay){
     aiAskUserNotice='<p>요청한 곳은 모두 넣었어요. 다만 하루가 많이 빡빡해요. 한 곳을 다른 날짜로 옮길지, 머무는 시간을 더 줄일지 골라주세요.</p>';
    }
